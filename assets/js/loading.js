@@ -1,0 +1,86 @@
+// هيكل عظمي للبحث — أمر المولى: يظهر فورًا تحت السيرش بار مع سطر «انتظر، جاري البحث في <العدد> سجل»،
+// ويختفي في نفس لحظة ظهور النتائج أو «لا توجد نتائج» أو الخطأ. مفيش تأخير ومفيش مدة حدّية.
+(function () {
+  var el = null, line = null, total = null, totalReq = null;
+  var SK_CARDS = 5;
+
+  function num(n) { return Number(n || 0).toLocaleString('en-US'); }
+
+  // العدد الإجمالي الحيّ للموقع — من نفس مصدر أرقام الموقع، مش رقم مكتوب في الكود.
+  function fetchTotal() {
+    if (total !== null) return Promise.resolve(total);
+    if (totalReq) return totalReq;
+    totalReq = fetch('data/grand_total.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { total = d && d.total ? Number(d.total) : 0; return total; })
+      .catch(function () { total = 0; return 0; });
+    return totalReq;
+  }
+
+  function bar(on) {
+    var b = document.getElementById('loadbar');
+    if (b) b.classList.toggle('on', !!on);
+  }
+
+  function skeleton() {
+    var one = '<div class="sk-card"><div class="sk-line w40"></div><div class="sk-line w80"></div><div class="sk-line w60"></div><div class="sk-line w25"></div></div>';
+    var out = '';
+    for (var i = 0; i < SK_CARDS; i++) out += one;
+    return out;
+  }
+
+  function paint() {
+    if (!el) return;
+    var t = total && total > 0 ? num(total) : '';
+    var txt = t ? ('انتظر، جاري البحث في ' + t + ' سجل') : 'انتظر، جاري البحث';
+    el.innerHTML = '<div class="fh-sk"><div class="fh-sk-line">' + txt + '</div>' + skeleton() + '</div>';
+    line = el.querySelector('.fh-sk-line');
+  }
+
+  // بعض الصفحات (الرئيسية) فيها حاوية النتايج مخفية لحد ما النتايج تجهز، فالرسم فيها ما بيتشافش.
+  // في الحالة دي بنحط الهيكل في حاوية ظاهرة تحت السيرش بار مباشرة — نفس الماركب بتاع الهيكل.
+  function visibleHost() {
+    var h = document.getElementById('fh-sk-host');
+    if (h) return h;
+    var wrap = document.getElementById('search-results-wrap');
+    if (!wrap) return null;
+    h = document.createElement('div');
+    h.id = 'fh-sk-host';
+    wrap.insertBefore(h, wrap.firstChild);
+    return h;
+  }
+
+  function begin(listEl) {
+    el = listEl || el;
+    if (!el) return;
+    var host = el;
+    try {
+      if (el.closest && el.closest('[hidden]')) {
+        var vh = visibleHost();
+        if (vh) host = vh;
+      }
+    } catch (e) {}
+    el = host;
+    el.setAttribute('aria-busy', 'true');
+    bar(true);
+    if (total === null) {
+      paint();                       // هيكل فورًا بالسطر بدون رقم لحد ما العدد يوصل
+      fetchTotal().then(function () { if (el && el.getAttribute('aria-busy') === 'true') paint(); });
+    } else {
+      paint();
+    }
+  }
+
+  function end() {
+    bar(false);
+    var host = document.getElementById('fh-sk-host');
+    if (host) { host.innerHTML = ''; host.remove(); }
+    if (!el) return;
+    el.removeAttribute('aria-busy');
+    var sk = el.querySelector('.fh-sk');
+    if (sk) el.innerHTML = '';       // نشيل الهيكل بس — أي نتائج حقيقية بتترسم بعده
+    line = null;
+  }
+
+  window.FHLOAD = { begin: begin, start: begin, end: end, total: fetchTotal };
+})();

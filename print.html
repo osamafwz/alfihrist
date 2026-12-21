@@ -1,0 +1,543 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="theme-color" content="#000000"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تحميل الكتاب PDF · الفهرست</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="assets/css/site.css?v=18f1d0379e">
+<style>
+  .pr-wrap{max-width:900px;margin:0 auto;padding:24px 16px 80px}
+  .pr-head{background:var(--white);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:18px 20px;margin-bottom:18px}
+  .pr-head h1{font-size:22px;color:var(--navy);margin:0 0 6px;line-height:1.5}
+  .pr-head .au{color:var(--muted);font-size:14px;margin:0 0 4px}
+  .pr-head .src{color:var(--muted);font-size:13px;margin:0}
+  .pr-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+  .pr-bar button{border:0;border-radius:10px;padding:11px 20px;font-size:15px;font-family:inherit;font-weight:600;cursor:pointer;background:#59D903;color:#000;box-shadow:0 2px 0 rgba(0,0,0,.35)}
+  .pr-bar button:disabled{opacity:.45;cursor:default}
+  .pr-status{font-size:14px;color:var(--muted)}
+  .pr-status.err{color:#a3271f}
+  .pr-doc{background:var(--white);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:18mm 14mm;font-family:'Amiri','AmiriP',serif;direction:rtl;color:#111;line-height:1.95;font-size:12.5pt}
+  .pr-doc .cover{text-align:center;padding-top:20mm;page-break-after:always;break-after:page}
+  .pr-doc .cover .src{font-size:11pt;color:#8a7a5e}
+  .pr-doc .cover h2{font-size:22pt;line-height:1.5;margin:14mm 0 6mm;color:#111}
+  .pr-doc .cover .au{font-size:13pt;color:#5c5040}
+  .pr-doc .cover .foot{margin-top:30mm;font-size:10pt;color:#8a7a5e}
+  .pr-doc p{margin:0 0 3.2mm;text-align:justify;text-align-last:right;page-break-inside:avoid}
+  .pr-doc h3{font-size:13pt;color:#6b5326;margin:5mm 0 2mm;page-break-after:avoid}
+  .pr-doc .v{display:flex;justify-content:space-between;gap:8mm;margin:0 0 2.4mm;page-break-inside:avoid}
+  .pr-doc .v span{flex:1 1 0}
+  .pr-doc .v span:first-child{text-align:right}
+  .pr-doc .v span:last-child{text-align:left}
+  .pr-doc .srcmark{font-size:8.5pt;color:#9a8c74;direction:rtl;unicode-bidi:isolate;margin:0 0 2mm;padding-bottom:1mm;border-bottom:.2mm solid #e6dcc6;page-break-after:avoid}
+  .pr-doc .kv{display:grid;grid-template-columns:40mm 1fr;gap:1.4mm 5mm;margin:0 0 6mm}
+  .pr-doc .kv dt{color:#6b5326;font-weight:600;margin:0}
+  .pr-doc .kv dd{margin:0}
+  .pr-doc .abs-h{font-size:13pt;color:#6b5326;margin:6mm 0 2mm}
+  .pr-doc .cut{margin-top:8mm;padding-top:3mm;border-top:1px solid #d9cfb8;font-size:10pt;color:#8a7a5e;text-align:center}
+  @page{size:A5;margin:14mm 12mm}
+  @media print{
+    .topbar,.footer,.pr-head,.pr-bar{display:none !important}
+    body{background:#fff !important}
+    .pr-wrap{padding:0;max-width:none}
+    .pr-doc{border:0;box-shadow:none;border-radius:0;padding:0;font-size:12.5pt}
+  }
+</style></head><body>
+<header class="topbar"><div class="wrap nav">
+  <a class="brand" href="index.html">
+    <svg class="brand-logo" viewBox="0 0 44 44" width="40" height="40" role="img" aria-label="الفهرست">
+      <rect width="44" height="44" rx="11" fill="#0F766E"/>
+      <rect x="8" y="10" width="5" height="24" rx="2.5" fill="#5EEAD4"/>
+      <rect x="15.5" y="10" width="5" height="17" rx="2.5" fill="#99F6E4" fill-opacity="0.75"/>
+      <path d="M31 15.5C31 13.0147 28.9853 11 26.5 11C24.0147 11 22 13.0147 22 15.5C22 17.9853 24.0147 20 26.5 20H31V24.5C31 27.5376 28.5376 30 25.5 30H15.5" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <circle cx="26.5" cy="7.2" r="2.1" fill="#FDE047"/>
+    </svg>
+    <span class="brand-name">الفهرست<small>ALFIHRIST</small></span>
+  </a>
+  <nav class="navlinks"><a href="index.html">الرئيسية</a><span class="nav-sep" aria-hidden="true"></span><a href="books.html">الكتب</a><span class="nav-sep" aria-hidden="true"></span><a href="theses.html">الرسائل العلمية</a><span class="nav-sep" aria-hidden="true"></span><a href="articles.html">المقالات العلمية</a><span class="nav-sep" aria-hidden="true"></span><a href="magazines.html">المجلات العلمية</a><span class="nav-sep" aria-hidden="true"></span><a href="isced.html">التخصصات</a><span class="nav-sep" aria-hidden="true"></span><a href="about.html" class="opt">عن الفهرست</a><span class="nav-sep" aria-hidden="true"></span><a href="contact.html" class="opt">تواصل</a></nav>
+</div></header>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<main><div class="pr-wrap">
+  <div class="pr-head">
+    <h1 id="ttl">…</h1>
+    <p class="au" id="au"></p>
+    <div class="pr-bar">
+      <button id="go" class="btn bp" type="button" disabled>حمّل PDF <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg></button>
+      <span class="pr-status" id="st">بنبدأ…</span>
+    </div>
+  </div>
+  <div class="pr-doc" id="doc"></div>
+</div></main>
+
+<footer class="footer"><div class="wrap">
+  <div class="footer-inner">
+    <div><h3>الفهرست</h3><p>مساحة عربية لاكتشاف المعرفة العلمية.</p></div>
+    <div><h3>النسخة الحالية</h3><p>663,348 سجل في 5 عائلات.</p></div>
+    <div><h3>تصفح</h3><nav class="footer-nav"><a href="index.html">الرئيسية</a><a href="books.html">الكتب</a><a href="theses.html">الرسائل العلمية</a><a href="articles.html">المقالات العلمية</a><a href="magazines.html">المجلات العلمية</a><a href="isced.html">التخصصات</a><a href="about.html">عن الفهرست</a><a href="contact.html">تواصل</a></nav></div>
+  </div>
+  <div class="footer-bottom"><span>© الفهرست · الفهرست: مفتاح الرسالة</span>
+    <button class="share-btn" type="button" data-share aria-label="مشاركة الصفحة" title="مشاركة الصفحة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.4 10.8 15.6 6.4M8.4 13.2l7.2 4.4"/></svg><span class="share-label">مشاركة</span></button>
+<span>آخر تحديث للفهرس: ديسمبر 2026</span></div>
+</div></footer>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script>
+(function(){
+  'use strict';
+  var API = 'https://alfihrist-pdf-demo.osamafawzy457.workers.dev';
+  var MAX_PAGES = 300;
+  var $ = function(id){ return document.getElementById(id); };
+  var AR = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+  var ar = function(s){ return String(s).replace(/[0-9]/g, function(d){ return AR[+d]; }); };
+  var qs = new URLSearchParams(location.search);
+  var pat = (qs.get('patent') || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+  var sid = (qs.get('id') || '').replace(/[^0-9]/g, '');
+  // المصدر بيتحدد من ?src= (شاملا افتراضيًا). أي مصدر جديد: نفس الاسم اللي في TEXT_SOURCES في book.js.
+  var TEXT_SOURCES = ['shamela', 'badia', 'turath'];
+  var src = String(qs.get('src') || 'shamela').toLowerCase();
+  if (TEXT_SOURCES.indexOf(src) < 0) src = 'shamela';
+  var SRCQ = '?src=' + encodeURIComponent(src);
+  var st = $('st'), go = $('go');
+
+  function say(m, err){ st.textContent = m; st.className = 'pr-status' + (err ? ' err' : ''); }
+
+  var VERSE_SEP = /\s+\.\.\.\s+|\s+…\s+/;
+  function splitVerse(txt){
+    if (/[:«»\(\)\[\]]/.test(txt)) return null;
+    var p = txt.split(VERSE_SEP);
+    if (p.length !== 2) return null;
+    var a = p[0].trim(), b = p[1].trim();
+    if (a.length < 10 || b.length < 10) return null;
+    if ((a.match(/\s/g) || []).length < 2 || (b.match(/\s/g) || []).length < 2) return null;
+    return [a, b];
+  }
+
+  function buildDoc(meta, pages){
+    var root = $('doc');
+    root.innerHTML = '';
+
+    var cover = document.createElement('div');
+    cover.className = 'cover';
+    var h = document.createElement('h2'); h.textContent = meta.title || '';
+    cover.appendChild(h);
+    if (meta.author) {
+      var au = document.createElement('div'); au.className = 'au'; au.textContent = meta.author;
+      cover.appendChild(au);
+    }
+    root.appendChild(cover);
+
+    for (var i = 0; i < pages.length; i++) {
+      var pg = pages[i];
+      if (pg.title) { var hh = document.createElement('h3'); hh.textContent = pg.title; root.appendChild(hh); }
+      (pg.paragraphs || []).forEach(function(txt){
+        var v = splitVerse(txt);
+        if (v) {
+          var row = document.createElement('div');
+          row.className = 'v';
+          var a = document.createElement('span'); a.textContent = v[0];
+          var b = document.createElement('span'); b.textContent = v[1];
+          row.appendChild(a); row.appendChild(b);
+          root.appendChild(row);
+        } else {
+          var p = document.createElement('p'); p.textContent = txt; root.appendChild(p);
+        }
+      });
+    }
+  }
+
+  function kvRow(dl, label, val){
+    if (!val) return;
+    var dt = document.createElement('dt'); dt.textContent = label;
+    var dd = document.createElement('dd'); dd.textContent = val;
+    dl.appendChild(dt); dl.appendChild(dd);
+  }
+
+  function buildPatentDoc(meta){
+    var root = $('doc');
+    root.innerHTML = '';
+    var cover = document.createElement('div');
+    cover.className = 'cover';
+    var src = document.createElement('div'); src.className = 'src'; src.textContent = 'براءة اختراع';
+    cover.appendChild(src);
+    var h = document.createElement('h2'); h.textContent = meta.title || meta.patentId || '';
+    cover.appendChild(h);
+    if (meta.inventors) {
+      var au = document.createElement('div'); au.className = 'au'; au.textContent = meta.inventors;
+      cover.appendChild(au);
+    }
+    var foot = document.createElement('div'); foot.className = 'foot'; foot.textContent = 'المصدر: patentscope';
+    cover.appendChild(foot);
+    root.appendChild(cover);
+
+    var dl = document.createElement('dl');
+    dl.className = 'kv';
+    kvRow(dl, 'رقم البراءة', meta.patentId);
+    kvRow(dl, 'العنوان', meta.title);
+    kvRow(dl, 'المخترع', meta.inventors);
+    kvRow(dl, 'المالك', meta.owner);
+    kvRow(dl, 'تاريخ الإيداع', meta.filed);
+    kvRow(dl, 'تاريخ النشر', meta.published);
+    kvRow(dl, 'الدولة', meta.country);
+    kvRow(dl, 'التصنيف الدولي', meta.ipc);
+    root.appendChild(dl);
+
+    if (meta.abstract) {
+      var ah = document.createElement('h3'); ah.className = 'abs-h'; ah.textContent = 'المستخلص';
+      root.appendChild(ah);
+      var p = document.createElement('p'); p.textContent = meta.abstract; root.appendChild(p);
+    }
+
+    var cut = document.createElement('div'); cut.className = 'cut'; cut.textContent = 'المصدر: patentscope';
+    root.appendChild(cut);
+  }
+
+  async function runPatent(){
+    document.title = 'تحميل PDF · الفهرست';
+    var t0 = performance.now();
+    try {
+      say('بنجيب بيانات البراءة…');
+      var mr = await fetch(API + '/api/patent/' + encodeURIComponent(pat));
+      var meta = await mr.json();
+      if (!mr.ok) { say('البراءة مش موجودة في الفهرس.', true); return; }
+      $('ttl').textContent = meta.title || meta.patentId || pat;
+      $('au').textContent = meta.inventors || '';
+      say('بيبني صفحة الطباعة…');
+      if (document.fonts && document.fonts.load) {
+        try { await document.fonts.load('12.5pt AmiriP'); } catch (e) {}
+        await document.fonts.ready;
+      }
+      buildPatentDoc(meta);
+      var ms = Math.round(performance.now() - t0);
+      window.__loadMs = ms;
+      go.disabled = false;
+      say('جاهز: صفحة بيانات البراءة في ' + ar((ms / 1000).toFixed(1)) + ' ثانية. دوس «حمّل PDF» واختار «حفظ كـ PDF».');
+    } catch (e) {
+      say('لا توجد استجابة الآن — حاول مرة أخرى بعد دقيقة.', true);
+      console.error(e);
+    }
+  }
+
+  async function run(){
+    if (pat) { await runPatent(); return; }
+    if (!sid) { say('لم يُحدَّد كتاب في الرابط.', true); return; }
+    document.title = 'تحميل PDF · الفهرست';
+    var t0 = performance.now();
+    try {
+      say('بنجيب بيانات الكتاب…');
+      var mr = await fetch(API + '/api/book/' + sid + SRCQ);
+      var meta = await mr.json();
+      if (!mr.ok) { say('الكتاب مش موجود في المصدر (' + src + ').', true); return; }
+      $('ttl').textContent = meta.title;
+      $('au').textContent = meta.author || '';
+
+      var pages = [], cursor = meta.firstPage, guard = 0;
+      while (cursor && pages.length < MAX_PAGES && guard++ < 80) {
+        var r = await fetch(API + '/api/book/' + sid + '/pages' + SRCQ + '&cursor=' + encodeURIComponent(cursor) + '&count=16');
+        if (!r.ok) throw new Error('pages ' + r.status);
+        var d = await r.json();
+        if (!d.pages || !d.pages.length) break;
+        pages = pages.concat(d.pages).slice(0, MAX_PAGES);
+        cursor = d.next;
+        say('بيجيب النص من الشاملة… ' + ar(pages.length) + (meta.pagesDeclared ? ' / ' + ar(meta.pagesDeclared) : '') + ' صفحة');
+      }
+      if (!pages.length) throw new Error('لم يُرجع أي نص — حاول مرة أخرى');
+
+      say('بيبني صفحة الطباعة…');
+      if (document.fonts && document.fonts.load) {
+        try { await document.fonts.load('12.5pt AmiriP'); } catch (e) {}
+        await document.fonts.ready;
+      }
+      buildDoc(meta, pages);
+      var ms = Math.round(performance.now() - t0);
+      window.__pages = pages.length;
+      window.__loadMs = ms;
+      go.disabled = false;
+      say('جاهز: ' + ar(pages.length) + ' صفحة نص في ' + ar((ms / 1000).toFixed(1)) + ' ثانية. دوس «حمّل PDF» واختار «حفظ كـ PDF».');
+    } catch (e) {
+      say('لا توجد استجابة الآن — حاول مرة أخرى بعد دقيقة.', true);
+      console.error(e);
+    }
+  }
+
+  go.addEventListener('click', function(){ window.print(); });
+  run();
+})();
+</script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "610dcd6d4e8945fea90446efaf796e2f"}'></script><!-- End Cloudflare Web Analytics --></body></html>

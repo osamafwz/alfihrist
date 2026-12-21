@@ -1,0 +1,466 @@
+// Books listing + search over the sharded book index (ACO).
+import { norm, tokenize, variants, keyFor, shardFile } from './text.js?v=18f1d0379e';
+import { loadJSON } from './gz.js';
+import { loadFacets, detect } from './facets.js';
+import { cleanPublisher, cleanDate, fileLabel } from './bookdata.js?v=18f1d0379e';
+import { srcChip } from './srcbox.js';
+import { bookCard } from './rcard.js?v=18f1d0379e';
+import { showZeroHint, clearHint, renderTypeBar, phrase, worksFromRefs } from './xfam.js?v=18f1d0379e';
+
+const BASE = 'data/books/';
+let PAGE = 30;
+document.addEventListener('site-ready', () => { const n = +(window.SITE && window.SITE.limits && window.SITE.limits.cards_per_page || 0); if (n > 0 && n !== PAGE) { PAGE = n; state.page = n; if (state.rows && state.rows.length) render(); } });
+const $ = id => document.getElementById(id);
+const esc = s => decodeEnt(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = n => Number(n || 0).toLocaleString('en-US');
+
+// تظليل الكلمة المطابقة — تطابق حرفي أو مع سابقة «ال/وال/بال…» بس
+function markWords(text, toks) {
+  if (!text) return '';
+  if (!toks || !toks.length) return esc(text);
+  return String(text).split(/([^\p{L}\p{N}]+)/u).map(p => {
+    const n = norm(p);
+    if (!n) return esc(p);
+    const hit = toks.some(t => n === t || variants(n).includes(t) || variants(t).includes(n));
+    return hit ? '<mark>' + esc(p) + '</mark>' : esc(p);
+  }).join('');
+}
+
+const FIELDS = ['id', 'title', 'author', 'publisher', 'place', 'date', 'language', 'pages', 'subject', 'handle', 'pdfLo', 'pdfHi', 'provider', 'sizes', 'fileKind'];
+const cache = new Map();
+const state = { mf: null, split: [], rows: [], page: PAGE, mode: 'latest', seq: 0, facet: null, q: '', hlToks: [], relax: '' };
+
+function toObj(a) {
+  const o = {};
+  FIELDS.forEach((f, i) => { o[f] = a[i] === undefined ? '' : a[i]; });
+  return o;
+}
+
+
+// تنظيف العنوان: نشيل الرموز المعلقة في الآخر ونفصل العنوان الفرعي بعد النقطتين
+function decodeEnt(v) {
+  let t = String(v == null ? '' : v);
+  const named = { amp: '&', quot: '"', apos: "'", nbsp: '\u00a0', lt: '<', gt: '>' };
+  for (let pass = 0; pass < 5; pass++) {
+    const before = t;
+    t = t.replace(/&#x([0-9a-fA-F]+);/g, (m, h) => { try { return String.fromCodePoint(parseInt(h, 16)); } catch (e) { return m; } });
+    t = t.replace(/&#(\d+);/g, (m, d) => { try { return String.fromCodePoint(Number(d)); } catch (e) { return m; } });
+    t = t.replace(/&(amp|quot|apos|nbsp|lt|gt);/gi, (m, n) => named[n.toLowerCase()]);
+    if (t === before) break;
+  }
+  return t;
+}
+
+function cleanTitle(t) {
+  t = decodeEnt(t);
+  let x = String(t || '').replace(/[\s=:،,.;·\-–—]+$/u, '').trim();
+  return x;
+}
+function splitTitle(t) {
+  const m = cleanTitle(t).match(/^(.*?)\s*[:：]\s*(.+)$/);
+  return m ? { main: m[1].trim(), sub: m[2].trim() } : { main: cleanTitle(t), sub: '' };
+}
+// مفتاح التجميع: عنوان عربي مطبع + مؤلف مطبع
+function groupKey(b) {
+  const t = norm(splitTitle(cleanTitle(b.title)).main).replace(/\s+/g, '');
+  const a = norm(String(b.author || '').split(/[;,،]/)[0]).replace(/\s+/g, '');
+  return (t || norm(b.title)) + '|' + a;
+}
+function groupRows(rows) {
+  const out = [], byKey = new Map();
+  for (const b of rows) {
+    const k = groupKey(b);
+    const hit = byKey.get(k);
+    if (hit) {
+      hit.copies.push(b);
+    } else {
+      const g = Object.assign({}, b);
+      g.copies = [b];
+      byKey.set(k, g); out.push(g);
+    }
+  }
+  return out;
+}
+
+function emptyMsg(why) {
+  if (!document.querySelector('link[href*="isced.css"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'assets/css/isced.css'; document.head.appendChild(l); }
+  const U = new URLSearchParams(location.search), f = [];
+  const tv = document.getElementById('topic'); if (tv && tv.value) f.push('التخصص ' + tv.value);
+  ['provider','lang','year','journal'].forEach(id => { const e = document.getElementById(id) || document.getElementById(id.slice(0,2)); if (e && e.value) f.push(e.options ? e.options[e.selectedIndex].text : e.value); });
+  if (U.get('isced') && !f.length) f.push('التصنيف ' + U.get('isced'));
+  const cause = f.length ? '<br>السبب هو الفلتر المختار: <bdi dir="rtl">' + f.join(' + ') + '</bdi>.' : (why ? ' ' + why : '');
+  return '<div class="filter-empty"><p>لا توجد نتائج مطابقة.' + cause + '</p><a class="es-btn primary" href="' + location.pathname.split('/').pop() + '">إزالة الفلاتر وعرض الكل</a></div>';
+}
+
+function card(b) {
+  const raw = [];
+  if (b.publisher) raw.push(b.publisher);
+  if (b.place) raw.push(b.place);
+  if (b.date) raw.push(b.date);
+  // ACO repeats the place inside the publisher ("Cairo" / "Maktabat ... Cairo"):
+  // keep one copy so the line does not read CairoCairo.
+  const seen = new Set();
+  const uniq = raw.filter(v => {
+    const k = String(v).trim().toLowerCase();
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  const parts = uniq.filter((v, i) => {
+    const low = String(v).trim().toLowerCase();
+    return !uniq.some((o, j) => j !== i && String(o).trim().toLowerCase().includes(low));
+  });
+  let lo = b.pdfLo ? '<a class="mb" href="' + esc(b.pdfLo) + '" target="_blank" rel="noopener">' + fileLabel(b) + '</a>' : '';
+  if (!b.pdfLo && !b.pdfHi) lo = '<button type="button" class="mb" data-read="' + esc(b.id) + '">' + fileLabel(b) + '</button>';
+  if (/^shamela-/.test(String(b.id || ''))) {
+    const sid = String(b.id).replace('shamela-', '');
+    lo = '<a class="mb" href="print.html?id=' + encodeURIComponent(sid) + '">حمّل PDF</a>';
+  }
+  const st = splitTitle(cleanTitle(b.title));
+  const mainTitle = st.main || String(b.title || '').trim() || String(b.handle || b.id || '');
+  const toks = state.hlToks || [];
+  const titleHtml = markWords(mainTitle, toks)
+    + (st.sub ? '<span class="bk-sub"> — ' + markWords(st.sub, toks) + '</span>' : '');
+  let copiesHtml = '';
+  if (b.copies && b.copies.length > 1) {
+    copiesHtml = '<details class="bk-copies-wrap"><summary>' + b.copies.length + ' نسخ في مكتبات مختلفة</summary><ul class="bk-copies">' + b.copies.map(c =>
+      '<li><span>' + esc(c.provider || '') + '</span>'
+      + (c.pdfLo ? ' <a href="' + esc(c.pdfLo) + '" target="_blank" rel="noopener">PDF</a>' : '')
+      + (c.handle ? ' <a href="' + esc(c.handle) + '" target="_blank" rel="noopener">المصدر</a>' : '')
+      + ' <a href="book.html?id=' + encodeURIComponent(c.id) + '">تفاصيل</a></li>').join('') + '</ul></details>';
+  }
+  // سنة ميلادية واحدة للشارة، وتفاصيل التاريخ الكاملة (هجري/ميلادي) تفضل في سطر المطبعة
+  const gYear = (function () {
+    const t = String(b.date || '').replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0));
+    const g = (t.match(/\d{4}/g) || []).map(Number).filter(n => n >= 1500 && n <= 2100);
+    return g.length ? String(g[g.length - 1]) : '';
+  })();
+  return bookCard([b.id, decodeEnt(mainTitle), decodeEnt(b.author || ''), decodeEnt(b.publisher || ''),
+    decodeEnt(b.place || ''), cleanDate(b.date), b.language || '', b.pages || '', decodeEnt(b.subject || ''),
+    b.handle || '', b.pdfLo || '', b.pdfHi || '', decodeEnt(b.provider || '')], {
+    titleHtml: titleHtml,
+    year: gYear,
+    copies: (b.copies && b.copies.length > 1) ? b.copies.length + ' نسخ' : '',
+    btns: lo,
+    after: copiesHtml
+  });
+}
+
+// لوحة الفلاتر تظهر طول ما فيه نتائج — مش مخفية ورا «البحث المخصص»
+function revealFilters(has) {
+  if (!has) return;
+  document.body.classList.remove('cs-closed');
+  const b = document.querySelector('.cs-link');
+  if (b) b.setAttribute('aria-expanded', 'true');
+}
+
+function render() {
+  if (window.FHLOAD) window.FHLOAD.end();
+  const rows = state.rows;
+  const shown = Math.min(state.page, rows.length);
+  const qv = ($('q') && $('q').value || '').trim();
+  if (rows.length || !qv) clearHint(); else showZeroHint(qv, 'books');
+  renderTypeBar(qv, 'books');
+  $('list').innerHTML = rows.slice(0, shown).map(card).join('')
+    || emptyMsg();
+  revealFilters(rows.length > 0);
+  const total = state.mf ? (state.mf.groups || state.mf.count) : 0;
+  const copies = rows.reduce((n, b) => n + ((b.copies && b.copies.length) || 1), 0);
+  const fac = state.facet ? '<div class="facet-note">لا توجد نتائج حرفية — هذه كتب مرتبطة بـ«' + esc(state.facet.label) + '»: ' + esc(state.facet.terms.join(' · ')) + '</div>' : '';
+  const worksN = state.mode === 'latest' ? rows.length : (state.worksTotal != null ? state.worksTotal : rows.length);
+  const copiesN = state.mode === 'latest' ? copies : (state.matchTotal || copies);
+  const rcTxt = (state.mode === 'latest'
+    ? 'عرض ' + rows.length + ' كتابًا عشوائيًا من إجمالي ' + nf(total) + ' كتاب'
+    : (worksN
+      ? 'عدد الكتب المطابقة: ' + phrase(worksN, ['كتاب واحد', 'كتابان', 'كتب', 'كتاب'])
+        + ' · ' + phrase(copiesN, ['نسخة واحدة', 'نسختان', 'نسخ', 'نسخة']) + ' من ' + nf(total) + ' سجل'
+      : 'عدد الكتب المطابقة: 0 من ' + nf(total) + ' سجل')) + fac;
+  const rcOld = document.getElementById('rescount');
+  if (rcOld) {
+    const rcNew = document.createElement('p');
+    rcNew.className = 'rescount';
+    rcNew.id = 'rescount';
+    rcNew.innerHTML = rcTxt;
+    rcOld.replaceWith(rcNew);
+  }
+  $('more').style.display = (rows.length > shown || (state.mode === 'latest' && !state.browseDone)) ? 'block' : 'none';
+}
+
+function titleFirstRows(rows, q) {
+  const toks = tokenize(q || '');
+  if (!toks.length) return rows;
+  const hit = r => {
+    const ws = tokenize(r.title || '');
+    return toks.every(t => { const vs = variants(t); return ws.some(w => w === t || vs.includes(w) || variants(w).includes(t)); });
+  };
+  const a = [], b = [];
+  for (const r of rows) (hit(r) ? a : b).push(r);
+  return a.concat(b);
+}
+
+async function search(q, expanded) {
+  const seq = ++state.seq;
+  if (!expanded) { state.facet = null; state.q = q; }
+  const toks = tokenize(q);
+  state.hlToks = toks;
+  if (!toks.length) { state.mode = 'latest'; latest(); return; }
+  state.mode = 'search';
+  if (window.FHLOAD) window.FHLOAD.begin($('list'));
+  const N = state.mf.count;
+  const keys = new Set();
+  for (const t of toks) for (const v of variants(t)) keys.add(keyFor(v, state.split));
+  const list = [...keys];
+  const shards = await Promise.all(list.map(k => loadJSON(BASE + 'ix/' + shardFile(k) + '.json')));
+  if (seq !== state.seq) return;
+  const byKey = new Map(list.map((k, i) => [k, shards[i]]));
+  const sets = toks.map(t => {
+    const set = new Set();
+    for (const v of variants(t)) {
+      const b = byKey.get(keyFor(v, state.split));
+      if (!b) continue;
+      if (b[v]) { for (const p of b[v]) set.add(p[0] + ':' + p[1]); continue; }
+    }
+    return set;
+  }).sort((a, b) => a.size - b.size);
+  // مطابقة تامة: كل كلمات البحث لازم تكون في السجل — مفيش بادئة ولا «أي كلمة»
+  let cur = sets[0] || new Set();
+  for (let i = 1; i < sets.length; i++) {
+    const next = new Set();
+    for (const d of cur) if (sets[i].has(d)) next.add(d);
+    cur = next;
+    if (!cur.size) break;
+  }
+  state.matchTotal = cur.size;
+  const allRefStrings = [...cur];
+  try { const wc = await worksFromRefs(allRefStrings); state.worksTotal = wc.works; } catch (e) { state.worksTotal = null; }
+  const pvNow = $('provider').value, lvNow = $('lang').value, tpNow = ($('topic') || {}).value;
+  const filtering = !!(pvNow || lvNow || tpNow);
+  const allRefs = [...cur].slice(0, filtering ? 2000 : 45).map(d => d.split(':'));
+  let filteredCopies = null;
+  const finish = (recs) => {
+    let rows = recs;
+    const pv = $('provider').value, lv = $('lang').value;
+    if (pv) rows = rows.filter(r => r.provider === pv);
+    if (lv) rows = rows.filter(r => r.language === lv);
+    sortRows(rows);
+    rows = titleFirstRows(rows, q);
+    if (filtering) filteredCopies = rows.length;
+    return groupRows(rows);
+  };
+  // مسار الفلترة: نحمّل كل المطابقات مرة واحدة، نفلتر، ونحسب الأعداد من المفلتر
+  if (filtering) {
+    const recsAll = await records(allRefs);
+    if (seq !== state.seq) return;
+    const grouped = finish(recsAll);
+    state.rows = await filterByTopic(grouped);
+    state.page = PAGE;
+    state.worksTotal = state.rows.length;
+    state.matchTotal = filteredCopies;
+    render();
+    return;
+  }
+  let recs = await records(allRefs.slice(0, 10));
+  if (seq !== state.seq) return;
+  let rows = finish(recs);
+  if (rows.length) { state.rows = await filterByTopic(rows); state.page = PAGE; render(); }
+  if (allRefs.length > 10) {
+    const more = await records(allRefs.slice(10));
+    if (seq !== state.seq) return;
+    if (more.length) { recs = recs.concat(more); rows = finish(recs); }
+  }
+  if (!rows.length && !expanded && !filtering) {
+    await loadFacets();
+    const f = detect(q);
+    if (f) {
+      for (const t of f.terms.slice(0, 8)) {
+        state.facet = { label: f.label, terms: [t] };
+        await search(t, true);
+        if (state.rows.length) return;
+      }
+      state.facet = null;
+    }
+  }
+  state.rows = await filterByTopic(rows); state.page = PAGE; render();
+}
+
+function sortRows(rows) {
+  const s = $('sort').value;
+  if (s === 'rand') return;
+  if (s === 'new') rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  if (s === 'old') rows.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  if (s === 'az') rows.sort((a, b) => String(a.title).localeCompare(String(b.title), 'ar'));
+}
+
+async function records(refs) {
+  const byShard = new Map();
+  for (const [s, i] of refs) {
+    if (!byShard.has(s)) byShard.set(s, []);
+    byShard.get(s).push(parseInt(i, 10));
+  }
+  const keys = [...byShard.keys()];
+  const loaded = await Promise.all(keys.map(k => loadJSON(BASE + 'meta/' + k + '.json')));
+  const map = new Map(keys.map((k, i) => [k, loaded[i] || []]));
+  const out = [];
+  for (const [s, i] of refs) {
+    const arr = map.get(s);
+    if (arr && arr[parseInt(i, 10)]) out.push(toObj(arr[parseInt(i, 10)]));
+  }
+  return out;
+}
+
+function shuffled(a, n) {
+  const c = a.slice();
+  for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; }
+  return c.slice(0, n);
+}
+
+async function latest() {
+  const tv0 = $('topic') && $('topic').value;
+  if (tv0) {
+    // فلتر التصنيف: أكواد الكتب ٤ أرقام (0111، 0314…)، فالفلتر بالبادئة + خريطة idmap
+    let rs = [];
+    try {
+      const bmap = await loadJSON('data/isced/bmap.json') || {};
+      const ids = Object.keys(bmap).filter(id => String(bmap[id]).startsWith(tv0));
+      if (ids.length) {
+        const idmap = await loadJSON(BASE + 'idmap.json') || {};
+        const refs = ids.map(id => idmap[id]).filter(Boolean).map(v => String(v).split(':'));
+        const recs = await records(refs);
+        const pv0 = $('provider').value, lv0 = $('lang').value;
+        rs = recs.filter(r => (!pv0 || r.provider === pv0) && (!lv0 || r.language === lv0));
+      }
+    } catch (e) { rs = []; }
+    state.pool = rs; state.poolIdx = 0; state.shardNext = 256;
+    state.rows = rs.slice(0, 20); state.poolIdx = state.rows.length;
+    state.page = Math.max(PAGE, state.rows.length); render(); return;
+  }
+  const pv = $('provider').value, lv = $('lang').value;
+  // «المزيد»: نحتفظ بمخزون كامل (مانيفست + شاردات) ونعرض ٢٠ في المرة
+  const all = shuffled(state.mf.latest || [], (state.mf.latest || []).length).map(r => ({
+    id: r[0], title: r[1], author: r[2], date: r[3] || '', language: r[4] || '',
+    pages: r[5] || '', hasPdf: r[6] || 0, provider: r[7] || '', shard: r[8]
+  }));
+  state.pool = (pv || lv) ? all.filter(r => (!pv || r.provider === pv) && (!lv || r.language === lv)) : all;
+  state.poolIdx = 0; state.shardNext = 0;
+  let rows = state.pool.slice(0, 20); state.poolIdx = rows.length;
+  state.rows = await filterByTopic(rows); state.page = Math.max(PAGE, state.rows.length); render();
+}
+
+async function init() {
+  state.mf = await loadJSON(BASE + 'manifest.json');
+  if (!state.mf) { $('rescount').textContent = 'تعذر تحميل بيانات الكتب.'; return; }
+  state.split = state.mf.split || [];
+  for (const [name, n] of (state.mf.providers || [])) {
+    const o = document.createElement('option'); o.value = name; o.textContent = name + ' (' + n + ')';
+    $('provider').appendChild(o);
+  }
+  for (const [name, n] of (state.mf.languages || [])) {
+    const o = document.createElement('option'); o.value = name; o.textContent = name + ' (' + n + ')';
+    $('lang').appendChild(o);
+  }
+  fillTopics();
+  const U = new URLSearchParams(location.search);
+  if (U.get('q')) $('q').value = U.get('q');
+  if (U.get('isced') && /^\d{2,4}$/.test(U.get('isced'))) {
+    const tp = $('topic'), v = U.get('isced');
+    if (tp && ![...tp.options].some(o => o.value === v)) { const o = document.createElement('option'); o.value = v; o.textContent = 'تخصص ' + v; tp.appendChild(o); }
+    if (tp) tp.value = v;
+  }
+  if (U.get('provider')) $('provider').value = U.get('provider');
+  if (U.get('q')) await search($('q').value); else latest();
+}
+
+
+/* ---------- فلتر التخصص (ISCED-F 2013) ---------- */
+let BISCED = null, BMAP = null, bTopicsReady = false;
+
+async function fillTopics() {
+  const tp = $('topic');
+  if (!tp || bTopicsReady) return;
+  bTopicsReady = true;
+  try {
+    BISCED = await loadJSON('data/isced.json');
+    const b = (BISCED && BISCED.taxonomy && BISCED.taxonomy.broad) || {};
+    for (const code of Object.keys(b)) {
+      const o = document.createElement('option');
+      o.value = code; o.textContent = code + ' ' + b[code];
+      tp.appendChild(o);
+    }
+    tp.title = 'تصنيف ISCED-F 2013';
+  } catch (e) { /* الفلتر يفضل معطّل والبحث يكمل */ }
+}
+
+async function filterByTopic(rows) {
+  const tp = $('topic');
+  const t = tp && tp.value;
+  if (!t) return rows;
+  if (!BMAP) { try { BMAP = await loadJSON('data/isced/bmap.json'); } catch (e) { BMAP = {}; } }
+  if (!BMAP) return rows;
+  return rows.filter(r => { const c = BMAP[r.id]; return c && String(c).startsWith(t); });
+}
+
+let timer = null;
+document.addEventListener('submit', e => {
+  const q = document.getElementById('q');
+  if (!q || !e.target.contains(q)) return;
+  e.preventDefault();
+  state.strict = true; state.relax = ''; state.page = PAGE;
+  q.value.trim() ? search(q.value) : latest();
+});
+// تغيير أي فلتر يعيد النتائج فورًا بدل ما يستنى ضغط «ابحث»
+['provider','lang','topic','sort'].forEach(id => {
+  const el = $(id);
+  if (!el) return;
+  el.addEventListener('change', () => {
+    const q = $('q');
+    state.page = PAGE;
+    if (q && q.value.trim()) { state.strict = true; search(q.value); } else latest();
+  });
+});
+$('more').addEventListener('click', async () => {
+  if (state.mode !== 'latest' || !state.pool) { state.page += PAGE; render(); return; }
+  const btn = $('more'); btn.disabled = true;
+  let take = state.pool.slice(state.poolIdx, state.poolIdx + 20);
+  while (!take.length && state.shardNext < 256) {
+    const k = state.shardNext.toString(16).padStart(2, '0'); state.shardNext++;
+    try {
+      const arr = await loadJSON(BASE + 'meta/' + k + '.json');
+      if (Array.isArray(arr) && arr.length) {
+        const seen = new Set(state.rows.map(r => r.id));
+        const add = arr.map(toObj).filter(o => !seen.has(o.id));
+        if (add.length) { state.pool = state.pool.concat(add); state.poolIdx = state.pool.length - add.length; take = state.pool.slice(state.poolIdx, state.poolIdx + 20); }
+      }
+    } catch (e) { /* شارد ناقص: نكمل اللي بعده */ }
+  }
+  btn.disabled = false;
+  if (!take.length) {
+    state.browseDone = true;
+    btn.style.display = 'none';
+    if (!document.getElementById('browse-end')) { const p = document.createElement('p'); p.id = 'browse-end'; p.className = 'rescount'; p.textContent = 'دي كل السجلات.'; btn.parentNode.insertBefore(p, btn.nextSibling); }
+    return;
+  }
+  state.poolIdx += take.length;
+  state.rows = state.rows.concat(take);
+  state.page = state.rows.length;
+  render();
+});
+$('reset').addEventListener('click', () => {
+  $('q').value = ''; $('provider').value = ''; $('lang').value = ''; $('sort').value = 'new';
+  state.page = PAGE; latest();
+});
+document.addEventListener('click', async e => {
+  const rd = e.target.closest('button[data-read]');
+  if (rd) {
+    const rec = await window.__bookById(rd.getAttribute('data-read'));
+    if (rec && (rec.pdfLo || rec.pdfHi)) window.open(rec.pdfLo || rec.pdfHi, '_blank', 'noopener');
+    return;
+  }
+  const btn = e.target.closest('button[data-bk]');
+  if (!btn) return;
+  const rec = await window.__bookById(btn.getAttribute('data-bk'));
+  if (!rec) return;
+  const { downloadRecordPdf } = await import('./pdfimg.js?v=18f1d0379e');
+  await downloadRecordPdf(rec, '');
+});
+init();

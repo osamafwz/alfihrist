@@ -1,0 +1,12 @@
+data/theses.json
+data/master/
+
+# ملفات بناء ضخمة (>100MB) — موجودة على الديسك، مش في التتبّع
+data/theses.json.gz
+data/master/theses.json.gz
+
+# صفحات ثابتة مكررة (٣٦٩ ألف ملف) — الموقع بيستخدم thesis.html?id= والـsitemap بيشاور عليه
+# حجمها ١.٥ جيجا وكانت سبب فشل بناء GitHub Pages (حد ١ جيجا)
+thesis/
+data/prep/
+data/waqfeya_links.jsonl

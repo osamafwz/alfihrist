@@ -1,0 +1,44 @@
+{
+ "classify": {
+  "at": "2026-12-17T07:39:04.774Z",
+  "conflicts": 2318,
+  "sample": [
+   {
+    "id": "alquds-5262",
+    "field": "language",
+    "kept": "en",
+    "agent": "ar"
+   },
+   {
+    "id": "alquds-1238",
+    "field": "language",
+    "kept": "en",
+    "agent": "ar"
+   },
+   {
+    "id": "alquds-1238",
+    "field": "year",
+    "kept": "2016",
+    "agent": "2012"
+   },
+   {
+    "id": "alquds-1221",
+    "field": "language",
+    "kept": "en",
+    "agent": "ar"
+   },
+   {
+    "id": "alquds-1221",
+    "field": "year",
+    "kept": "2017",
+    "agent": "1982"
+   }
+  ]
+ },
+ "books": {
+  "records": 42198,
+  "filled": 0,
+  "conflicts": 0,
+  "missing": 0
+ }
+}

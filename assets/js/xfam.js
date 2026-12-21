@@ -1,0 +1,759 @@
+// عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
+import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=18f1d0379e';
+import { loadJSON } from './gz.js';
+import { thesisCard, bookCard, articleCard, patentCard, abstractNote, highlight } from './rcard.js?v=18f1d0379e';
+import { abstractOf } from './artdata.js';
+
+const FAM = [
+  { key: 'books', url: 'books.html', title: 'الكتب', base: 'data/books/ix/', splitUrl: 'data/books/ix/manifest.json', kind: 'arr', forms: ['كتاب واحد', 'كتابان', 'كتب', 'كتاب'] },
+  { key: 'theses', url: 'theses.html', title: 'الرسائل العلمية', base: 'search/idx/', splitUrl: 'search/manifest.json', kind: 'dict', forms: ['رسالة علمية واحدة', 'رسالتان علميتان', 'رسائل علمية', 'رسالة علمية'] },
+  { key: 'articles', url: 'articles.html', title: 'المقالات العلمية', base: 'data/art/ix/', splitUrl: 'data/art/manifest.json', kind: 'arr', forms: ['مقال واحد', 'مقالان', 'مقالات', 'مقال'] },
+  { key: 'magazines', url: 'magazines.html', title: 'المجلات العلمية', base: null, kind: 'mag', forms: ['مجلة واحدة', 'مجلتان', 'مجلات', 'مجلة'] },
+  { key: 'patents', url: 'patents.html', title: 'براءات الاختراع', base: 'data/patents/ix/', splitUrl: 'data/patents/ix/manifest.json', kind: 'arr', forms: ['براءة واحدة', 'براءتان', 'براءات', 'براءة'] },
+];
+
+let journalsP = null;
+
+function shardKeyOf(tok) {
+  return shardFile([...tok].slice(0, 2).join(''));
+}
+
+const WORKS_V = 'a2464716';
+const SPLITS = new Map();
+async function splitFor(url) {
+  if (SPLITS.has(url)) return SPLITS.get(url);
+  let sp = [];
+  try {
+    const m = await loadJSON(url);
+    sp = (m && Array.isArray(m.split)) ? m.split : [];
+  } catch (e) { sp = []; }
+  SPLITS.set(url, sp);
+  return sp;
+}
+
+// اتحاد postings لكل بدائل التوكن (ال، وال، بال… + اللواحق)، كل بديل من شظيته
+const WORKID = new Map();  // ref -> رقم العمل (من الـposting نفسه، مفيش طلبات work)
+
+async function postingsUnion(f, split, tok, relax) {
+  const set = new Set();
+  for (const v of variants(tok)) {
+    const k = keyFor(v, split);
+    const d = await loadJSON(f.base + shardFile(k) + '.json');
+    if (!d) continue;
+    let post = d[v];
+    if (!post && relax) {
+      const parts = [];
+      for (const kk in d) if (kk.startsWith(v)) parts.push(d[kk]);
+      if (parts.length) post = [].concat(...parts);
+    }
+    if (!post) continue;
+    if (Array.isArray(post)) { for (const p of post) { const ref = p[0] + ':' + p[1]; set.add(ref); if (p.length > 3 && p[3] >= 0) WORKID.set(ref, p[3]); } }
+    else { for (const kk of Object.keys(post)) set.add(kk); }
+  }
+  return set;
+}
+
+async function refsFam(f, toks, relax) {
+  const split = await splitFor(f.splitUrl);
+  const sets = [];
+  for (const t of toks) {
+    const st = await postingsUnion(f, split, t, relax);
+    if (!st.size) return [];
+    sets.push(st);
+  }
+  sets.sort((a, b) => a.size - b.size);
+  let res = sets[0];
+  for (let i = 1; i < sets.length; i++) {
+    res = new Set([...res].filter(x => sets[i].has(x)));
+    if (!res.size) return [];
+  }
+  return [...res];
+}
+
+// سلم المطابقة نفسه اللي في الصفحات: كلمة كاملة → بادئة كلمة → أي كلمة
+async function refsLadder(f, toks) {
+  // مطابقة تامة: كل كلمات البحث بس — مفيش بادئة ولا «أي كلمة» ولا توسيع
+  return refsFam(f, toks, false);
+}
+
+async function countFam(f, toks) {
+  return (await refsLadder(f, toks)).length;
+}
+
+// الرئيسية: مطابقة تامة ١٠٠٪ — كل كلمة لازم تكون في السجل
+const isHome = () => document.body.classList.contains('home') || !!document.getElementById('picks');
+
+function rowText(r) {
+  const parts = [];
+  const push = v => {
+    if (v === null || v === undefined) return;
+    if (Array.isArray(v)) { v.forEach(push); return; }
+    if (typeof v === 'object') { Object.keys(v).forEach(k => push(v[k])); return; }
+    const s = String(v);
+    if (s.trim()) parts.push(s);
+  };
+  push(r);
+  return norm(parts.join(' '));
+}
+
+// الحقول اللي بتظهر فعلًا في الكارت — التحقق بيتم عليها عشان المطابقة تبان بالعين
+const DISPLAY_FIELDS = {
+  theses: r => [r[0], r[1], r[2], r[3], r[4], r[6], r[9], r[10]],
+  books: r => [r[1], r[2], r[3], r[4], r[5], r[6], String(r[8] || '').split(';')[0], r[12]],
+  articles: r => [r[1], r[2], r[3], r[5], r[6], r[7], r[8], r[9]],
+  patents: r => [r[1], r[2], r[3], r[4], r[6], r[7], String(r[9] || '').split(';')[0], r[13]]
+};
+
+function visibleHit(fam, r, toks) {
+  const pick = DISPLAY_FIELDS[fam];
+  const txt = pick && Array.isArray(r) ? norm(pick(r).filter(Boolean).join(' ')) : rowText(r);
+  return toks.every(t => variants(t).some(v => { const n = norm(v); return n && txt.indexOf(n) >= 0; }));
+}
+
+// التحقق الكامل: كل كلمة في السجل كله — بما فيه الملخص
+function fullHit(fam, r, toks, absText) {
+  if (visibleHit(fam, r, toks)) return true;
+  if (!absText) return false;
+  const txt = norm(absText);
+  return toks.every(t => variants(t).some(v => { const n = norm(v); return n && txt.indexOf(n) >= 0; }));
+}
+
+const ABS_CACHE = new Map();
+function thesisIdOf(rec) {
+  const m = String((rec && rec[7]) || '').match(/[?&]id=([^&]+)/);
+  return m ? decodeURIComponent(m[1]) : '';
+}
+function hashIdOf(str) { let h = 0; for (let i = 0; i < str.length; i++) { h = (h * 31 + str.charCodeAt(i)) % 100003; } return h % 256; }
+async function thesisAbs(rec) {
+  const id = thesisIdOf(rec);
+  if (!id) return '';
+  const sh = hashIdOf(id);
+  if (!ABS_CACHE.has(sh)) {
+    let j = null;
+    try { j = await loadJSON('data/abs/' + sh + '.json'); } catch (e) { j = null; }
+    ABS_CACHE.set(sh, j || {});
+  }
+  const j = ABS_CACHE.get(sh);
+  return (j && j[id]) || '';
+}
+const REC_CACHE = new Map();
+async function thesisFull(rec) {
+  const id = thesisIdOf(rec);
+  if (!id) return null;
+  const sh = hashIdOf(id);
+  if (!REC_CACHE.has(sh)) {
+    let j = null;
+    try { j = await loadJSON('data/rec/' + sh + '.json'); } catch (e) { j = null; }
+    REC_CACHE.set(sh, j || {});
+  }
+  const j = REC_CACHE.get(sh);
+  return (j && j[id]) || null;
+}
+
+async function famAbs(fam, r) {
+  if (fam === 'patents') return r[8] || '';
+  if (fam === 'articles') { try { return await abstractOf(r[0]); } catch (e) { return ''; } }
+  return '';
+}
+
+// يقبل السجل لو كل الكلمات موجودة فيه، ولو الكلمة مش ظاهرة في الكارت يضيف مقتطف من الملخص
+// نص الحقل اللي جه منه التطابق، عشان الكلمة تبان في مقتطف
+function extraTexts(fam, r) {
+  const shown = new Set((DISPLAY_FIELDS[fam] ? DISPLAY_FIELDS[fam](r) : []).map(v => String(v || '')));
+  const out = [];
+  const push = v => {
+    const s = String(v == null ? '' : v).trim();
+    if (s && !shown.has(s)) out.push(s);
+  };
+  if (Array.isArray(r)) r.forEach(push); else if (r && typeof r === 'object') Object.keys(r).forEach(k => push(r[k]));
+  return out;
+}
+
+async function noteFor(fam, r, toks) {
+  // نصوص السجل نفسه (عنوان/مؤلف/موضوع/ملخص...) — كانت فاضية فالدالة كانت بترجع ok:false دايمًا
+  const texts = (Array.isArray(r) ? r : []).filter(x => typeof x === 'string' && x.length > 12);
+  const missing = toks.filter(t => {
+    const tt = norm(t);
+    return tt && !texts.some(x => norm(x).indexOf(tt) >= 0) && !visibleHit(fam, r, [t]);
+  });
+  if (!missing.length) return { ok: visibleHit(fam, r, toks), note: '' };
+  for (const txt of texts) {
+    if (fullHit(fam, r, toks, txt) || missing.every(t => norm(txt).indexOf(norm(t)) >= 0)) {
+      return { ok: true, note: abstractNote(txt, toks) };
+    }
+  }
+  return { ok: false, note: '' };
+}
+
+// بيرجّع الكروت القابلة للعرض + عددها الحقيقي (الرقم اللي هيظهر في الزرار)
+async function enrich(fam, recs, toks, limit) {
+  const out = [];
+  let count = 0;
+  for (const r of recs) {
+    if (visibleHit(fam, r, toks)) { count++; if (out.length < (limit || 24)) out.push({ k: fam, r: r, note: '' }); continue; }
+    const res = await noteFor(fam, r, toks);
+    if (res.ok) { count++; if (out.length < (limit || 24)) out.push({ k: fam, r: r, note: res.note }); }
+  }
+  return { items: out, count: count };
+}
+
+// الرسائل: الفهرس بتاعها هو المرجع (كل الكلمات في السجل)، والمقتطف بيتضاف لو النص متاح
+async function enrichTheses(rows, toks, limit) {
+  const out = [];
+  for (const x of rows) {
+    const r = x && x.r;
+    if (!r) continue;
+    if (out.length >= (limit || 24)) break;
+    let note = '';
+    if (!visibleHit('theses', r, toks)) {
+      const res = await noteFor('theses', r, toks);
+      note = res.note || '';
+    }
+    out.push({ k: 'theses', r: r, note: note });
+  }
+  return out;
+}
+
+// كتب: نجمّع النسخ في أعمال بفهرس جاهز وقت البناء (data/books/work/<shard>.json)
+async function booksCounts(f, toks, q) {
+  let refs = await refsLadder(f, toks);
+  if (!refs.length) return { n: 0, copies: 0 };
+  // عدّ الأعمال من أرقام الأعمال اللي جوه الـpostings نفسها — من غير أي طلب زيادة
+  const works = new Set();
+  const missing = [];
+  for (const ref of refs) {
+    const w = WORKID.get(ref);
+    if (w !== undefined && w >= 0) works.add(w); else missing.push(ref);
+  }
+  if (missing.length) {
+    const byShard = new Map();
+    for (const ref of missing) {
+      const i = ref.lastIndexOf(':');
+      const sh = ref.slice(0, i), idx = parseInt(ref.slice(i + 1), 10);
+      if (!byShard.has(sh)) byShard.set(sh, []);
+      byShard.get(sh).push(idx);
+    }
+    for (const [sh, idxs] of byShard) {
+      const map = await loadJSON('data/books/work/' + sh + '.json', WORKS_V);
+      if (!Array.isArray(map)) continue;
+      for (const i of idxs) {
+        if (map[i] == null) continue;
+        works.add(map[i]);
+      }
+    }
+  }
+  return { n: works.size, copies: refs.length };
+}
+
+async function countMagazines(toks) {
+  if (!journalsP) journalsP = loadJSON('data/art/journals.json');
+  const list = await journalsP;
+  if (!Array.isArray(list)) return 0;
+  const perTok = toks.map(t => variants(t).map(v => norm(v)).filter(Boolean));
+  let n = 0;
+  for (const row of list) {
+    const name = norm(row[0] || '');
+    if (perTok.every(vs => vs.some(v => name.includes(v)))) n++;
+  }
+  return n;
+}
+
+export async function countsFor(q, exclude) {
+  const toks = [...new Set(tokenize(q))].filter(Boolean);
+  if (!toks.length) return [];
+  const out = [];
+  await Promise.all(FAM.map(async f => {
+    if (f.key === exclude) return;
+    let n = 0;
+    try {
+      if (f.kind === 'mag') n = await countMagazines(toks);
+      else if (f.key === 'books') { n = (await booksCounts(f, toks, q)).n; }
+      else n = await countFam(f, toks);
+    } catch (e) { n = 0; }
+    if (n > 0) out.push({ ...f, n });
+  }));
+  return out.sort((a, b) => b.n - a.n);
+}
+
+export function phrase(n, forms) {
+  if (n === 1) return forms[0];
+  if (n === 2) return forms[1];
+  const w = n >= 3 && n <= 10 ? forms[2] : forms[3];
+  return n.toLocaleString('en-US') + ' ' + w;
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+let savedHint = null;
+
+function slot() {
+  const inHero = document.querySelector('.hero .search-hint');
+  if (inHero) return inHero;
+  let el = document.getElementById('xfam-hint');
+  if (el) return el;
+  const top = document.querySelector('.result-top');
+  if (!top || !top.parentElement) return null;
+  el = document.createElement('p');
+  el.id = 'xfam-hint';
+  el.className = 'search-hint';
+  top.insertAdjacentElement('afterend', el);
+  return el;
+}
+
+export function clearHint() {
+  const el = slot();
+  if (el && savedHint !== null) {
+    el.innerHTML = savedHint;
+    el.classList.remove('xfam-hint');
+    savedHint = null;
+  }
+}
+
+// q: كلمة البحث، exclude: العائلة الحالية (أو null للرئيسية)
+export async function showZeroHint(q, exclude) {
+  const el = slot();
+  if (!el) return;
+  const query = String(q || '').trim();
+  if (!query) { clearHint(); return; }
+  if (savedHint === null) savedHint = el.innerHTML;
+  const rows = await countsFor(query, exclude);
+  const parts = rows.map(r => '<a href="' + r.url + '?q=' + encodeURIComponent(query) + '">' + phrase(r.n, r.forms) + '</a>');
+  el.classList.add('xfam-hint');
+  el.innerHTML = parts.length
+    ? 'لا توجد نتائج هنا، لكن توجد ' + parts.join(' · ')
+    : 'لا توجد نتائج في الفهرست. جرّب كلمات أقل.';
+}
+
+function crossEl() {
+  let el = document.getElementById('xfam-cross');
+  if (el) return el;
+  const top = document.querySelector('.result-top');
+  if (!top) return null;
+  el = document.createElement('p');
+  el.id = 'xfam-cross';
+  el.className = 'xfam-cross';
+  el.hidden = true;
+  top.insertAdjacentElement('afterend', el);
+  return el;
+}
+
+export async function showCrossLine(q) {
+  const el = crossEl();
+  if (!el) return;
+  const query = String(q || '').trim();
+  if (!query) { el.hidden = true; el.innerHTML = ''; return; }
+  const rows = await countsFor(query, 'theses');
+  if (!rows.length) { el.hidden = true; el.innerHTML = ''; return; }
+  el.innerHTML = 'وفيه كمان ' + rows.map(r =>
+    '<a href="' + r.url + '?q=' + encodeURIComponent(query) + '">' + phrase(r.n, r.forms) + '</a>').join(' · ');
+  el.hidden = false;
+}
+
+// ---------- مجموعات الرئيسية ----------
+const GROUPS = [
+  { key: 'books', title: 'الكتب', url: 'books.html', base: 'data/books/ix/', meta: 'data/books/meta/', splitUrl: 'data/books/ix/manifest.json', kind: 'arr',
+    link: r => 'book.html?id=' + encodeURIComponent(r[0]), titleOf: r => r[1], subOf: r => r[2] || '' },
+  { key: 'articles', title: 'المقالات العلمية', url: 'articles.html', base: 'data/art/ix/', meta: 'data/art/meta/', splitUrl: 'data/art/ix/manifest.json', kind: 'arr',
+    link: r => 'article.html?doi=' + encodeURIComponent(r[0]), titleOf: r => r[1], subOf: r => (r[3] || '') },
+  { key: 'patents', title: 'البراءات', url: 'patents.html', base: 'data/patents/ix/', meta: 'data/patents/meta/', splitUrl: 'data/patents/manifest.json', kind: 'arr',
+    link: r => 'patent.html?id=' + encodeURIComponent(r[0]), titleOf: r => r[1], subOf: r => (r[3] || '') },
+];
+
+async function refsArr(base, toks, split) {
+  const sets = [];
+  for (const t of toks) {
+    const d = await loadJSON(base + shardFile(keyFor(t, split || [])) + '.json');
+    if (!d) return [];
+    let post = d[t];
+    if (!post) { for (const k in d) { if (k.startsWith(t)) { post = d[k]; break; } } }
+    if (!post) return [];
+    sets.push(post.map(p => p[0] + ':' + p[1]));
+  }
+  sets.sort((a, b) => a.length - b.length);
+  let cur = new Set(sets[0]);
+  for (let i = 1; i < sets.length; i++) {
+    const nx = new Set(sets[i]);
+    cur = new Set([...cur].filter(x => nx.has(x)));
+    if (!cur.size) break;
+  }
+  return [...cur];
+}
+
+async function titlesFor(fam, refs, limit) {
+  const want = refs.slice(0, limit || 3);
+  const out = [];
+  // بالتوازي على دفعات: التحميل المتسلسل كان بيأخّر سرد الرئيسية على الكلمات الشائعة
+  for (let i = 0; i < want.length; i += 12) {
+    const chunk = want.slice(i, i + 12);
+    const got = await Promise.all(chunk.map(async ref => {
+      const [s, idx] = ref.split(':');
+      try {
+        const rows = await loadJSON(fam.meta + s + '.json');
+        return rows && rows[parseInt(idx, 10)];
+      } catch (e) { return null; }
+    }));
+    got.forEach(r => { if (r) out.push(r); });
+  }
+  return out;
+}
+
+function groupsEl() {
+  let el = document.getElementById('xgroups');
+  if (el) return el;
+  const sec = document.querySelector('.results-section');
+  if (!sec) return null;
+  el = document.createElement('section');
+  el.id = 'xgroups';
+  el.className = 'section xgroups';
+  sec.insertAdjacentElement('afterend', el);
+  return el;
+}
+
+export async function renderGroups(q) {
+  // الرئيسية بقت بتعرض كروت الأعداد بس — مفيش مجموعات
+  if (document.body.classList.contains('home') || document.getElementById('picks')) {
+    const g0 = document.getElementById('xgroups');
+    if (g0) { g0.innerHTML = ''; g0.hidden = true; }
+    return;
+  }
+  const el = groupsEl();
+  if (!el) return;
+  const query = String(q || '').trim();
+  const toks = [...new Set(tokenize(query))].filter(Boolean);
+  if (!toks.length) { el.innerHTML = ''; el.hidden = true; return; }
+  const parts = [];
+  await Promise.all(GROUPS.map(async f => {
+    let refs = [];
+    try { refs = await refsArr(f.base, toks, await splitFor(f.splitUrl)); } catch (e) { refs = []; }
+    if (!refs.length) return;
+    const rows = await titlesFor(f, refs);
+    const items = rows.map(r => '<li><a href="' + f.link(r) + '"><bdi>' + esc(f.titleOf(r)) + '</bdi></a>'
+      + (f.subOf(r) ? ' <small>' + esc(String(f.subOf(r)).slice(0, 60)) + '</small>' : '') + '</li>').join('');
+    parts.push({ n: refs.length, html: '<div class="xgroup"><h3>' + f.title + ' <span>(' + refs.length.toLocaleString('en-US') + ')</span></h3>'
+      + '<ul>' + items + '</ul>'
+      + '<a class="xall" href="' + f.url + '?q=' + encodeURIComponent(query) + '">كل نتايج ' + f.title + '</a></div>', order: refs.length });
+  }));
+  // مجلات
+  try {
+    if (!journalsP) journalsP = loadJSON('data/art/journals.json');
+    const list = await journalsP;
+    if (Array.isArray(list)) {
+      const nt = toks.map(norm);
+      const hits = list.filter(r => nt.some(t => norm(r[0] || '').includes(t)));
+      if (hits.length) {
+        parts.push({ n: hits.length, html: '<div class="xgroup"><h3>المجلات العلمية <span>(' + hits.length.toLocaleString('en-US') + ')</span></h3><ul>'
+          + hits.slice(0, 3).map(r => '<li><a href="articles.html?journal=' + encodeURIComponent(r[0]) + '">' + esc(r[0]) + '</a> <small>' + r[1] + ' مقالة</small></li>').join('')
+          + '</ul><a class="xall" href="magazines.html?q=' + encodeURIComponent(query) + '">كل نتايج المجلات العلمية</a></div>', order: hits.length });
+      }
+    }
+  } catch (e) { /* تجاهل */ }
+  if (!parts.length) { el.innerHTML = ''; el.hidden = true; return; }
+  parts.sort((a, b) => b.order - a.order);
+  el.innerHTML = '<div class="wrap"><div class="section-head"><div><h2>نتائج في عائلات أخرى</h2>'
+    + '<p>نفس الكلمة في باقي الفهرست.</p></div></div><div class="xgrid">'
+    + parts.map(p => p.html).join('') + '</div></div>';
+  el.hidden = false;
+}
+
+// ---------- كروت أعداد العائلات تحت خانة البحث ----------
+const CARD_KEYS = ['books', 'theses', 'articles', 'magazines', 'patents'];
+const ZERO_TEXT = {
+  books: 'لا توجد كتب في هذا الموضوع',
+  theses: 'لا توجد رسائل علمية في هذا الموضوع',
+  articles: 'لا توجد مقالات علمية في هذا الموضوع',
+  magazines: 'لا توجد مجلات علمية في هذا الموضوع'
+};
+
+export async function countsAll(q) {
+  const toks = [...new Set(tokenize(q))].filter(Boolean);
+  const out = CARD_KEYS.map(k => ({ ...FAM.find(f => f.key === k), n: 0 }));
+  if (!toks.length) return out;
+  await Promise.all(out.map(async f => {
+    try {
+      if (f.kind === 'mag') f.n = await countMagazines(toks);
+      else if (f.key === 'books') { const bc = await booksCounts(f, toks, q); f.n = bc.n; f.copies = bc.copies; }
+      else f.n = await countFam(f, toks);
+    } catch (e) { f.n = 0; }
+  }));
+  return out;
+}
+
+// مكان شريط البحث: الكروت (شريط الأقسام + كروت التصنيفات) بتتحط تحته مباشرة وقبل النتائج
+function searchAnchor() {
+  return document.getElementById('search-form') || document.querySelector('.searchbox') ||
+    document.querySelector('form.search') || document.querySelector('.search') || null;
+}
+
+function cardsEl() {
+  let el = document.getElementById('fam-cards');
+  if (el) return el;
+  el = document.createElement('section');
+  el.id = 'fam-cards';
+  el.className = 'famcards';
+  el.hidden = true;
+  const tb = document.getElementById('typebar');
+  const a = tb || searchAnchor();
+  if (a) { a.insertAdjacentElement('afterend', el); return el; }
+  const hero = document.querySelector('.hero');
+  if (!hero) return null;
+  hero.insertAdjacentElement('afterend', el);
+  return el;
+}
+
+let famRows = null, famQuery = '', famOver = {};
+
+function famCardHTML(r, query) {
+  const t = (window.SITE && window.SITE.texts) || {};
+  const label = t['family.' + r.key] || r.title || r.key;
+  const n = famOver[r.key] !== undefined ? famOver[r.key] : r.n;
+  if (!n) {
+    return '<div class="famcard empty" data-fam="' + r.key + '"><b>' + label + '</b><span>' + (ZERO_TEXT[r.key] || 'لا نتائج') + '</span></div>';
+  }
+  let txt = phrase(n, r.forms);
+  if (r.key === 'books' && r.copies && r.copies > n) {
+    txt += ' · ' + phrase(r.copies, ['نسخة واحدة', 'نسختان', 'نسخ', 'نسخة']);
+  }
+  return '<a class="famcard" data-fam="' + r.key + '" href="' + r.url + '?q=' + encodeURIComponent(query) + '"><b>' + label
+    + '</b><span>' + txt + '</span></a>';
+}
+
+function paintFamCards() {
+  const el = document.getElementById('fam-cards');
+  if (!el || !famRows) return;
+  const cap = +(window.SITE && window.SITE.limits && window.SITE.limits.home_family_cards || 5);
+  const shown = famRows.filter(r => (famOver[r.key] !== undefined ? famOver[r.key] : r.n) > 0).slice(0, Math.max(1, cap));
+  if (!shown.length) { el.innerHTML = ''; el.hidden = true; return; }
+  el.innerHTML = '<div class="wrap"><div class="famcards-grid">' + shown.map(r => famCardHTML(r, famQuery)).join('') + '</div></div>';
+  el.hidden = false;
+}
+
+export async function renderFamCards(q) {
+  // كروت العائلات الأربعة اتشالت خلاص — مفيش إلا شريط الأقسام الصغير
+  const old = document.getElementById('fam-cards');
+  if (old) old.remove();
+  return;
+  const el = cardsEl();
+  if (!el) return;
+  const query = String(q || '').trim();
+  const picks = document.getElementById('picks');
+  if (!query) {
+    famRows = null; famQuery = ''; famOver = {};
+    el.hidden = true; el.innerHTML = '';
+    if (picks) picks.hidden = false;
+    return;
+  }
+  const rows = await countsAll(query);
+  famRows = rows; famQuery = query; famOver = {};
+  // العدد ممكن يكون وصل قبل ما الكروت تترسم — ناخده من search.js لو موجود
+  const t = window.__thesCounts;
+  if (t && t.q === famQuery) famOver.theses = t.total;
+  paintFamCards();
+  if (picks) picks.hidden = true;
+}
+
+// عدد الرسائل في الكارت = نفس رقم صفحة الرسائل بالظبط (search.js هو اللي بيحسبه).
+document.addEventListener('thes-counts', () => {
+  const t = window.__thesCounts;
+  if (!t || !t.q || !famRows || t.q !== famQuery) return;
+  if (famOver.theses === t.total) return;
+  famOver.theses = t.total;
+  paintFamCards();
+});
+
+// عدّ الأعمال والنسخ من كل الـrefs (مش من شريحة محمّلة)
+export async function worksFromRefs(refs) {
+  const copies = refs.length;
+  if (!copies) return { works: 0, copies: 0 };
+  const byShard = new Map();
+  for (const ref of refs) {
+    const i = ref.lastIndexOf(':');
+    const sh = ref.slice(0, i), idx = parseInt(ref.slice(i + 1), 10);
+    if (!byShard.has(sh)) byShard.set(sh, []);
+    byShard.get(sh).push(idx);
+  }
+  const works = new Set();
+  const shards = [...byShard.keys()];
+  // بالتوازي على دفعات — التحميل المتسلسل كان بيعلّق البحث على الكلمات الشائعة
+  for (let i = 0; i < shards.length; i += 24) {
+    const chunk = shards.slice(i, i + 24);
+    const maps = await Promise.all(chunk.map(sh => loadJSON('data/books/work/' + sh + '.json', WORKS_V).catch(() => null)));
+    for (let j = 0; j < chunk.length; j++) {
+      const map = maps[j];
+      if (!Array.isArray(map)) continue;
+      for (const idx of byShard.get(chunk[j])) { if (map[idx] != null) works.add(map[idx]); }
+    }
+  }
+  return { works: works.size, copies };
+}
+
+
+// ---------- شريط أزرار الأنواع في نتائج البحث (نفس شكل شريط التصفح) ----------
+// يظهر زر لكل قسم فيه نتائج فعلًا فقط، و«الكل» دائمًا كإجمالي. القسم الحالي مفعّل، والباقي روابط لصفحاتها بنفس البحث.
+let tbarSeq = 0;
+const tbarCache = new Map();
+export async function renderTypeBar(q, cur) {
+  const query = String(q || '').trim();
+  const old = document.getElementById('typebar');
+  const seq = ++tbarSeq;
+  if (!query) { if (old) old.remove(); return; }
+  let rows = tbarCache.get(query);
+  if (!rows) { try { rows = await countsAll(query); } catch (e) { console.warn('[alfihrist] countsAll failed', e); rows = []; } tbarCache.set(query, rows); }
+  if (seq !== tbarSeq) return;
+  const t = (window.SITE && window.SITE.texts) || {};
+  const have = rows.filter(r => r.n > 0);
+  const total = have.reduce((n, r) => n + r.n, 0);
+  const nf = n => Number(n).toLocaleString('en-US');
+  if (!total) {
+    if (old) old.remove();
+    const ml0 = document.getElementById('mlist-wrap');
+    if (isHome()) {
+      let box = ml0;
+      if (!box) {
+        box = document.createElement('section'); box.id = 'mlist-wrap'; box.className = 'mlist-wrap';
+        const anchor = document.getElementById('fam-cards') || document.querySelector('.hero') || document.querySelector('main');
+        if (anchor) anchor.insertAdjacentElement('afterend', box);
+      }
+      if (box) box.innerHTML = '<div class="mlist-zero"><strong>لا توجد نتائج مطابقة</strong>'
+        + '<p>لا يوجد سجل يحتوي كل كلمات «' + mlEsc(query) + '». جرّب كلمة واحدة، أو تصفّح <a href="isced.html">التخصصات</a>.</p></div>';
+    } else if (ml0) ml0.remove();
+    return;
+  }
+  const chip = (href, label, n, on) => (on
+    ? '<span class="tchip on" aria-current="true">' + label + ' (' + nf(n) + ')</span>'
+    : '<a class="tchip" href="' + href + '">' + label + ' (' + nf(n) + ')</a>');
+  const html = chip('index.html?q=' + encodeURIComponent(query), 'الكل', total, cur === 'all')
+    + have.map(r => chip(r.url + '?q=' + encodeURIComponent(query), t['family.' + r.key] || r.title || r.key, r.n, r.key === cur)).join('');
+  let bar = old;
+  if (!bar) { bar = document.createElement('div'); bar.id = 'typebar'; bar.className = 'tbar'; bar.setAttribute('role', 'navigation'); bar.setAttribute('aria-label', 'أقسام نتائج البحث'); }
+  bar.innerHTML = html;
+  if (cur === 'all') { bar.setAttribute('data-merged', '1'); }
+  if (cur === 'all') {
+    const fc = document.getElementById('fam-cards');
+    if (fc) { if (bar.nextElementSibling !== fc) fc.insertAdjacentElement('beforebegin', bar); }
+    else if (!bar.isConnected) {
+      const a = searchAnchor();
+      const target = document.querySelector('.result-top') || document.getElementById('res-count') || document.getElementById('res-list');
+      if (a) a.insertAdjacentElement('afterend', bar);
+      else if (target) target.insertAdjacentElement('beforebegin', bar);
+    }
+    loadMergedHome(query, rows).catch(e => console.warn('[alfihrist] loadMergedHome failed', e));
+  } else {
+    const target = document.querySelector('.result-top') || document.getElementById('rescount') || document.getElementById('res-list') || document.getElementById('list');
+    if (!bar.isConnected) {
+      const a = searchAnchor();
+      if (a) a.insertAdjacentElement('afterend', bar);
+      else if (target) target.insertAdjacentElement('beforebegin', bar);
+    }
+  }
+}
+
+
+// ---------- سرد نتائج الرئيسية بنفس شكل التصفح (قائمة موحّدة + فلتر نوع داخل الصفحة) ----------
+const ML = { q: '', items: { theses: [], books: [], articles: [], patents: [] }, filter: 'all', shown: 24, rows: null };
+const ML_LABEL = { theses: 'رسالة', books: 'كتاب', articles: 'مقالة', patents: 'براءة' };
+const ML_TITLE = { theses: 'الرسائل العلمية', books: 'الكتب والمخطوطات', articles: 'المقالات العلمية', patents: 'براءات الاختراع' };
+const mlEsc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function mlCounts() {
+  const c = {};
+  for (const k of Object.keys(ML.items)) c[k] = ML.rows && ML.rows[k] != null ? ML.rows[k] : ML.items[k].length;
+  return c;
+}
+
+function mlPaint() {
+  const nf = n => Number(n).toLocaleString('en-US');
+  const host = document.getElementById('typebar');
+  if (!host || !ML.q) return;
+  const cnt = mlCounts();
+  const keys = ['theses', 'books', 'articles', 'patents'].filter(k => cnt[k] > 0);
+  const total = keys.reduce((n, k) => n + cnt[k], 0) + (ML.mags || 0);
+  const t = (window.SITE && window.SITE.texts) || {};
+  const chip = (k, label, n) => '<button type="button" class="tchip' + (ML.filter === k ? ' on' : '') + '" data-k="' + k + '">' + label + ' (' + nf(n) + ')</button>';
+  let h = chip('all', 'الكل', total) + keys.map(k => chip(k, t['family.' + k] || ML_TITLE[k], cnt[k])).join('');
+  if (ML.mags) h += '<a class="tchip" href="magazines.html?q=' + encodeURIComponent(ML.q) + '">المجلات العلمية (' + nf(ML.mags) + ')</a>';
+  host.innerHTML = h;
+  let list = document.getElementById('mlist-wrap');
+  if (!list) {
+    list = document.createElement('section'); list.id = 'mlist-wrap'; list.className = 'mlist-wrap';
+    host.insertAdjacentElement('afterend', list);
+  }
+  const use = ML.filter === 'all' ? keys : keys.filter(k => k === ML.filter);
+  const rows = [];
+  const idx = use.map(() => 0);
+  let more = true;
+  while (more) {
+    more = false;
+    use.forEach((k, i) => { const r = ML.items[k][idx[i]]; if (r) { rows.push(r); idx[i]++; more = true; } });
+  }
+  const shown = rows.slice(0, ML.shown);
+  const toks = [...new Set(tokenize(ML.q))].filter(Boolean);
+  const cardOf = it => {
+    const r = it && it.r;
+    if (!r) return '';
+    const note = it.note || '';
+    if (it.k === 'theses') return thesisCard(r, highlight(r[0], toks), note);
+    if (it.k === 'books') return bookCard(r, { note: note, titleHtml: highlight(r[1], toks) });
+    if (it.k === 'articles') return articleCard(r, { note: note, titleHtml: highlight(r[1], toks) });
+    if (it.k === 'patents') return patentCard(r, { note: note, titleHtml: highlight(r[1], toks) });
+    return '';
+  };
+  // فيه نتائج في السرد الموحّد → نشيل رسالة «لا توجد نتائج» اللي ممكن تكون جاية من مسار الرسائل
+  if (shown.length) {
+    clearHint();
+    document.querySelectorAll('.search-hint, #xfam-hint, #fam-empty').forEach(function (e) {
+      if (/لا توجد نتائج/.test(e.textContent || '')) e.remove();
+    });
+  }
+  list.innerHTML = shown.length
+    ? '<div class="cards">' + shown.map(cardOf).join('') + '</div>'
+      + (rows.length > shown.length ? '<div class="more-wrap"><button class="res-more" id="ml-more" type="button" style="display:block">المزيد</button></div>' : '')
+      + '<p class="rescount mlall">' + use.filter(k => (ML.found && ML.found[k] || 0) > ML.items[k].length).map(k => '<a href="' + k + '.html?q=' + encodeURIComponent(ML.q) + '">فيه ' + nf((ML.found[k] || 0) - ML.items[k].length) + ' نتيجة ' + ML_TITLE[k] + ' مش ظاهرة هنا — شوفها كلها</a>').join(' · ') + '</p>'
+    : '';
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#typebar .tchip[data-k]');
+  if (b) { ML.filter = b.getAttribute('data-k'); ML.shown = 24; mlPaint(); return; }
+  if (e.target.id === 'ml-more') { ML.shown += 24; mlPaint(); }
+});
+
+document.addEventListener('thes-list', async () => {
+  const t = window.__thesList;
+  if (!t || t.q !== ML.q) return;
+  ML.found = Object.assign(ML.found || {}, { theses: t.total });
+  const toks = [...new Set(tokenize(ML.q))].filter(Boolean);
+  ML.items.theses = await enrichTheses(t.rows, toks, 24);
+  ML.rows = Object.assign(ML.rows || {}, { theses: ML.items.theses.length });
+  mlPaint();
+});
+
+export async function loadMergedHome(q, rows) {
+  const query = String(q || '').trim();
+  const list = document.getElementById('mlist-wrap');
+  if (!query) { ML.q = ''; if (list) list.remove(); return; }
+  ML.q = query; ML.filter = 'all'; ML.shown = 24; ML.rows = {};
+  ML.items = { theses: [], books: [], articles: [], patents: [] };
+  ML.mags = (rows.find(r => r.key === 'magazines') || {}).n || 0;
+  const cnt = {}; rows.forEach(r => { cnt[r.key] = r.n; });
+  ML.rows = { books: cnt.books || 0, articles: cnt.articles || 0, patents: cnt.patents || 0, theses: cnt.theses || 0 };
+  ML.found = { books: cnt.books || 0, articles: cnt.articles || 0, patents: cnt.patents || 0, theses: cnt.theses || 0 };
+  const toks = [...new Set(tokenize(query))].filter(Boolean);
+  await Promise.all(GROUPS.map(async f => {
+    try {
+      const refs = await refsArr(f.base, toks, await splitFor(f.splitUrl));
+      const recs = await titlesFor(f, refs, 24);
+      const res = await enrich(f.key, recs, toks, 24);
+      ML.items[f.key] = res.items;
+      // الرقم المعروض = عدد الكروت اللي اترسمت فعلًا (مش رقم الفهرس)
+      ML.rows[f.key] = res.items.length;
+    } catch (e) { console.warn('[alfihrist] family load failed', f.key, e); }
+  }));
+  const t = window.__thesList;
+  if (t && t.q === ML.q) {
+    ML.items.theses = await enrichTheses(t.rows, toks, 24);
+    ML.rows.theses = ML.items.theses.length;
+  }
+  mlPaint();
+}
