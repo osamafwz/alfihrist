@@ -90,8 +90,10 @@ async function init() {
   if (!listEl) return;
   // مؤشر تحميل فوري بدل صفحة ساكتة
   if (cntEl) cntEl.textContent = 'جارٍ تحميل سجلات التصنيف…';
+  let failed = false;
   try {
     const head = await loadJSON('../data/isced/' + encodeURIComponent(code) + '.json');
+    if (!head) failed = true;
     if (Array.isArray(head)) { rows = head; }
     else {
       rows = (head && head.rows) || [];
@@ -99,9 +101,16 @@ async function init() {
       total = (head && head.count && head.count.total) || rows.length;
     }
     all = rows;
-  } catch (e) { rows = []; }
+  } catch (e) { rows = []; failed = true; }
   if (!Array.isArray(rows) || !rows.length) {
-    listEl.innerHTML = '<li class="isced-row"><span>لا توجد سجلات في هذا المجال.</span></li>';
+    if (failed) {
+      // فشل تحميل مش «صفر سجلات» — لازم الزائر يعرف ويعيد المحاولة
+      if (cntEl) cntEl.textContent = 'تعذّر التحميل';
+      listEl.innerHTML = '<li class="isced-row"><span>تعذّر تحميل سجلات التصنيف دلوقتي — المشكلة في التحميل مش في السجلات. '
+        + '<a href="">إعادة المحاولة</a></span></li>';
+    } else {
+      listEl.innerHTML = '<li class="isced-row"><span>لا توجد سجلات في هذا المجال.</span></li>';
+    }
     if (moreEl) moreEl.style.display = 'none';
     return;
   }

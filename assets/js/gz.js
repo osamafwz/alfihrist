@@ -1,18 +1,37 @@
 // تحميل JSON مضغوط من غير سيرفر: نجيب الملف .gz ونفكّه بـ DecompressionStream.
 // لو المتصفح مش بيدعم الفك أو الملف المضغوط مش موجود، بنرجع للملف العادي.
 const cache = new Map();
+const GZ_TIMEOUT = 4000;    // مسار المضغوط ما يعلّقش الصفحة لو الطلب اتشنّج
+const PLAIN_TIMEOUT = 20000;
 
-async function fetchBytes(url) {
-  const r = await fetch(url);
-  if (!r.ok) return null;
-  return r;
+function withTimeout(p, ms, onTimeout) {
+  return new Promise(resolve => {
+    let done = false;
+    const tm = setTimeout(() => {
+      if (done) return;
+      done = true;
+      try { onTimeout && onTimeout(); } catch (e) {}
+      resolve(null);
+    }, ms);
+    p.then(v => { if (!done) { done = true; clearTimeout(tm); resolve(v); } },
+           () => { if (!done) { done = true; clearTimeout(tm); resolve(null); } });
+  });
+}
+
+async function fetchBytes(url, ms) {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const req = fetch(url, ctl ? { signal: ctl.signal } : undefined)
+    .then(r => (r && r.ok ? r : null)).catch(() => null);
+  return withTimeout(req, ms, () => { try { ctl && ctl.abort(); } catch (e) {} });
 }
 
 async function gunzip(res) {
   if (typeof DecompressionStream === 'undefined' || !res.body) return null;
-  const ds = new DecompressionStream('gzip');
-  const stream = res.body.pipeThrough(ds);
-  return new Response(stream).text();
+  try {
+    const ds = new DecompressionStream('gzip');
+    const stream = res.body.pipeThrough(ds);
+    return await withTimeout(new Response(stream).text(), GZ_TIMEOUT, () => { try { res.body.cancel(); } catch (e) {} });
+  } catch (e) { return null; }
 }
 
 export function loadJSON(url, bust) {
@@ -22,18 +41,18 @@ export function loadJSON(url, bust) {
   if (cache.has(ck)) return cache.get(ck);
   const p = (async () => {
     try {
-      const gz = await fetchBytes(url + '.gz' + (bust ? '?v=' + bust : ''));
+      const gz = await fetchBytes(url + '.gz' + (bust ? '?v=' + bust : ''), GZ_TIMEOUT);
       if (gz) {
         const txt = await gunzip(gz);
         if (txt != null) return JSON.parse(txt);
       }
     } catch (e) { /* نكمل للملف العادي */ }
     try {
-      const plain = await fetchBytes(url + (bust ? '?v=' + bust : ''));
+      const plain = await fetchBytes(url + (bust ? '?v=' + bust : ''), PLAIN_TIMEOUT);
       if (!plain) return null;
       return JSON.parse(await plain.text());
     } catch (e) { return null; }
-  })();
+  })().then(v => { if (v == null) cache.delete(ck); return v; });
   cache.set(ck, p);
   return p;
 }
