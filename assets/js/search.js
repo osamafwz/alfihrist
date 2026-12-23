@@ -374,6 +374,10 @@ async function renderResults() {
     ma: rows.filter(r => r.m & 256).length, phd: rows.filter(r => r.m & 512).length };
   try { if (window.__famSetTheses) window.__famSetTheses(window.__thesCounts); } catch (e) {}
   try { document.dispatchEvent(new CustomEvent('thes-counts')); } catch (e) {}
+  // قبل أي انتظار: نمسح النتايج القديمة ونقول إننا بنجهّز — عشان ما نعرضش سجلات مش مطابقة للفلتر الجديد
+  const listNow = $('#res-list');
+  if (listNow) listNow.innerHTML = '<li class="res-empty res-loading"><strong>جارٍ تجهيز النتائج…</strong>'
+    + '<span>بنجهّز السجلات المطابقة للفلتر.</span></li>';
   await ensureDocs(slice.map(r => r.d));
   if (rseq !== state.rseq) return;   // رسم أحدث بدأ — ما نكتبش نتيجة قديمة
   renderGroups(state.q);
