@@ -1,0 +1,11 @@
+[
+  ["index.html", "الفهرست", ""],
+  ["books.html", "الكتب", ""],
+  ["theses.html", "الرسائل الجامعية", ""],
+  ["articles.html", "المقالات العلمية", ""],
+  ["magazines.html", "الدوريات", ""],
+  ["patents.html", "براءات الاختراع", ""],
+  ["isced.html", "التخصصات", ""],
+  ["about.html", "عن الفهرست", "opt"],
+  ["contact.html", "تواصل معنا", "opt"]
+]

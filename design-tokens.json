@@ -1,0 +1,1053 @@
+{
+  "version": 2,
+  "sections": [
+    {
+      "id": "green",
+      "title": "الكتلة الخضراء",
+      "tokens": [
+        {
+          "k": "--hero-pad-x",
+          "label": "الحشو الأفقي للهيرو",
+          "type": "px",
+          "def": 26,
+          "min": 0,
+          "max": 80
+        },
+        {
+          "k": "--hero-pad-b",
+          "label": "مسافة تحت الكتلة الخضراء",
+          "type": "px",
+          "def": 50,
+          "min": 0,
+          "max": 160
+        },
+        {
+          "k": "--hero-pad-t",
+          "label": "مسافة فوق الكتلة الخضراء",
+          "type": "px",
+          "def": 60,
+          "min": 0,
+          "max": 160
+        },
+        {
+          "k": "--green-max-w",
+          "label": "أقصى عرض",
+          "type": "px",
+          "def": 1180,
+          "min": 400,
+          "max": 1600
+        },
+        {
+          "k": "--green-min-h",
+          "label": "أقل ارتفاع",
+          "type": "px",
+          "def": 0,
+          "min": 0,
+          "max": 900
+        },
+        {
+          "k": "--green-pad-y",
+          "label": "الحشو الرأسي",
+          "type": "px",
+          "def": 28,
+          "min": 0,
+          "max": 90
+        },
+        {
+          "k": "--green-pad-x",
+          "label": "الحشو الأفقي",
+          "type": "px",
+          "def": 28,
+          "min": 0,
+          "max": 90
+        },
+        {
+          "k": "--green-radius",
+          "label": "الاستدارة",
+          "type": "px",
+          "def": 18,
+          "min": 0,
+          "max": 60
+        },
+        {
+          "k": "--green-bg1",
+          "label": "لون التدرّج الأول",
+          "type": "color",
+          "def": "#17392D"
+        },
+        {
+          "k": "--green-bg2",
+          "label": "لون التدرّج الثاني",
+          "type": "color",
+          "def": "#102A21"
+        },
+        {
+          "k": "--green-angle",
+          "label": "زاوية التدرّج",
+          "type": "num",
+          "def": 160,
+          "min": 0,
+          "max": 360,
+          "unit": "deg"
+        },
+        {
+          "k": "--green-border-w",
+          "label": "سُمك الحدود",
+          "type": "px",
+          "def": 1,
+          "min": 0,
+          "max": 8
+        },
+        {
+          "k": "--green-border-c",
+          "label": "لون الحدود",
+          "type": "color",
+          "def": "#244A3D"
+        },
+        {
+          "k": "--green-shadow",
+          "label": "الظل",
+          "type": "text",
+          "def": "0 18px 40px rgba(16,42,33,.22)"
+        },
+        {
+          "k": "--green-gap",
+          "label": "المسافة بين بلوكات الأرقام",
+          "type": "px",
+          "def": 10,
+          "min": 0,
+          "max": 40
+        },
+        {
+          "k": "--green-cols",
+          "label": "عدد الأعمدة",
+          "type": "select",
+          "def": "2",
+          "options": [
+            [
+              "1",
+              "عمود واحد"
+            ],
+            [
+              "2",
+              "عمودان"
+            ],
+            [
+              "3",
+              "ثلاثة"
+            ]
+          ]
+        },
+        {
+          "k": "--green-inner-pad",
+          "label": "حشو داخلي إضافي",
+          "type": "px",
+          "def": 0,
+          "min": 0,
+          "max": 60
+        }
+      ]
+    },
+    {
+      "id": "num",
+      "title": "بلوك الرقم",
+      "tokens": [
+        {
+          "k": "--num-size",
+          "label": "حجم خط الرقم",
+          "type": "px",
+          "def": 26,
+          "min": 12,
+          "max": 72
+        },
+        {
+          "k": "--num-weight",
+          "label": "وزن خط الرقم",
+          "type": "select",
+          "def": "800",
+          "options": [
+            [
+              "400",
+              "عادي"
+            ],
+            [
+              "600",
+              "نصف عريض"
+            ],
+            [
+              "700",
+              "عريض"
+            ],
+            [
+              "800",
+              "عريض جدًا"
+            ],
+            [
+              "900",
+              "أسود"
+            ]
+          ]
+        },
+        {
+          "k": "--num-color",
+          "label": "لون الرقم",
+          "type": "color",
+          "def": "#F7D98C"
+        },
+        {
+          "k": "--num-ls",
+          "label": "تباعد الحروف",
+          "type": "num",
+          "def": -0.3,
+          "min": -3,
+          "max": 4,
+          "step": 0.1,
+          "unit": "px"
+        },
+        {
+          "k": "--num-label-size",
+          "label": "حجم خط الليبل",
+          "type": "px",
+          "def": 12,
+          "min": 8,
+          "max": 24
+        },
+        {
+          "k": "--num-label-color",
+          "label": "لون الليبل",
+          "type": "color",
+          "def": "#B7CCC3"
+        },
+        {
+          "k": "--num-bg",
+          "label": "خلفية البلوك",
+          "type": "text",
+          "def": "rgba(255,255,255,.055)"
+        },
+        {
+          "k": "--num-radius",
+          "label": "استدارة البلوك",
+          "type": "px",
+          "def": 13,
+          "min": 0,
+          "max": 40
+        },
+        {
+          "k": "--num-pad-y",
+          "label": "حشو رأسي",
+          "type": "px",
+          "def": 14,
+          "min": 0,
+          "max": 40
+        },
+        {
+          "k": "--num-pad-x",
+          "label": "حشو أفقي",
+          "type": "px",
+          "def": 15,
+          "min": 0,
+          "max": 40
+        },
+        {
+          "k": "--num-border-w",
+          "label": "سُمك الحدود",
+          "type": "px",
+          "def": 1,
+          "min": 0,
+          "max": 6
+        },
+        {
+          "k": "--num-border-c",
+          "label": "لون الحدود",
+          "type": "text",
+          "def": "rgba(255,255,255,.09)"
+        }
+      ]
+    },
+    {
+      "id": "ahtitle",
+      "title": "عنوان الكتلة والشارة",
+      "tokens": [
+        {
+          "k": "--ahtitle-size",
+          "label": "حجم العنوان",
+          "type": "px",
+          "def": 13.5,
+          "min": 10,
+          "max": 30,
+          "step": 0.5
+        },
+        {
+          "k": "--ahtitle-weight",
+          "label": "وزن العنوان",
+          "type": "select",
+          "def": "700",
+          "options": [
+            [
+              "400",
+              "عادي"
+            ],
+            [
+              "600",
+              "نصف عريض"
+            ],
+            [
+              "700",
+              "عريض"
+            ],
+            [
+              "800",
+              "عريض جدًا"
+            ]
+          ]
+        },
+        {
+          "k": "--ahtitle-color",
+          "label": "لون العنوان",
+          "type": "color",
+          "def": "#F5E8C8"
+        },
+        {
+          "k": "--badge-size",
+          "label": "حجم الشارة",
+          "type": "px",
+          "def": 11,
+          "min": 8,
+          "max": 20
+        },
+        {
+          "k": "--badge-color",
+          "label": "لون الشارة",
+          "type": "color",
+          "def": "#9EC2B4"
+        },
+        {
+          "k": "--dot-color",
+          "label": "لون النقطة الخضراء",
+          "type": "color",
+          "def": "#4CC38A"
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "title": "خانة البحث",
+      "tokens": [
+        {
+          "k": "--search-w",
+          "label": "العرض",
+          "type": "px",
+          "def": 640,
+          "min": 320,
+          "max": 1200
+        },
+        {
+          "k": "--search-pad-y",
+          "label": "الحشو الرأسي",
+          "type": "px",
+          "def": 7,
+          "min": 0,
+          "max": 30
+        },
+        {
+          "k": "--search-pad-x",
+          "label": "الحشو الأفقي",
+          "type": "px",
+          "def": 7,
+          "min": 0,
+          "max": 40
+        },
+        {
+          "k": "--search-radius",
+          "label": "الاستدارة",
+          "type": "px",
+          "def": 16,
+          "min": 0,
+          "max": 50
+        },
+        {
+          "k": "--search-bg",
+          "label": "الخلفية",
+          "type": "color",
+          "def": "#FFFFFF"
+        },
+        {
+          "k": "--search-border-w",
+          "label": "سُمك الحدود",
+          "type": "px",
+          "def": 1,
+          "min": 0,
+          "max": 6
+        },
+        {
+          "k": "--search-border-c",
+          "label": "لون الحدود",
+          "type": "color",
+          "def": "#C6BBA2"
+        },
+        {
+          "k": "--search-shadow",
+          "label": "الظل",
+          "type": "text",
+          "def": "0 4px 14px rgba(20,38,31,.08),0 12px 30px rgba(20,38,31,.06)"
+        },
+        {
+          "k": "--search-font",
+          "label": "حجم خط النص",
+          "type": "px",
+          "def": 14,
+          "min": 10,
+          "max": 24
+        },
+        {
+          "k": "--search-ph",
+          "label": "لون نص الخانة (placeholder)",
+          "type": "color",
+          "def": "#889A91"
+        },
+        {
+          "k": "--btn-bg",
+          "label": "خلفية زرار البحث",
+          "type": "color",
+          "def": "#B98524"
+        },
+        {
+          "k": "--btn-color",
+          "label": "لون نص الزرار",
+          "type": "color",
+          "def": "#1E1504"
+        },
+        {
+          "k": "--btn-size",
+          "label": "حجم خط الزرار",
+          "type": "px",
+          "def": 13,
+          "min": 9,
+          "max": 22
+        },
+        {
+          "k": "--btn-radius",
+          "label": "استدارة الزرار",
+          "type": "px",
+          "def": 10,
+          "min": 0,
+          "max": 40
+        },
+        {
+          "k": "--btn-pad-y",
+          "label": "حشو الزرار رأسي",
+          "type": "px",
+          "def": 11,
+          "min": 0,
+          "max": 30
+        },
+        {
+          "k": "--btn-pad-x",
+          "label": "حشو الزرار أفقي",
+          "type": "px",
+          "def": 19,
+          "min": 0,
+          "max": 50
+        }
+      ]
+    },
+    {
+      "id": "header",
+      "title": "الهيدر",
+      "tokens": [
+        {
+          "k": "--hdr-pad-y",
+          "label": "الحشو الرأسي (الارتفاع)",
+          "type": "px",
+          "def": 12,
+          "min": 0,
+          "max": 40
+        },
+        {
+          "k": "--hdr-bg",
+          "label": "الخلفية",
+          "type": "text",
+          "def": "rgba(247,243,234,.94)"
+        },
+        {
+          "k": "--hdr-border-c",
+          "label": "لون الحد السفلي",
+          "type": "color",
+          "def": "#D8CFBC"
+        },
+        {
+          "k": "--logo-size",
+          "label": "حجم اللوجو",
+          "type": "px",
+          "def": 40,
+          "min": 20,
+          "max": 80
+        },
+        {
+          "k": "--nav-size",
+          "label": "حجم خط اللينكات",
+          "type": "px",
+          "def": 14,
+          "min": 10,
+          "max": 22
+        },
+        {
+          "k": "--nav-color",
+          "label": "لون اللينكات",
+          "type": "color",
+          "def": "#243A31"
+        },
+        {
+          "k": "--nav-hover",
+          "label": "لون الهوفر",
+          "type": "color",
+          "def": "#1B5E49"
+        },
+        {
+          "k": "--hdr-gap",
+          "label": "المسافة بين عناصر الهيدر",
+          "type": "px",
+          "def": 18,
+          "min": 0,
+          "max": 60
+        }
+      ]
+    },
+    {
+      "id": "famcards",
+      "title": "كروت العائلات",
+      "tokens": [
+        {
+          "k": "--famcard-radius",
+          "label": "الاستدارة",
+          "type": "px",
+          "def": 14,
+          "min": 0,
+          "max": 40
+        },
+        {
+          "k": "--famcard-bg",
+          "label": "الخلفية",
+          "type": "color",
+          "def": "#F5F1E7"
+        },
+        {
+          "k": "--famcard-border-c",
+          "label": "لون الحدود",
+          "type": "color",
+          "def": "#D8CFBC"
+        },
+        {
+          "k": "--famcard-pad-y",
+          "label": "حشو رأسي",
+          "type": "px",
+          "def": 11,
+          "min": 0,
+          "max": 40
+        },
+        {
+          "k": "--famcard-pad-x",
+          "label": "حشو أفقي",
+          "type": "px",
+          "def": 12,
+          "min": 0,
+          "max": 40
+        },
+        {
+          "k": "--famcard-min-h",
+          "label": "أقل ارتفاع",
+          "type": "px",
+          "def": 0,
+          "min": 0,
+          "max": 200
+        },
+        {
+          "k": "--famcard-title-size",
+          "label": "حجم العنوان",
+          "type": "px",
+          "def": 13.5,
+          "min": 9,
+          "max": 24,
+          "step": 0.5
+        },
+        {
+          "k": "--famcard-title-c",
+          "label": "لون العنوان",
+          "type": "color",
+          "def": "#14261F"
+        },
+        {
+          "k": "--fam-cols",
+          "label": "عدد الكروت في الصف",
+          "type": "select",
+          "def": "5",
+          "options": [
+            [
+              "1",
+              "١"
+            ],
+            [
+              "2",
+              "٢"
+            ],
+            [
+              "3",
+              "٣"
+            ],
+            [
+              "4",
+              "٤"
+            ],
+            [
+              "5",
+              "٥"
+            ]
+          ]
+        },
+        {
+          "k": "--fam-gap",
+          "label": "المسافة بينها",
+          "type": "px",
+          "def": 10,
+          "min": 0,
+          "max": 40
+        }
+      ]
+    },
+    {
+      "id": "fb",
+      "title": "بلوك «الفهرست لا يستضيف الملفات»",
+      "tokens": [
+        {
+          "k": "--fb-bg1",
+          "label": "خلفية (تدرّج ١)",
+          "type": "color",
+          "def": "#F2EBDC"
+        },
+        {
+          "k": "--fb-bg2",
+          "label": "خلفية (تدرّج ٢)",
+          "type": "color",
+          "def": "#EAE1CE"
+        },
+        {
+          "k": "--fb-border-c",
+          "label": "لون الحدود",
+          "type": "color",
+          "def": "#C6BBA2"
+        },
+        {
+          "k": "--fb-pad-y",
+          "label": "حشو رأسي",
+          "type": "px",
+          "def": 24,
+          "min": 0,
+          "max": 60
+        },
+        {
+          "k": "--fb-pad-x",
+          "label": "حشو أفقي",
+          "type": "px",
+          "def": 26,
+          "min": 0,
+          "max": 60
+        },
+        {
+          "k": "--fb-radius",
+          "label": "الاستدارة",
+          "type": "px",
+          "def": 18,
+          "min": 0,
+          "max": 50
+        },
+        {
+          "k": "--fb-icon",
+          "label": "حجم الأيقونة",
+          "type": "px",
+          "def": 54,
+          "min": 24,
+          "max": 100
+        },
+        {
+          "k": "--fb-text",
+          "label": "حجم النص",
+          "type": "px",
+          "def": 13,
+          "min": 9,
+          "max": 22
+        },
+        {
+          "k": "--fb-text-c",
+          "label": "لون النص",
+          "type": "color",
+          "def": "#54685F"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "title": "الفوتر",
+      "tokens": [
+        {
+          "k": "--ft-bg",
+          "label": "الخلفية",
+          "type": "color",
+          "def": "#14261F"
+        },
+        {
+          "k": "--ft-pad-y",
+          "label": "الحشو الرأسي",
+          "type": "px",
+          "def": 34,
+          "min": 0,
+          "max": 80
+        },
+        {
+          "k": "--ft-pad-x",
+          "label": "الحشو الأفقي",
+          "type": "px",
+          "def": 26,
+          "min": 0,
+          "max": 80
+        },
+        {
+          "k": "--ft-text",
+          "label": "حجم النص",
+          "type": "px",
+          "def": 12,
+          "min": 8,
+          "max": 20
+        },
+        {
+          "k": "--ft-text-c",
+          "label": "لون النص",
+          "type": "color",
+          "def": "#9FB5AC"
+        },
+        {
+          "k": "--ft-gap",
+          "label": "المسافة بين الأعمدة",
+          "type": "px",
+          "def": 24,
+          "min": 0,
+          "max": 60
+        }
+      ]
+    },
+    {
+      "id": "cards",
+      "title": "الصفحات الفرعية (كروت النتائج)",
+      "tokens": [
+        {
+          "k": "--card-min-h",
+          "label": "أقل ارتفاع للكارت",
+          "type": "px",
+          "def": 0,
+          "min": 0,
+          "max": 400
+        },
+        {
+          "k": "--card-pad-y",
+          "label": "حشو رأسي",
+          "type": "px",
+          "def": 14,
+          "min": 0,
+          "max": 50
+        },
+        {
+          "k": "--card-pad-x",
+          "label": "حشو أفقي",
+          "type": "px",
+          "def": 16,
+          "min": 0,
+          "max": 50
+        },
+        {
+          "k": "--card-radius",
+          "label": "الاستدارة",
+          "type": "px",
+          "def": 12,
+          "min": 0,
+          "max": 40
+        },
+        {
+          "k": "--card-border-c",
+          "label": "لون الحدود",
+          "type": "color",
+          "def": "#D8CFBC"
+        },
+        {
+          "k": "--card-title",
+          "label": "حجم عنوان الكارت",
+          "type": "px",
+          "def": 15,
+          "min": 10,
+          "max": 28
+        },
+        {
+          "k": "--card-text",
+          "label": "حجم نص الكارت",
+          "type": "px",
+          "def": 13,
+          "min": 9,
+          "max": 20
+        },
+        {
+          "k": "--cards-gap",
+          "label": "المسافة بين الكروت",
+          "type": "px",
+          "def": 14,
+          "min": 0,
+          "max": 40
+        },
+        {
+          "k": "--filters-size",
+          "label": "حجم أدوات الفلترة",
+          "type": "px",
+          "def": 12.5,
+          "min": 9,
+          "max": 20,
+          "step": 0.5
+        }
+      ]
+    },
+    {
+      "id": "results",
+      "title": "نتائج البحث",
+      "tokens": [
+        {
+          "k": "--res-title",
+          "label": "حجم عنوان النتائج",
+          "type": "px",
+          "def": 23,
+          "min": 12,
+          "max": 40
+        },
+        {
+          "k": "--res-snippet",
+          "label": "حجم المقتطف",
+          "type": "px",
+          "def": 13,
+          "min": 9,
+          "max": 20
+        },
+        {
+          "k": "--hl-color",
+          "label": "لون التمييز",
+          "type": "color",
+          "def": "#B98524"
+        }
+      ]
+    },
+    {
+      "id": "general",
+      "title": "عام",
+      "tokens": [
+        {
+          "k": "--fk",
+          "label": "خط العناوين",
+          "type": "font",
+          "def": "'Noto Kufi Arabic','Segoe UI',Tahoma,Arial,sans-serif"
+        },
+        {
+          "k": "--fb",
+          "label": "خط النص",
+          "type": "font",
+          "def": "'IBM Plex Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif"
+        },
+        {
+          "k": "--body-size",
+          "label": "الحجم الأساسي",
+          "type": "px",
+          "def": 15,
+          "min": 11,
+          "max": 22,
+          "step": 0.5
+        },
+        {
+          "k": "--body-lh",
+          "label": "ارتفاع السطر",
+          "type": "num",
+          "def": 1.85,
+          "min": 1.2,
+          "max": 2.4,
+          "step": 0.05
+        },
+        {
+          "k": "--link-c",
+          "label": "لون اللينكات",
+          "type": "color",
+          "def": "#1B5E49"
+        },
+        {
+          "k": "--link-hover",
+          "label": "لون اللينك عند الهوفر",
+          "type": "color",
+          "def": "#B98524"
+        },
+        {
+          "k": "--p",
+          "label": "خلفية الصفحة",
+          "type": "color",
+          "def": "#F7F3EA"
+        },
+        {
+          "k": "--wrap-max",
+          "label": "عرض المحتوى",
+          "type": "px",
+          "def": 1180,
+          "min": 700,
+          "max": 1600
+        },
+        {
+          "k": "--r",
+          "label": "مقياس الاستدارة الصغيرة",
+          "type": "px",
+          "def": 12,
+          "min": 0,
+          "max": 30
+        },
+        {
+          "k": "--r2",
+          "label": "مقياس الاستدارة الكبيرة",
+          "type": "px",
+          "def": 18,
+          "min": 0,
+          "max": 40
+        },
+        {
+          "k": "--ink",
+          "label": "لون النص الأساسي",
+          "type": "color",
+          "def": "#14261F"
+        },
+        {
+          "k": "--ink2",
+          "label": "لون نص ثانوي",
+          "type": "color",
+          "def": "#243A31"
+        },
+        {
+          "k": "--soft",
+          "label": "نص خفيف",
+          "type": "color",
+          "def": "#54685F"
+        },
+        {
+          "k": "--ln",
+          "label": "لون الحدود",
+          "type": "color",
+          "def": "#D8CFBC"
+        },
+        {
+          "k": "--em",
+          "label": "الأخضر الأساسي",
+          "type": "color",
+          "def": "#1B5E49"
+        },
+        {
+          "k": "--br",
+          "label": "الذهبي",
+          "type": "color",
+          "def": "#B98524"
+        },
+        {
+          "k": "--w",
+          "label": "الأبيض / الكروت",
+          "type": "color",
+          "def": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "id": "site",
+      "title": "النصوص والتخطيط (site.json)",
+      "tokens": [
+        {
+          "k": "site:limits.cards_per_page",
+          "label": "كارت في الصفحة (النتائج)",
+          "type": "num",
+          "def": 20,
+          "min": 6,
+          "max": 60
+        },
+        {
+          "k": "site:limits.home_family_cards",
+          "label": "عدد كروت العائلات الظاهرة",
+          "type": "num",
+          "def": 5,
+          "min": 1,
+          "max": 5
+        },
+        {
+          "k": "site:limits.hero_stats",
+          "label": "عدد بلوكات الأرقام في الكتلة الخضراء",
+          "type": "num",
+          "def": 5,
+          "min": 1,
+          "max": 5
+        },
+        {
+          "k": "site:texts.home.hero_title",
+          "label": "عنوان الكتلة الخضراء",
+          "type": "text",
+          "def": "مكتبة الفهرست بالأرقام"
+        },
+        {
+          "k": "site:texts.home.search_placeholder",
+          "label": "نص خانة البحث",
+          "type": "text",
+          "def": "ابحث بعنوان الرسالة أو المؤلف أو الجامعة…"
+        },
+        {
+          "k": "site:texts.home.search_button",
+          "label": "نص زرار البحث",
+          "type": "text",
+          "def": "ابحث الآن"
+        },
+        {
+          "k": "site:texts.callout.title",
+          "label": "عنوان بلوك «لا يستضيف الملفات»",
+          "type": "text",
+          "def": "الفهرست لا يستضيف الملفات"
+        },
+        {
+          "k": "site:texts.callout.text",
+          "label": "نص بلوك «لا يستضيف الملفات»",
+          "type": "text",
+          "def": "الملف يُفتح دائماً عند مصدره في المستودع الجامعي. بلا تسجيل، بلا إعلانات، وبلا بيع للبيانات."
+        },
+        {
+          "k": "site:texts.family.books",
+          "label": "اسم عائلة الكتب",
+          "type": "text",
+          "def": "الكتب"
+        },
+        {
+          "k": "site:texts.family.theses",
+          "label": "اسم عائلة الرسائل",
+          "type": "text",
+          "def": "الرسائل العلمية"
+        },
+        {
+          "k": "site:texts.family.articles",
+          "label": "اسم عائلة المقالات",
+          "type": "text",
+          "def": "المقالات العلمية"
+        },
+        {
+          "k": "site:texts.family.magazines",
+          "label": "اسم عائلة المجلات",
+          "type": "text",
+          "def": "المجلات العلمية"
+        },
+        {
+          "k": "site:texts.family.patents",
+          "label": "اسم عائلة البراءات",
+          "type": "text",
+          "def": "براءات الاختراع"
+        }
+      ]
+    }
+  ]
+}

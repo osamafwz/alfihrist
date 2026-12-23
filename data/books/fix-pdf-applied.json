@@ -1,0 +1,512 @@
+{
+ "d276c556527be0caf782b7433674cf72": {
+  "file": "pdf_fix_batch_0001-5ba038c9.jsonl",
+  "at": "2026-12-22T15:49:14",
+  "pdf_lo": 383,
+  "pdf_hi": 0
+ },
+ "56c67db53aeec61b195c65853ee51a37": {
+  "file": "pdf_fix_batch_0002-ed34cdf7.jsonl",
+  "at": "2026-12-22T16:09:35",
+  "pdf_lo": 487,
+  "pdf_hi": 7
+ },
+ "f700730647be5163511fe9916c08d934": {
+  "file": "pdf_fix_batch_0003-07824db7.jsonl",
+  "at": "2026-12-22T16:37:50",
+  "pdf_lo": 500,
+  "pdf_hi": 23
+ },
+ "d933dd32e1d348bfd94a798aadcb65c1": {
+  "file": "pdf_fix_batch_0004-d92e38b3.jsonl",
+  "at": "2026-12-22T16:37:59",
+  "pdf_lo": 145,
+  "pdf_hi": 0
+ },
+ "ed6ea03c4f3b7271ea9184bba80a7e8b": {
+  "file": "recovered_live-2bee6cca.json",
+  "at": "2026-12-22T16:57:18",
+  "pdf_lo": 163,
+  "pdf_hi": 0
+ },
+ "2d0f12964c27b83570e43f48a0b88701": {
+  "file": "pdf_fix_batch_0005-ad899d25.jsonl",
+  "at": "2026-12-22T16:59:39",
+  "pdf_lo": 500,
+  "pdf_hi": 25
+ },
+ "64d9d10d05a31b940097a19da4c3c68d": {
+  "file": "pdf_fix_batch_0006-678efb0b.jsonl",
+  "at": "2026-12-22T16:59:48",
+  "pdf_lo": 151,
+  "pdf_hi": 0
+ },
+ "6b80b0b4a03728d64d0aab8f739f3cbe": {
+  "file": "pdf_fix_batch_0007-a645dfe2.jsonl",
+  "at": "2026-12-22T16:59:57",
+  "pdf_lo": 314,
+  "pdf_hi": 7
+ },
+ "363cea4e2eeb6d8cdee6ec3d2f2ff7da": {
+  "file": "pdf_fix_batch_0008-0c1c962c.jsonl",
+  "at": "2026-12-22T17:25:02",
+  "pdf_lo": 438,
+  "pdf_hi": 17
+ },
+ "138dcc794840d29280b1d88794e812b1": {
+  "file": "pdf_fix_batch_0009-f76bd622.jsonl",
+  "at": "2026-12-22T17:25:12",
+  "pdf_lo": 315,
+  "pdf_hi": 10
+ },
+ "3433405290b7ea5f5fa3e71731092b4b": {
+  "file": "pdf_fix_batch_0010-f32559ab.jsonl",
+  "at": "2026-12-22T17:51:11",
+  "pdf_lo": 454,
+  "pdf_hi": 18
+ },
+ "d08acb6e715a97e03f27f2484fd469e5": {
+  "file": "pdf_fix_batch_0011-1c0e8187.jsonl",
+  "at": "2026-12-22T17:51:20",
+  "pdf_lo": 293,
+  "pdf_hi": 12
+ },
+ "a178a226008e3a9667dc0f6cbb1973e7": {
+  "file": "pdf_fix_batch_0012-f24fff57.jsonl",
+  "at": "2026-12-22T18:19:06",
+  "pdf_lo": 500,
+  "pdf_hi": 19
+ },
+ "44884fd5be792634141c8dd3dc1c8676": {
+  "file": "pdf_fix_batch_0013-25107ed1.jsonl",
+  "at": "2026-12-22T18:19:12",
+  "pdf_lo": 69,
+  "pdf_hi": 0
+ },
+ "558d67c87dfe9c62d5b2eb43edf84512": {
+  "file": "pdf_fix_batch_0014-1d682ca1.jsonl",
+  "at": "2026-12-22T18:19:18",
+  "pdf_lo": 248,
+  "pdf_hi": 10
+ },
+ "035805e617874c44dc64f40915e19722": {
+  "file": "pdf_fix_batch_0015-6f56a27f.jsonl",
+  "at": "2026-12-22T18:44:25",
+  "pdf_lo": 308,
+  "pdf_hi": 12
+ },
+ "331e5de0780adeb9a27eeaccc929f702": {
+  "file": "pdf_fix_batch_0016-e16928bd.jsonl",
+  "at": "2026-12-22T18:44:31",
+  "pdf_lo": 267,
+  "pdf_hi": 14
+ },
+ "3a138a27e12e2231708f4e6a8e8a417d": {
+  "file": "pdf_fix_batch_0017-d8d9eb41.jsonl",
+  "at": "2026-12-22T18:44:37",
+  "pdf_lo": 146,
+  "pdf_hi": 6
+ },
+ "6d2414892260c8e9e3f167486d829420": {
+  "file": "recovered_live-d710af16.json",
+  "at": "2026-12-22T18:51:38",
+  "pdf_lo": 481,
+  "pdf_hi": 0
+ },
+ "b1efeb0a44706d61242f790b90b913c8": {
+  "file": "recovered_live-e777d864.json",
+  "at": "2026-12-22T19:07:32",
+  "pdf_lo": 466,
+  "pdf_hi": 0
+ },
+ "85b98ae26b2318ad59106e7d7c857d8c": {
+  "file": "pdf_fix_batch_0018-f3f67f6b.jsonl",
+  "at": "2026-12-22T19:09:28",
+  "pdf_lo": 263,
+  "pdf_hi": 16
+ },
+ "4e2d9aa9a4032aab42abd157524fa877": {
+  "file": "pdf_fix_batch_0019-f6a271ac.jsonl",
+  "at": "2026-12-22T19:09:33",
+  "pdf_lo": 258,
+  "pdf_hi": 8
+ },
+ "6c24c6e9e365d86539f71e436b71941b": {
+  "file": "pdf_fix_batch_0020-a7e20696.jsonl",
+  "at": "2026-12-22T19:09:39",
+  "pdf_lo": 214,
+  "pdf_hi": 6
+ },
+ "ce20c22501d86d8e8ff5dc2b9beb08b5": {
+  "file": "pdf_fix_batch_0021-e9d3e41e.jsonl",
+  "at": "2026-12-22T19:23:31",
+  "pdf_lo": 335,
+  "pdf_hi": 28
+ },
+ "bde87c893423b00ca64df8bf704d5677": {
+  "file": "pdf_fix_batch_0022-b9ed5472.jsonl",
+  "at": "2026-12-22T20:10:52",
+  "pdf_lo": 335,
+  "pdf_hi": 14
+ },
+ "4284df596220b38c69147db1fd7fbe14": {
+  "file": "pdf_fix_batch_0023-8cb49d6a.jsonl",
+  "at": "2026-12-22T20:10:57",
+  "pdf_lo": 161,
+  "pdf_hi": 5
+ },
+ "c8ba7ac09f456e3d261a38b4f6132de2": {
+  "file": "pdf_fix_batch_0024-12305c67.jsonl",
+  "at": "2026-12-22T20:11:03",
+  "pdf_lo": 84,
+  "pdf_hi": 2
+ },
+ "e6ac23d1747d4e2624d1e620e0ba62d7": {
+  "file": "pdf_fix_batch_0025-5be1174f.jsonl",
+  "at": "2026-12-22T20:36:05",
+  "pdf_lo": 280,
+  "pdf_hi": 6
+ },
+ "83e6e7bda9b499c78422a7dcf69d0a01": {
+  "file": "pdf_fix_batch_0026-73a1e850.jsonl",
+  "at": "2026-12-22T20:36:11",
+  "pdf_lo": 250,
+  "pdf_hi": 6
+ },
+ "89e00663173645a8b7c4a6d0ba6174ce": {
+  "file": "pdf_fix_batch_0027-7b3c0cf4.jsonl",
+  "at": "2026-12-22T20:36:16",
+  "pdf_lo": 187,
+  "pdf_hi": 8
+ },
+ "679870e0f6ffbfaa02ac7745f195bd5f": {
+  "file": "pdf_fix_batch_0028-4e3ec5fc.jsonl",
+  "at": "2026-12-22T20:57:43",
+  "pdf_lo": 330,
+  "pdf_hi": 11
+ },
+ "d354cdef64f2908f06a99f65b5fbd0fe": {
+  "file": "pdf_fix_batch_0029-fdfbc2d3.jsonl",
+  "at": "2026-12-22T20:57:49",
+  "pdf_lo": 226,
+  "pdf_hi": 8
+ },
+ "e7c05b10d291ee3997c66df8157aa114": {
+  "file": "pdf_fix_batch_0030-d75891b1.jsonl",
+  "at": "2026-12-22T20:57:55",
+  "pdf_lo": 159,
+  "pdf_hi": 4
+ },
+ "fbec484c9e0ab1c6aa0e41bbb1f2ce48": {
+  "file": "recovered_live-90c17839.json",
+  "at": "2026-12-22T21:13:48",
+  "pdf_lo": 288,
+  "pdf_hi": 0
+ },
+ "127fda9917fc2e9344dd73451ab06146": {
+  "file": "pdf_fix_batch_0031-bcbb552b.jsonl",
+  "at": "2026-12-22T21:15:22",
+  "pdf_lo": 254,
+  "pdf_hi": 12
+ },
+ "e39f6d1e14d2e913d4466b32cea4c4f0": {
+  "file": "pdf_fix_batch_0032-e3a968ad.jsonl",
+  "at": "2026-12-22T21:15:28",
+  "pdf_lo": 214,
+  "pdf_hi": 10
+ },
+ "9976ed0799d0e0e7d5cfdbc342473c32": {
+  "file": "pdf_fix_batch_0033-e8fc67de.jsonl",
+  "at": "2026-12-22T21:44:34",
+  "pdf_lo": 500,
+  "pdf_hi": 0
+ },
+ "3e738a0e59097b2ecdb547ffd5ab0d63": {
+  "file": "pdf_fix_batch_0034-daeee121.jsonl",
+  "at": "2026-12-22T21:44:42",
+  "pdf_lo": 114,
+  "pdf_hi": 0
+ },
+ "f7a1e9b6f1b91050a3a164f257f26274": {
+  "file": "pdf_fix_batch_0035-a9d747c3.jsonl",
+  "at": "2026-12-22T21:56:46",
+  "pdf_lo": 105,
+  "pdf_hi": 9
+ },
+ "3a9828c6429db502dc893e7542dd5a08": {
+  "file": "pdf_fix_batch_0036-6746b3f4.jsonl",
+  "at": "2026-12-22T21:56:52",
+  "pdf_lo": 133,
+  "pdf_hi": 3
+ },
+ "757466e7b8c01914bea237ebd294e2d5": {
+  "file": "pdf_fix_batch_0037-7697fc5b.jsonl",
+  "at": "2026-12-22T21:56:58",
+  "pdf_lo": 126,
+  "pdf_hi": 4
+ },
+ "91b3dae0009fe730536eb5c8e54ecdef": {
+  "file": "pdf_fix_batch_0038-320d1e26.jsonl",
+  "at": "2026-12-22T22:47:15",
+  "pdf_lo": 148,
+  "pdf_hi": 7
+ },
+ "1c6552cbf7d431215d5150ec5c6e26ab": {
+  "file": "pdf_fix_batch_0039-4876f5a2.jsonl",
+  "at": "2026-12-22T22:47:21",
+  "pdf_lo": 151,
+  "pdf_hi": 7
+ },
+ "ff2ad042648d3aec93186c1abe5485bd": {
+  "file": "pdf_fix_batch_0040-e14c9d19.jsonl",
+  "at": "2026-12-22T22:47:27",
+  "pdf_lo": 186,
+  "pdf_hi": 7
+ },
+ "a11852fc51a9a525bdb3c08aa4f94e7d": {
+  "file": "pdf_fix_batch_0041-d901f72d.jsonl",
+  "at": "2026-12-22T22:47:33",
+  "pdf_lo": 148,
+  "pdf_hi": 3
+ },
+ "fe9c43ececbddbc88335e6953d136c49": {
+  "file": "pdf_fix_batch_0042-90f90bec.jsonl",
+  "at": "2026-12-22T22:47:38",
+  "pdf_lo": 1,
+  "pdf_hi": 0
+ },
+ "86a7b409f890a4fd65db2833f11f3938": {
+  "file": "pdf_fix_batch_0043-653803ff.jsonl",
+  "at": "2026-12-22T23:05:03",
+  "pdf_lo": 174,
+  "pdf_hi": 5
+ },
+ "dfff66824ca276e83ae0624e0c3aa5df": {
+  "file": "pdf_fix_batch_0044-6c7e884c.jsonl",
+  "at": "2026-12-22T23:05:09",
+  "pdf_lo": 231,
+  "pdf_hi": 7
+ },
+ "cac592f03f27c3a81df0344806b4f77c": {
+  "file": "pdf_fix_batch_0045-7b2f9d36.jsonl",
+  "at": "2026-12-22T23:05:14",
+  "pdf_lo": 280,
+  "pdf_hi": 10
+ },
+ "a83a086678eed272d63a8db1417022b8": {
+  "file": "pdf_fix_batch_0046-d4713de7.jsonl",
+  "at": "2026-12-22T23:05:22",
+  "pdf_lo": 161,
+  "pdf_hi": 5
+ },
+ "1b610775017e09d2e9e410a17e51e7e6": {
+  "file": "pdf_fix_batch_0047-3a1d976a.jsonl",
+  "at": "2026-12-22T23:05:32",
+  "pdf_lo": 95,
+  "pdf_hi": 7
+ },
+ "444da6ec51f73ea3d687730a4f70ffcf": {
+  "file": "pdf_fix_batch_0048-b69327bf.jsonl",
+  "at": "2026-12-22T23:36:00",
+  "pdf_lo": 44,
+  "pdf_hi": 0
+ },
+ "4bdb4eaff648ab5edf64cb4b968062dd": {
+  "file": "pdf_fix_batch_0049-193ec6e3.jsonl",
+  "at": "2026-12-22T23:36:06",
+  "pdf_lo": 199,
+  "pdf_hi": 7
+ },
+ "926c1a220c74a6b01fbad42a0d5c9b2f": {
+  "file": "pdf_fix_batch_0050-9b91bde2.jsonl",
+  "at": "2026-12-22T23:36:12",
+  "pdf_lo": 182,
+  "pdf_hi": 7
+ },
+ "1069809f6f3c4d4e3235e81601deaff8": {
+  "file": "pdf_fix_batch_0051-01e08e0f.jsonl",
+  "at": "2026-12-22T23:36:17",
+  "pdf_lo": 183,
+  "pdf_hi": 5
+ },
+ "1e11d0302c42e353ca627bb347a650c0": {
+  "file": "pdf_fix_batch_0052-763845b0.jsonl",
+  "at": "2026-12-22T23:36:23",
+  "pdf_lo": 203,
+  "pdf_hi": 5
+ },
+ "1b96c01cad885383aeaefb0add5e2137": {
+  "file": "pdf_fix_batch_0053-51345c16.jsonl",
+  "at": "2026-12-23T00:09:31",
+  "pdf_lo": 228,
+  "pdf_hi": 14
+ },
+ "0ff9a11fca499ba64199f1a1a1a94699": {
+  "file": "pdf_fix_batch_0054-0fd94049.jsonl",
+  "at": "2026-12-23T00:09:37",
+  "pdf_lo": 105,
+  "pdf_hi": 1
+ },
+ "80e6c0430b8cd33e04f65c10e3e7b537": {
+  "file": "pdf_fix_batch_0055-d8d565a9.jsonl",
+  "at": "2026-12-23T00:09:42",
+  "pdf_lo": 127,
+  "pdf_hi": 4
+ },
+ "eb034fe1ea1a3c5d5cec5a257780fb66": {
+  "file": "pdf_fix_batch_0056-d3a99e48.jsonl",
+  "at": "2026-12-23T00:09:48",
+  "pdf_lo": 72,
+  "pdf_hi": 2
+ },
+ "abc40ff979ca82162e35e3e2f25133dc": {
+  "file": "pdf_fix_batch_0057-35bb2744.jsonl",
+  "at": "2026-12-23T00:09:54",
+  "pdf_lo": 240,
+  "pdf_hi": 10
+ },
+ "b5b4a779f7d53d4e86d5ab0f2bc1323f": {
+  "file": "pdf_fix_batch_0058-6a1bbee9.jsonl",
+  "at": "2026-12-23T00:10:00",
+  "pdf_lo": 122,
+  "pdf_hi": 7
+ },
+ "93628bdcb1a1c221a56112d0afdc09ae": {
+  "file": "pdf_fix_batch_0059-5f806c7c.jsonl",
+  "at": "2026-12-23T00:10:06",
+  "pdf_lo": 157,
+  "pdf_hi": 8
+ },
+ "bee97bbfd37fe67175f9cd08a83601ff": {
+  "file": "pdf_fix_batch_0060-119b6289.jsonl",
+  "at": "2026-12-23T00:32:59",
+  "pdf_lo": 217,
+  "pdf_hi": 4
+ },
+ "b45a925ceda6871a6feb2e40a2b53938": {
+  "file": "pdf_fix_batch_0061-8c8e247c.jsonl",
+  "at": "2026-12-23T00:33:07",
+  "pdf_lo": 132,
+  "pdf_hi": 9
+ },
+ "a50183e97038e44806d2ea0fc779ca03": {
+  "file": "pdf_fix_batch_0062-f2afee55.jsonl",
+  "at": "2026-12-23T00:33:12",
+  "pdf_lo": 214,
+  "pdf_hi": 10
+ },
+ "ba77758d19cea0f95eee6857c88eb9d0": {
+  "file": "pdf_fix_batch_0063-06c31e82.jsonl",
+  "at": "2026-12-23T00:33:18",
+  "pdf_lo": 86,
+  "pdf_hi": 2
+ },
+ "9b216d57e8d2bab00e138d3c67ddec97": {
+  "file": "pdf_fix_batch_0064-9d995581.jsonl",
+  "at": "2026-12-23T01:01:44",
+  "pdf_lo": 159,
+  "pdf_hi": 4
+ },
+ "3f1ce3b56ec09d1f889dd739f396f145": {
+  "file": "pdf_fix_batch_0065-1aac4cb5.jsonl",
+  "at": "2026-12-23T01:01:49",
+  "pdf_lo": 101,
+  "pdf_hi": 7
+ },
+ "f843e8241757e7f8e094230281a5a1a1": {
+  "file": "pdf_fix_batch_0066-cbc458c3.jsonl",
+  "at": "2026-12-23T01:01:55",
+  "pdf_lo": 225,
+  "pdf_hi": 6
+ },
+ "89b71eced0761a1aa0e537b3ee4a8cb5": {
+  "file": "pdf_fix_batch_0067-f9e94b5d.jsonl",
+  "at": "2026-12-23T01:02:01",
+  "pdf_lo": 135,
+  "pdf_hi": 7
+ },
+ "5768fd956842165abed3a0e4bd587f09": {
+  "file": "pdf_fix_batch_0068-b93de06f.jsonl",
+  "at": "2026-12-23T01:02:06",
+  "pdf_lo": 174,
+  "pdf_hi": 5
+ },
+ "96ccf6e0907ae41661fb608647d1d367": {
+  "file": "pdf_fix_batch_0069-4940dead.jsonl",
+  "at": "2026-12-23T01:02:12",
+  "pdf_lo": 98,
+  "pdf_hi": 5
+ },
+ "3076a2e6d05e7faac54591c311f55cb3": {
+  "file": "pdf_fix_batch_0070-4f215b58.jsonl",
+  "at": "2026-12-23T01:30:40",
+  "pdf_lo": 170,
+  "pdf_hi": 10
+ },
+ "1c88b48040016c88fc4454bd5d4ac001": {
+  "file": "pdf_fix_batch_0071-0b0946a6.jsonl",
+  "at": "2026-12-23T01:30:46",
+  "pdf_lo": 117,
+  "pdf_hi": 5
+ },
+ "29e891bff610e93ee42956d27b5671df": {
+  "file": "pdf_fix_batch_0072-24a50e9d.jsonl",
+  "at": "2026-12-23T01:30:52",
+  "pdf_lo": 152,
+  "pdf_hi": 4
+ },
+ "ee9317c793cab13419ec6ec5dabcadf3": {
+  "file": "pdf_fix_batch_0073-eeb17043.jsonl",
+  "at": "2026-12-23T01:30:58",
+  "pdf_lo": 96,
+  "pdf_hi": 4
+ },
+ "ecd3d770d8818bebdefe2549c2fc9e62": {
+  "file": "pdf_fix_batch_0074-132d00ef.jsonl",
+  "at": "2026-12-23T01:31:03",
+  "pdf_lo": 157,
+  "pdf_hi": 4
+ },
+ "2ab51e5ebc57018e8223c67a9dccfa43": {
+  "file": "pdf_fix_batch_0075-080824b6.jsonl",
+  "at": "2026-12-23T01:31:09",
+  "pdf_lo": 107,
+  "pdf_hi": 9
+ },
+ "91d654462e737eee12c6ff6f85a25ac1": {
+  "file": "pdf_fix_all_dedup-483d013f.jsonl",
+  "at": "2026-12-23T12:21:16",
+  "pdf_lo": 11941,
+  "pdf_hi": 227
+ },
+ "9c5af74c32dd10229c9323bb7b1b62d1": {
+  "file": "pdf_hi_truncated-d8044ac7.jsonl",
+  "at": "2026-12-23T12:29:44",
+  "pdf_lo": 0,
+  "pdf_hi": 268
+ },
+ "b2a6c0a689dce75271add5bbb9535fde": {
+  "file": "ia_verified.jsonl",
+  "at": "2026-12-23T12:58:18",
+  "pdf_lo": 3274,
+  "pdf_hi": 121
+ },
+ "62b58fb1bc0c02041cde876966a7014e": {
+  "file": "ida_fixed.jsonl",
+  "at": "2026-12-23T13:02:52",
+  "pdf_lo": 94,
+  "pdf_hi": 0
+ },
+ "0512838fdbdbbeaafb23f83ceb859aed": {
+  "file": "misc_fixed.jsonl",
+  "at": "2026-12-23T13:06:03",
+  "pdf_lo": 34,
+  "pdf_hi": 0
+ },
+ "bc11cb94a2d83bd03d3694184d0caa41": {
+  "file": "turath_fixed.jsonl",
+  "at": "2026-12-23T13:10:33",
+  "pdf_lo": 486,
+  "pdf_hi": 0
+ }
+}

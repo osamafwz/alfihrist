@@ -1,0 +1,295 @@
+{
+ "generated": "2026-12-23T18:16:15.399Z",
+ "elements": [
+  {
+   "id": "home.hero-title",
+   "name": "عنوان الكتلة الخضراء",
+   "page": "index.html",
+   "tag": "h3",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": "home.hero_title"
+  },
+  {
+   "id": "home.badge",
+   "name": "شارة محدّث",
+   "page": "index.html",
+   "tag": "span",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.stat.theses",
+   "name": "بلوك: رسالة جامعية",
+   "page": "index.html",
+   "tag": "div",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.stat.theses.n",
+   "name": "رقم الرسائل",
+   "page": "index.html",
+   "tag": "div",
+   "editable": false,
+   "data": true,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.stat.theses.l",
+   "name": "ليبل الرسائل",
+   "page": "index.html",
+   "tag": "div",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.stat.books",
+   "name": "بلوك: كتاب ومخطوطة",
+   "page": "index.html",
+   "tag": "div",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.stat.books.n",
+   "name": "رقم الكتب",
+   "page": "index.html",
+   "tag": "div",
+   "editable": false,
+   "data": true,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.stat.books.l",
+   "name": "ليبل الكتب",
+   "page": "index.html",
+   "tag": "div",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.stat.articles",
+   "name": "بلوك: مقالة علمية",
+   "page": "index.html",
+   "tag": "div",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.stat.articles.n",
+   "name": "رقم المقالات",
+   "page": "index.html",
+   "tag": "div",
+   "editable": false,
+   "data": true,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.stat.articles.l",
+   "name": "ليبل المقالات",
+   "page": "index.html",
+   "tag": "div",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.stat.mags",
+   "name": "بلوك: مجلة علمية",
+   "page": "index.html",
+   "tag": "div",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.stat.mags.n",
+   "name": "رقم المجلات",
+   "page": "index.html",
+   "tag": "div",
+   "editable": false,
+   "data": true,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.stat.mags.l",
+   "name": "ليبل المجلات",
+   "page": "index.html",
+   "tag": "div",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.stat.patents",
+   "name": "بلوك: براءة اختراع",
+   "page": "index.html",
+   "tag": "div",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.stat.patents.n",
+   "name": "رقم البراءات",
+   "page": "index.html",
+   "tag": "div",
+   "editable": false,
+   "data": true,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.stat.patents.l",
+   "name": "ليبل البراءات",
+   "page": "index.html",
+   "tag": "div",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.hero-foot-link",
+   "name": "لينك تصفح حسب التخصص",
+   "page": "index.html",
+   "tag": "a",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.search-hint",
+   "name": "سطر: ابحث في السجلات",
+   "page": "index.html",
+   "tag": "p",
+   "editable": false,
+   "data": true,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.search-input",
+   "name": "خانة البحث",
+   "page": "index.html",
+   "tag": "input",
+   "editable": true,
+   "data": false,
+   "placeholder": true,
+   "siteKey": null
+  },
+  {
+   "id": "home.search-button",
+   "name": "زرار البحث",
+   "page": "index.html",
+   "tag": "button",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.fam-kicker",
+   "name": "سطر فوق عنوان العائلات",
+   "page": "index.html",
+   "tag": "span",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "home.fam-title",
+   "name": "عنوان قسم العائلات",
+   "page": "index.html",
+   "tag": "div",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "site.header",
+   "name": "الهيدر",
+   "page": "theses.html",
+   "tag": "header",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "site.nav",
+   "name": "قائمة التنقل",
+   "page": "theses.html",
+   "tag": "nav",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  },
+  {
+   "id": "page.search-input",
+   "name": "خانة البحث في الصفحة",
+   "page": "theses.html",
+   "tag": "input",
+   "editable": true,
+   "data": false,
+   "placeholder": true,
+   "siteKey": null
+  },
+  {
+   "id": "site.callout-title",
+   "name": "عنوان بلوك الفهارس",
+   "page": "theses.html",
+   "tag": "h3",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": "callout.title"
+  },
+  {
+   "id": "site.callout-text",
+   "name": "نص بلوك الفهارس",
+   "page": "theses.html",
+   "tag": "p",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": "callout.text"
+  },
+  {
+   "id": "site.footer",
+   "name": "الفوتر",
+   "page": "theses.html",
+   "tag": "footer",
+   "editable": true,
+   "data": false,
+   "placeholder": false,
+   "siteKey": null
+  }
+ ]
+}

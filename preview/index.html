@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="googlebot" content="noindex, nofollow" />
+
+  <title>الفهرست — اسأل، ابحث، اكتشف</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Arabic:wght@400;500;600;700&family=Amiri:wght@700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/site.css" />
+  <link rel="stylesheet" href="assets/css/home.css" />
+</head>
+<body>
+  <header class="topbar" id="top">
+    <div class="container topbar__inner">
+      <div class="topbar__right">
+        <button type="button" class="menu-btn" id="menuToggle" aria-label="القائمة">☰</button>
+        <nav class="nav-links" id="mainNav">
+          <a href="index.html" aria-current="page">الفهرست</a>
+          <a href="../isced.html">التخصصات</a>
+          <a href="../about.html">عن الفهرست</a>
+        </nav>
+      </div>
+      <a href="index.html" class="brand" aria-label="الفهرست الرئيسية">
+        <span>الفهرست</span>
+        <svg viewBox="0 0 40 30" width="34" height="26" fill="none" aria-hidden="true">
+          <path d="M20 7C15 3.5 8.5 3.5 3 5.5V25C8.5 23 15 23 20 26.5C25 23 31.5 23 37 25V5.5C31.5 3.5 25 3.5 20 7Z" stroke="#082F38" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M20 7V26.5" stroke="#082F38" stroke-width="2.2"/>
+        </svg>
+      </a>
+      <button type="button" class="icon-search-btn" id="focusSearchBtn" aria-label="بحث سريع">🔍</button>
+    </div>
+  </header>
+
+  <section class="hero-band">
+    <div class="container">
+      <div class="hero-grid">
+        <div>
+          <h1 class="hero-title">اسأل، ابحث، اكتشف</h1>
+          <p class="hero-subtitle">آلاف المصادر المعرفية في مكان واحد</p>
+          <p style="font-size:.82rem;color:#6b7f86;margin:.35rem 0 0;">الفهرس الحقيقي: <b>428,476</b> سجل — 176,593 رسالة جامعية · 192,865 مقالة · 36,641 كتابًا · 1,879 مجلة · 20,498 براءة اختراع</p>
+
+          <form class="search-pill" id="searchForm">
+            <input type="search" id="searchInput" placeholder="ابحث عن كتاب أو بحث أو موضوع..." aria-label="ابحث عن كتاب أو بحث أو موضوع" />
+            <button type="submit" class="search-pill__submit" aria-label="بحث">🔍</button>
+          </form>
+
+          <div class="filter-pills" id="typePills" role="group" aria-label="تصفية حسب نوع المصدر">
+            <button type="button" class="pill-btn is-active" data-type="الكل">الكل</button>
+            <button type="button" class="pill-btn" data-type="كتب">كتب</button>
+            <button type="button" class="pill-btn" data-type="أبحاث">أبحاث</button>
+            <button type="button" class="pill-btn" data-type="مقالات">مقالات</button>
+            <button type="button" class="pill-btn" data-type="دوريات">دوريات</button>
+            <button type="button" class="pill-btn" data-type="رسائل جامعية">رسائل جامعية</button>
+            <button type="button" class="pill-btn" data-type="براءات اختراع">براءات اختراع</button>
+          </div>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="book-scene">
+            <div class="book-scene__glow"></div>
+            <svg class="book-scene__nodes" viewBox="0 0 280 120" fill="none">
+              <line x1="65" y1="35" x2="140" y2="95" stroke="rgba(255,235,180,0.45)" stroke-width="1.2"/>
+              <line x1="140" y1="20" x2="140" y2="95" stroke="rgba(255,235,180,0.55)" stroke-width="1.2"/>
+              <line x1="215" y1="35" x2="140" y2="95" stroke="rgba(255,235,180,0.45)" stroke-width="1.2"/>
+              <circle cx="65" cy="35" r="14" fill="#134E5E" stroke="#F6C85F" stroke-width="1.5"/>
+              <circle cx="140" cy="20" r="15" fill="#134E5E" stroke="#F6C85F" stroke-width="1.5"/>
+              <circle cx="215" cy="35" r="14" fill="#134E5E" stroke="#F6C85F" stroke-width="1.5"/>
+              <text x="65" y="39" text-anchor="middle" fill="#FFE8A3" font-size="11">⚛</text>
+              <text x="140" y="24" text-anchor="middle" fill="#FFE8A3" font-size="11">🏛</text>
+              <text x="215" y="39" text-anchor="middle" fill="#FFE8A3" font-size="11">🔬</text>
+            </svg>
+            <svg viewBox="0 0 220 82" width="210" fill="none">
+              <path d="M110 22C78 6 40 8 12 18V66C40 56 78 54 110 70C142 54 180 56 208 66V18C180 8 142 6 110 22Z" fill="#FFFDF7" stroke="#E5D5B5" stroke-width="2"/>
+              <path d="M110 22V70" stroke="#C7B28B" stroke-width="2"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="results-panel" id="resultsPanel" aria-live="polite">
+        <div class="results-panel__head">
+          <strong id="resultsSummary">نتائج الفهرست</strong>
+          <button type="button" class="pill-btn" id="clearResultsBtn">إغلاق</button>
+        </div>
+        <div class="results-grid" id="resultsGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="dark-section" id="categories">
+    <div class="container">
+      <div class="carousel-wrap">
+        <button type="button" class="nav-arrow nav-arrow--prev" id="prevCards" aria-label="السابق">›</button>
+        <div class="cards-track" id="cardsTrack">
+          <a href="../books.html" class="cat-card cat-card--teal">
+            <div class="cat-card__icon">📖</div>
+            <div class="cat-card__title">الكتب</div>
+          </a>
+          <a href="../theses.html" class="cat-card cat-card--amber">
+            <div class="cat-card__icon">🎓</div>
+            <div class="cat-card__title">الرسائل<br/>الجامعية</div>
+          </a>
+          <a href="../articles.html" class="cat-card cat-card--coral">
+            <div class="cat-card__icon">📄</div>
+            <div class="cat-card__title">المقالات<br/>العلمية</div>
+          </a>
+          <a href="../magazines.html" class="cat-card cat-card--sage">
+            <div class="cat-card__icon">📊</div>
+            <div class="cat-card__title">الدوريات</div>
+          </a>
+          <a href="../articles.html?type=research" class="cat-card cat-card--blue">
+            <div class="cat-card__icon">🔬</div>
+            <div class="cat-card__title">الأبحاث<br/>العلمية</div>
+          </a>
+          <a href="../patents.html" class="cat-card cat-card--plum">
+            <div class="cat-card__icon">⚙</div>
+            <div class="cat-card__title">براءات<br/>الاختراع</div>
+          </a>
+        </div>
+        <button type="button" class="nav-arrow nav-arrow--next" id="nextCards" aria-label="التالي">‹</button>
+      </div>
+
+      <div class="discover-block" id="discover">
+        <h2 class="discover-heading">اكتشف المزيد من المعرفة</h2>
+        <div class="discover-track" id="discoverTrack">
+          <a href="../isced.html" class="media-tile tile-1"><span>العلوم والتكنولوجيا</span></a>
+          <a href="../books.html" class="media-tile tile-2"><span>المكتبات والتراث</span></a>
+          <a href="../topics.html" class="media-tile tile-3"><span>الدراسات البيئية والكونية</span></a>
+          <a href="../patents.html" class="media-tile tile-4"><span>الابتكار وبراءات الاختراع</span></a>
+          <a href="../universities.html" class="media-tile tile-5"><span>الجامعات والمؤسسات</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer" id="about-nonprofit">
+    <div class="container footer-bar">
+      <a href="index.html" class="footer-brand">
+        <span>الفهرست</span>
+        <span>📖</span>
+      </a>
+      <div class="footer-links">
+        <a href="../about.html">سياسة الاستخدام</a>
+        <a href="../contact.html">تواصل معنا</a>
+        <a href="../isced.html">خريطة الموقع</a>
+      </div>
+      <div class="footer-right">
+        <span class="social-badge">▶</span>
+        <span class="social-badge">𝕏</span>
+        <span class="social-badge">f</span>
+        <button type="button" class="top-btn" id="scrollTopBtn" aria-label="العودة للأعلى">⌃</button>
+      </div>
+    </div>
+  </footer>
+
+  <nav class="mobile-bottom-bar" aria-label="تنقل الموبايل">
+    <a href="index.html" class="is-active"><span>🏠</span><span>الرئيسية</span></a>
+    <a href="#searchInput"><span>🔍</span><span>بحث</span></a>
+    <a href="../isced.html"><span>⊞</span><span>الأقسام</span></a>
+    <a href="../about.html"><span>⌂</span><span>الفهرست</span></a>
+  </nav>
+
+  <script>
+    const SAMPLE_ITEMS = [
+      {
+            "title": "دور العرف في التشريعات القطرية المتعلقة بالمرأة : دراسة فقهية قانونية مقارنة",
+            "type": "رسائل جامعية",
+            "meta": "رسالة جامعية",
+            "url": "../thesis.html?id=qspace-72164"
+      },
+      {
+            "title": "استخدام تقنيات الذكاء الاصطناعي في إجراءات الاستدلال والتحقيق \"دراسة مقارنة\"",
+            "type": "رسائل جامعية",
+            "meta": "رسالة جامعية",
+            "url": "../thesis.html?id=uaeu-1472"
+      },
+      {
+            "title": "كتاب التاج في أخلاق الملوك",
+            "type": "كتب",
+            "meta": "كتاب • المكتبة الوقفية",
+            "url": "../book.html?id=waqfeya-6897bbe9c965f31ec1c1ce1a"
+      },
+      {
+            "title": "Efficac of Some Plant Extracts on Lucilia Sericata (Meigen) (Diptera: Calliphoridae)",
+            "type": "مقالات",
+            "meta": "مقال علمي • Egyptian Academic Journal of Biological Sciences, F. Toxicology & Pest Control",
+            "url": "../article.html?doi=10.21608/eajbsf.2017.145562"
+      },
+      {
+            "title": "4- BUTY1-2, 6- DINITROANILINES",
+            "type": "براءات اختراع",
+            "meta": "براءة اختراع • 1975-03-31",
+            "url": "../patent.html?id=EG10111A"
+      },
+      {
+            "title": "IEEE Access",
+            "type": "دوريات",
+            "meta": "دورية علمية • 5,700 مقالة",
+            "url": "../articles.html?journal=IEEE Access"
+      }
+];
+
+    const searchForm = document.getElementById("searchForm");
+    const searchInput = document.getElementById("searchInput");
+    const typePills = document.querySelectorAll("#typePills .pill-btn");
+    const resultsPanel = document.getElementById("resultsPanel");
+    const resultsGrid = document.getElementById("resultsGrid");
+    const resultsSummary = document.getElementById("resultsSummary");
+    let activeType = "الكل";
+
+    function renderResults() {
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = SAMPLE_ITEMS.filter((item) => {
+        const matchType = activeType === "الكل" || item.type === activeType;
+        const matchQuery = !q || item.title.toLowerCase().includes(q) || item.meta.toLowerCase().includes(q) || item.type.includes(q);
+        return matchType && matchQuery;
+      });
+      resultsSummary.textContent = `النوع: ${activeType}${q ? ` — "${searchInput.value.trim()}"` : ""} (${filtered.length})`;
+      resultsGrid.innerHTML = filtered.length
+        ? filtered.map((item) => `
+            <a href="${item.url}" class="result-item">
+              <span class="badge badge--books">${item.type}</span>
+              <h4>${item.title}</h4>
+              <p>${item.meta}</p>
+            </a>
+          `).join("")
+        : `<p style="margin:0;color:var(--muted);">لا توجد عناصر مطابقة حالياً في العينة التجريبية.</p>`;
+      resultsPanel.classList.add("is-open");
+    }
+
+    typePills.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        typePills.forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        activeType = btn.dataset.type;
+        renderResults();
+      });
+    });
+
+    searchForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      renderResults();
+    });
+
+    document.getElementById("clearResultsBtn").addEventListener("click", () => resultsPanel.classList.remove("is-open"));
+    const cardsTrack = document.getElementById("cardsTrack");
+    document.getElementById("nextCards").addEventListener("click", () => cardsTrack.scrollBy({ left: -300, behavior: "smooth" }));
+    document.getElementById("prevCards").addEventListener("click", () => cardsTrack.scrollBy({ left: 300, behavior: "smooth" }));
+    document.getElementById("focusSearchBtn").addEventListener("click", () => { searchInput.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => searchInput.focus(), 200); });
+    document.getElementById("scrollTopBtn").addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+    document.getElementById("menuToggle").addEventListener("click", () => document.getElementById("mainNav").classList.toggle("is-mobile-open"));
+  </script>
+</body>
+</html>

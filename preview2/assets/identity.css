@@ -1,0 +1,94 @@
+/* طبقة الهوية المعتمدة — قالب الفهرست v2
+   تُحمّل بعد theme.css و site.css، وتعيد تشكيل نفس الكلاسات الحقيقية
+   بدون تغيير بنية الموقع أو أسماء الكلاسات. قالب فقط — لا تنفيذ على الموقع. */
+@import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap');
+
+:root{
+  --flogo:'Amiri',serif; /* مؤقت حتى ملف الشعار النهائي بالثلث */
+}
+
+/* الهيدر: أخضر غامق + شعار بالخط القديم */
+.hdr{background:var(--green-bg2,#102A21);border-bottom:1px solid var(--green-border-c,#244A3D);backdrop-filter:none}
+.brand{color:var(--num-color,#F7D98C)}
+.mark{background:linear-gradient(145deg,var(--br),var(--br2));color:#1E1504;box-shadow:0 3px 10px rgba(185,133,36,.35)}
+.bt strong{font-family:var(--flogo);font-size:27px;font-weight:700;line-height:1;color:var(--num-color,#F7D98C)}
+.bt small{color:var(--badge-color,#9EC2B4)}
+.nav a{color:#E9EFEA}
+.nav a:hover{background:rgba(255,255,255,.07);color:var(--num-color,#F7D98C)}
+.nav a.on{background:rgba(185,133,36,.18);color:var(--num-color,#F7D98C)}
+.hact .bg{color:#E9EFEA;border-color:var(--green-border-c,#244A3D)}
+.hact .bg:hover{background:rgba(255,255,255,.07)}
+.hact .bp{background:var(--br);color:#1E1504;box-shadow:none}
+.hact .bp:hover{background:var(--br2);color:#fff}
+
+/* الهيرو: كتلة خضراء كاملة + سلوجان معتمد ظاهر */
+.hero{background:linear-gradient(160deg,var(--green-bg1,#17392D),var(--green-bg2,#102A21));color:#fff}
+.hero::after{background:radial-gradient(circle at 88% 18%,rgba(185,133,36,.16),transparent 34%),radial-gradient(circle at 8% 85%,rgba(76,195,138,.10),transparent 36%)}
+.hero-home .slogan-slot{display:block !important}
+.hero .logo-big{font-family:var(--flogo);font-weight:700;font-size:clamp(58px,8vw,96px);line-height:1.2;color:var(--num-color,#F7D98C)}
+.hero h1{color:#fff}
+.hero h1 em{color:var(--num-color,#F7D98C)}
+.hdesc{color:var(--num-label-color,#B7CCC3)}
+.eyebrow{background:rgba(185,133,36,.16);border-color:rgba(185,133,36,.4);color:var(--num-color,#F7D98C)}
+.search{border-color:transparent;border-radius:16px}
+.hints{color:var(--num-label-color,#B7CCC3)}
+.hints b{color:#E9EFEA}
+.hints a,.hints .tchip{color:#E9EFEA;border:1px solid var(--green-border-c,#244A3D);border-radius:999px;padding:3px 12px}
+.hints a:hover{color:var(--num-color,#F7D98C);border-color:var(--br)}
+
+/* كروت العائلات: صفوف مكتبات بألوان التمييز */
+.famcard{background:var(--w);border-color:var(--ln);border-top:3px solid var(--cc,var(--em));padding:16px}
+.famcard b{font-size:16px}
+.famcard .fam-num{font-family:var(--fk);font-weight:800;font-size:20px;color:var(--cc,var(--em))}
+
+/* الكروت والشارات */
+.card{border-radius:var(--r)}
+.card:hover{border-color:var(--lnd)}
+.ct a:hover{color:var(--br2)}
+
+/* الفوتر */
+.ft{background:var(--green-bg2,#102A21)}
+.fbrand .bt strong{font-family:var(--flogo);font-size:30px;color:var(--num-color,#F7D98C)}
+
+/* ===== تعميم الهوية على كل الصفحات ===== */
+
+/* شريط عنوان الصفحات الداخلية */
+.phead{background:linear-gradient(160deg,var(--green-bg1,#17392D),var(--green-bg2,#102A21));border-bottom:1px solid var(--green-border-c,#244A3D);color:#fff}
+.phead h1{color:#fff}
+.phead p{color:var(--num-label-color,#B7CCC3)}
+.phead .meta span{background:rgba(255,255,255,.07);border-color:var(--green-border-c,#244A3D);color:#E9EFEA}
+.phead .meta b{color:var(--num-color,#F7D98C)}
+
+/* البحث والفلاتر */
+.searchbox .search,.search{border-radius:16px}
+.filters{border-radius:var(--r2)}
+.filters select:focus,.filters input:focus{border-color:var(--br)}
+.res-count b{color:var(--br2)}
+.pager .btn,.res-more .btn{border-radius:10px}
+
+/* الشارات */
+.b{border-radius:999px}
+.b-new{background:var(--brs);color:var(--br2)}
+
+/* صفحة السجل */
+.rec-title{font-size:clamp(24px,3.2vw,34px)}
+.panel{border-radius:var(--r2)}
+.panel h3::before{background:var(--br)}
+.quote{background:var(--brs);border-color:var(--lnd)}
+.rel:hover{border-color:var(--lnd)}
+.rel-title:hover{color:var(--br2)}
+.share-btn{border-radius:10px}
+
+/* جدول التخصصات */
+.tbl-wrap{border-radius:var(--r2)}
+.tbl-wrap th{background:var(--em2);color:#fff}
+.isced-unc td{background:var(--brs);font-weight:700}
+.isced-zero,.badge-empty{background:var(--p2);color:var(--mute)}
+
+/* حالات فارغة وملحوظات */
+.empty{border:1px dashed var(--lnd);border-radius:var(--r2);background:#FCFAF4}
+.note-box{border-radius:var(--r)}
+
+/* بانر الثقة والفوتر */
+.fb{border-radius:var(--r2)}
+.ft{background:var(--green-bg2,#102A21)}
