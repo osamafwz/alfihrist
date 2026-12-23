@@ -1,7 +1,7 @@
 // تحميل JSON مضغوط من غير سيرفر: نجيب الملف .gz ونفكّه بـ DecompressionStream.
 // لو المتصفح مش بيدعم الفك أو الملف المضغوط مش موجود، بنرجع للملف العادي.
 const cache = new Map();
-const GZ_TIMEOUT = 4000;    // مسار المضغوط ما يعلّقش الصفحة لو الطلب اتشنّج
+const GZ_TIMEOUT = 12000;   // مسار المضغوط ما يعلّقش الصفحة لو الطلب اتشنّج (ومش بيقطع تحميل بطيء سليم)
 const PLAIN_TIMEOUT = 20000;
 
 function withTimeout(p, ms, onTimeout) {
@@ -30,7 +30,10 @@ async function gunzip(res) {
   try {
     const ds = new DecompressionStream('gzip');
     const stream = res.body.pipeThrough(ds);
-    return await withTimeout(new Response(stream).text(), GZ_TIMEOUT, () => { try { res.body.cancel(); } catch (e) {} });
+    return await withTimeout(new Response(stream).text(), GZ_TIMEOUT, () => {
+      // إلغاء آمن: لو الجسم اتقفل خلاص، cancel بترفض بوعد مرفوض وده كان بيطلّع TypeError في الكونسول
+      try { if (res.body && !res.body.locked) { const cp = res.body.cancel(); if (cp && cp.catch) cp.catch(() => {}); } } catch (e) {}
+    });
   } catch (e) { return null; }
 }
 
