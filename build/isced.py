@@ -305,6 +305,35 @@ ANCHORS = {
     '0011': ['مؤهلات أساسية'], '0021': ['محو الأمية'], '0031': ['مهارات شخصية'],
 }
 ANCHORS_N = {k: [norm(w) for w in v] for k, v in ANCHORS.items()}
+
+# ---------- دلالة العنوان ----------
+TITLE_GENRE = {
+    '02': ['روايه','روايات','قصه','قصص','ديوان','دواوين','شعر','مسرحيه','مسرحيات','ادب','ادبي',
+           'نقد ادبي','سيره','مذكرات','فلسفه','تاريخ','جغرافيا','لغه','نحو','بلاغه','ترجمه'],
+    '0221': ['فقه','تفسير','حديث','عقيده','قران','اصول الفقه','فتوى','شريعه','تجويد','توحيد'],
+    '04': ['قانون','اداره','محاسبه','اقتصاد','تمويل','مصرفيه','تسويق','اعمال','ضريبه','مراجعه'],
+    '05': ['رياضيات','فيزياء','كيمياء','احياء','احصاء','جيولوجيا','فلك'],
+    '06': ['حاسوب','برمجه','معلوماتيه','شبكات','ذكاء اصطناعي','قواعد بيانات','امن سيبراني'],
+    '07': ['هندسه','معمار','بناء','تصنيع','ميكانيكا','كهرباء','الكترونيات','مدني'],
+    '08': ['زراعه','نبات','حيوان','بيطره','غابات','اسماك'],
+    '09': ['طب','تمريض','صيدله','اسنان','جراحه','علاج','وبائيات','تشريح'],
+    '01': ['تعليم','تربيه','مناهج','تقويم تربوي'],
+    '03': ['اجتماع','سياسه','اعلام','صحافه','انثروبولوجيا'],
+}
+_TG_N = {c: [norm(k) for k in kws] for c, kws in TITLE_GENRE.items()}
+
+def genre_code(text):
+    t = norm(text or '')
+    if not t:
+        return None
+    best = None
+    for code, kws in _TG_N.items():
+        for kw in kws:
+            if kw and kw_boundary_hit(t, kw):
+                if best is None or len(kw) > len(best[1]):
+                    best = (code, kw)
+    return best[0] if best else None
+
 _KWS_BY_CODE = {c: set(kws) for c, kws in RULES_N}
 
 def _has(t, w):
@@ -590,6 +619,9 @@ def pick(mp, key, tag, title):
     c, kind, _ = classify_full([], title)
     if c:
         return c, 'anchor'
+    g = genre_code(title)
+    if g:
+        return g, 'genre'
     if kind == 'weak':
         return None, 'weak'
     return None, ''
@@ -606,8 +638,7 @@ def main():
         if not recs:
             continue
         for rid, d in recs.items():
-            if rid in digital_ids:
-                continue
+            _is_digital = rid in digital_ids
             _dep = (d[4] or '')
             if _dep.strip() not in DEPT_MAP and _dep.strip() in _NAME_D:
                 code, fld = _NAME_D[_dep.strip()], 'src_name'
@@ -615,6 +646,8 @@ def main():
                 code, fld = pick(DEPT_MAP, _dep, 'src_dept', (d[0] or d[1]))
             if ISCED_MERGED.get(rid):
                 code, fld = ISCED_MERGED[rid], 'merged'
+            if _is_digital:
+                code, fld = None, 'digital'
             kw = fld
             PROV['t' + rid] = (code or '', fld)
             if code:
