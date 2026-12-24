@@ -22,14 +22,28 @@
       + '<div class="cf"><span class="cs">' + esc(r[5] || '') + (r[6] ? ' · ' + esc(r[6]) : '') + '</span></div></article>';
   }
 
+  // الشاردات مخزّنة مضغوطة: نجيب .gz ونفكّه، ولو المتصفح مش بيدعم الفك نرجع للخام
+  function getJSON(url) {
+    var plain = function () {
+      return fetch(url, { cache: 'force-cache' })
+        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    };
+    if (typeof DecompressionStream === 'undefined') return plain();
+    return fetch(url + '.gz', { cache: 'force-cache' })
+      .then(function (r) {
+        if (!r.ok || !r.body) return null;
+        return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
+      })
+      .then(function (t) { return t ? JSON.parse(t) : plain(); })
+      .catch(plain);
+  }
+
   function nextShard() {
     return new Promise(function (res) {
       if (cache && idx < keys.length) return res(true);
       shard += 1;
       if (shard > 255) return res(false);
-      var url = 'data/rec/' + shard + '.json';
-      fetch(url, { cache: 'force-cache' })
-        .then(function (r) { return r.ok ? r.json() : null; })
+      getJSON('data/rec/' + shard + '.json')
         .then(function (o) { if (!o) return res(false); cache = o; keys = Object.keys(o); idx = 0; res(true); })
         .catch(function () { res(false); });
     });
