@@ -67,7 +67,8 @@ function render(){
   const raw = document.getElementById('q').value.trim();
   const q = normQ(raw);
   // كل قسم بأهله: الأديب يظهر بس لو عنده عمل واحد على الأقل في القسم ده
-  let list = DATA.filter(a => a.w.some(w => w[3] === g));
+  const counted = w => (w[4] || 0) >= 30 || ((w[4] || 0) === 0 && (w[5] || 0) >= 500000);
+  let list = DATA.filter(a => a.w.some(w => w[3] === g && counted(w)));
   // البحث بيشتغل على كل الأقسام
   if (q) {
     const score = a => {
