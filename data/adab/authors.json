@@ -253,6 +253,17 @@
    "artist": "Engfrompalestine",
    "license": "CC BY-SA 3.0",
    "commons": "https://commons.wikimedia.org/wiki/File:Tayeb_saleh.jpg"
+  },
+  {
+   "name": "علاء الديب",
+   "section": "arabic",
+   "rank": 0,
+   "file": "",
+   "bytes": 0,
+   "file_title": "",
+   "artist": "",
+   "license": "",
+   "commons": ""
   }
  ],
  "world": [
@@ -519,6 +530,50 @@
    "artist": "Napoleon Sarony / Adam Cuerden",
    "license": "Public domain",
    "commons": "https://commons.wikimedia.org/wiki/File:Oscar_Wilde_by_Napoleon_Sarony._Three-quarter-length_photograph,_seated.jpg"
+  },
+  {
+   "name": "مارجريت تاتشر",
+   "section": "world",
+   "rank": 0,
+   "file": "",
+   "bytes": 0,
+   "file_title": "",
+   "artist": "",
+   "license": "",
+   "commons": ""
+  },
+  {
+   "name": "بريمو ليفي",
+   "section": "world",
+   "rank": 0,
+   "file": "",
+   "bytes": 0,
+   "file_title": "",
+   "artist": "",
+   "license": "",
+   "commons": ""
+  },
+  {
+   "name": "شارلي شابلن",
+   "section": "world",
+   "rank": 0,
+   "file": "",
+   "bytes": 0,
+   "file_title": "",
+   "artist": "",
+   "license": "",
+   "commons": ""
+  },
+  {
+   "name": "نيكيتا خروتشوف",
+   "section": "world",
+   "rank": 0,
+   "file": "",
+   "bytes": 0,
+   "file_title": "",
+   "artist": "",
+   "license": "",
+   "commons": ""
   }
  ]
 }
