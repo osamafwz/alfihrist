@@ -13,3 +13,13 @@ data/waqfeya_links.jsonl
 data/isced.parts/
 
 data/isced/prov.json
+
+# build-only artifacts: never published (kept locally, removed from the Pages tree)
+data/master/
+data/prep/
+data/isced.parts/
+data/isced_snapshot/
+data/theses.json.gz
+data/added-ledger.json
+data/removed-no-pdf.json
+data/removed-duplicates.json
