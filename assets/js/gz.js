@@ -61,6 +61,16 @@ export function loadJSON(url, bust) {
           if (txt != null) return JSON.parse(txt);
         }
       } catch (e) { /* نكمل */ }
+      // إعادة محاولة واحدة بعد مهلة قصيرة: أثناء نشر الصفحات بيرجع 404/503 لحظي،
+      // ومن غير المحاولة دي الزائر بيشوف «صفر سجلات» بدل البيانات.
+      try {
+        await new Promise(r => setTimeout(r, 1200));
+        const gz2 = await fetchBytes(base + '.gz' + (bust ? '?v=' + bust : ''), GZ_TIMEOUT);
+        if (gz2) {
+          const txt2 = await gunzip(gz2);
+          if (txt2 != null) return JSON.parse(txt2);
+        }
+      } catch (e) { /* نكمل */ }
       try {
         const plain = await fetchBytes(base + (bust ? '?v=' + bust : ''), PLAIN_TIMEOUT);
         if (plain) return JSON.parse(await plain.text());
