@@ -225,7 +225,8 @@ function render(){
   const q = normQ(raw);
   // كل قسم بأهله: الأديب يظهر بس لو عنده عمل واحد على الأقل في القسم ده
   const counted = w => (w[4] || 0) >= 30 || ((w[4] || 0) === 0 && (w[5] || 0) >= 500000);
-  let list = DATA.filter(a => a.w.some(w => w[3] === g && counted(w)));
+  let list = DATA.filter(a => a.w.some(w => w[3] === g));
+  const secCount = (a, sec) => { const inSec = a.w.filter(w => w[3] === sec); const c = inSec.filter(counted).length; return c || inSec.length; };
   // البحث بيشتغل على كل الأقسام
   if (q) {
     const score = a => {
@@ -257,7 +258,7 @@ function render(){
       '<div class="nm">' + a.n + '</div><div class="c">' + (() => {
         let sec = g;
         if (q && normQ(a.n).includes(q)) {
-          return a.w.filter(w => (w[4] || 0) >= 30 || ((w[4] || 0) === 0 && (w[5] || 0) >= 500000)).length + ' عمل';
+          return a.w.length + ' عمل';
         }
         if (q) {
           let hit = null, best = -1;
@@ -269,7 +270,7 @@ function render(){
           if (hit && best > 0) sec = hit[3];
           else if (!a.w.some(w => w[3] === g)) sec = a.w[0] ? a.w[0][3] : g;
         }
-        return a.w.filter(w => w[3] === sec && ((w[4] || 0) >= 30 || ((w[4] || 0) === 0 && (w[5] || 0) >= 500000))).length + ' ' + GEN[sec];
+        return secCount(a, sec) + ' ' + GEN[sec];
       })() + '</div></div>').join('');
 }
 function open(name){
