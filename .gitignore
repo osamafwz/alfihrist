@@ -30,3 +30,6 @@ data/books/books.jsonl.gz
 
 # build scripts: not served (kept locally + snapshot in data-master branch)
 build/
+
+# abstract shards live on the alfihrist-data Pages site
+data/art/abs/

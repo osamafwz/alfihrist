@@ -46,8 +46,13 @@ export async function byDoi(doi) {
   return hit ? toObj(hit) : null;
 }
 
+// الملخصات على موقع بيانات مستقل — ولو ما رجعتش بنخفي القسم بهدوء
+const ABS_REMOTE = 'https://osamafwz.github.io/alfihrist-data/data/art/abs/';
+
 export async function abstractOf(doi) {
   const s = shardOf(doi);
-  const j = await loadJSON(BASE + 'abs/' + s + '.json');
+  let j = null;
+  try { j = await loadJSON(ABS_REMOTE + s + '.json'); } catch (e) { j = null; }
+  if (!j) { try { j = await loadJSON(BASE + 'abs/' + s + '.json'); } catch (e) { j = null; } }
   return j ? (j[String(doi).trim().toLowerCase()] || '') : '';
 }
