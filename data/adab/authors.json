@@ -27,7 +27,13 @@
    "name": "مصطفى لطفي المنفلوطي",
    "section": "arabic",
    "rank": 2,
-   "error": "download failed"
+   "file": "assets/adab/mstfa-ltfy-almnflwty.jpg",
+   "bytes": 3151,
+   "file_title": "File:LL-Q13955 (ara)-Zinou2go-مصطفى لطفي المنفلوطي.wav",
+   "artist": "Speaker: Zinou2go\nRecorder: Zinou2go",
+   "license": "CC BY-SA 3.0",
+   "commons": "https://commons.wikimedia.org/wiki/File:LL-Q13955_(ara)-Zinou2go-%D9%85%D8%B5%D8%B7%D9%81%D9%89_%D9%84%D8%B7%D9%81%D9%8A_%D8%A7%D9%84%D9%85%D9%86%D9%81%D9%84%D9%88%D8%B7%D9%8A.wav",
+   "source": "commons-search"
   },
   {
    "name": "المتنبي",
@@ -77,7 +83,13 @@
    "name": "يوسف السباعي",
    "section": "arabic",
    "rank": 7,
-   "error": "no pageimage"
+   "file": "assets/adab/ywsf-alsbaay.jpg",
+   "bytes": 94892,
+   "file_title": "File:خبر اغتيال يوسف السباعي.jpg",
+   "artist": "AMRX06",
+   "license": "CC BY-SA 4.0",
+   "commons": "https://commons.wikimedia.org/wiki/File:%D8%AE%D8%A8%D8%B1_%D8%A7%D8%BA%D8%AA%D9%8A%D8%A7%D9%84_%D9%8A%D9%88%D8%B3%D9%81_%D8%A7%D9%84%D8%B3%D8%A8%D8%A7%D8%B9%D9%8A.jpg",
+   "source": "commons-search"
   },
   {
    "name": "إحسان عبد القدوس",
@@ -374,7 +386,12 @@
    "name": "نيكولاي غوغول",
    "section": "world",
    "rank": 13,
-   "error": "no pageimage"
+   "file_title": "File:GRW153 Gogol signature.png",
+   "artist": "Nikolai Gogol",
+   "license": "Public domain",
+   "commons": "https://commons.wikimedia.org/wiki/File:GRW153_Gogol_signature.png",
+   "source": "commons-search-en",
+   "error": "image rejected: not a portrait"
   },
   {
    "name": "دانتي أليغييري",
