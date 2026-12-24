@@ -27,8 +27,8 @@ if (!process.env.BLOCKLIST_SKIP) {
   try {
     execFileSync('python3', [path.join(ROOT0, 'build', 'blocklist-apply.py'), '--check'], { stdio: 'inherit' });
   } catch (e) {
-    if (e && e.status === 2) throw new Error('blocklist: فيه سجل محظور في الماستر — البناء متوقف. شغّل build/blocklist-apply.py');
-    console.error('blocklist-check تعذّر: ' + (e && e.message));
+    const code = e && (e.status != null ? e.status : e.code);
+    throw new Error('blocklist: فحص الحظر فشل (exit ' + code + ') — البناء متوقف. شغّل build/blocklist-apply.py');
   }
 }
 if (!process.env.ISCED_SKIP) {

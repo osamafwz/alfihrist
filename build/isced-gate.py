@@ -47,7 +47,10 @@ def main():
     if failed_at and time.time() - failed_at < 6 * 3600 and not force:
         print('isced: متخطّى (فشل قبل %.0f دقيقة — مش هنعيده دلوقتي)' % ((time.time() - failed_at) / 60))
         return 0
-    due = force or age >= MAX_AGE or delta >= MAX_DELTA or not os.path.exists(os.path.join(ROOT, 'data', 'isced.json'))
+    # أمر المولى 2026-12-24: البوابة تشتغل مع أي تغيير (زيادة أو حذف) مع نفس شرط العمر،
+    # عشان أرقام isced تطابق الماستر دايمًا بعد أي حذف/إضافة.
+    due = (force or age >= MAX_AGE or delta != 0 or delta >= MAX_DELTA
+           or not os.path.exists(os.path.join(ROOT, 'data', 'isced.json')))
     if not due:
         print('isced: متخطّى (آخر تشغيل %s · فارق %d سجل · %.1f ساعة)' % (st.get('ran', '؟'), delta, age / 3600))
         return 0
