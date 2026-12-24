@@ -704,9 +704,14 @@ fs.mkdirSync(uniDir, { recursive: true });
 const MORE_SCRIPT = `<script>
 (function(){
   var b=document.getElementById('uniMore'); if(!b) return;
+  var cache=null;
+  function loadPages(){
+    if(!cache) cache=fetch('../data/uni/'+b.getAttribute('data-base')+'.json').then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
+    return cache;
+  }
   b.addEventListener('click', function(){
     var n=b.getAttribute('data-next'); b.disabled=true; b.textContent='جارٍ التحميل…';
-    fetch('../data/uni/'+b.getAttribute('data-base')+'-'+n+'.json').then(function(r){return r.ok?r.json():null;}).then(function(items){
+    loadPages().then(function(pages){ var items = pages && pages[n];
       if(!items){ b.textContent='لا مزيد'; return; }
       var box=document.getElementById('uniCards');
       var e=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
@@ -733,10 +738,12 @@ for (const [name, meta] of UNI_META) {
   const yrs = rows.map(r => Number(r.year)).filter(y => y > 1900).sort((a, b) => a - b);
   const span = yrs.length ? `${yrs[0]}–${yrs[yrs.length - 1]}` : '';
   const batches = Math.max(0, Math.ceil((rows.length - UNI_BATCH) / UNI_BATCH));
+  // دمج: ملف واحد لكل جامعة بدل ملف لكل صفحة (كان ١٥٩ ألف ملف صغير).
+  const uniPagesMap = {};
   for (let b = 1; b <= batches; b++) {
-    const items = rows.slice(UNI_BATCH + (b - 1) * UNI_BATCH, UNI_BATCH + b * UNI_BATCH).map(uniTuple);
-    write(`data/uni/${fileBase}-${b + 1}.json`, JSON.stringify(items));
+    uniPagesMap[b + 1] = rows.slice(UNI_BATCH + (b - 1) * UNI_BATCH, UNI_BATCH + b * UNI_BATCH).map(uniTuple);
   }
+  if (batches > 0) write(`data/uni/${fileBase}.json`, JSON.stringify(uniPagesMap));
   const first = rows.slice(0, UNI_BATCH);
   const canon = `${BASE}/${encodeURI(meta.url)}`;
   const html = head({

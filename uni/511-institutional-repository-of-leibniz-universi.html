@@ -190,9 +190,14 @@
 </html><script>
 (function(){
   var b=document.getElementById('uniMore'); if(!b) return;
+  var cache=null;
+  function loadPages(){
+    if(!cache) cache=fetch('../data/uni/'+b.getAttribute('data-base')+'.json').then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
+    return cache;
+  }
   b.addEventListener('click', function(){
     var n=b.getAttribute('data-next'); b.disabled=true; b.textContent='جارٍ التحميل…';
-    fetch('../data/uni/'+b.getAttribute('data-base')+'-'+n+'.json').then(function(r){return r.ok?r.json():null;}).then(function(items){
+    loadPages().then(function(pages){ var items = pages && pages[n];
       if(!items){ b.textContent='لا مزيد'; return; }
       var box=document.getElementById('uniCards');
       var e=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
