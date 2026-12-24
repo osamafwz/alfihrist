@@ -168,7 +168,8 @@ function render() {
   const total = state.mf ? (state.mf.groups || state.mf.count) : 0;
   const copies = rows.reduce((n, b) => n + ((b.copies && b.copies.length) || 1), 0);
   const fac = state.facet ? '<div class="facet-note">لا توجد نتائج حرفية — هذه كتب مرتبطة بـ«' + esc(state.facet.label) + '»: ' + esc(state.facet.terms.join(' · ')) + '</div>' : '';
-  const worksN = state.mode === 'latest' ? rows.length : (state.worksTotal != null ? state.worksTotal : rows.length);
+  // لو حساب الأعمال رجّع صفر وعندنا صفوف معروضة، نعتمد عدد الصفوف — مايصحّش نقول «0» وفي نتائج على الشاشة
+  const worksN = state.mode === 'latest' ? rows.length : (state.worksTotal || rows.length);
   const copiesN = state.mode === 'latest' ? copies : (state.matchTotal || copies);
   const rcTxt = (state.mode === 'latest'
     ? 'عرض ' + rows.length + ' كتابًا عشوائيًا من إجمالي ' + nf(total) + ' كتاب'
