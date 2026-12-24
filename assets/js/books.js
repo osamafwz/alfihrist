@@ -350,7 +350,14 @@ async function latest() {
 async function init() {
   state.mf = await loadJSON(BASE + 'manifest.json');
   if (!state.mf) { $('rescount').textContent = 'تعذر تحميل بيانات الكتب.'; return; }
-  state.split = state.mf.split || [];
+  // معلومات تقسيم الشظايا في manifest فهرس البحث (ix/manifest.json) مش في manifest الكتب
+  if (!state.mf.split || !state.mf.split.length) {
+    try {
+      const ixmf = await loadJSON(BASE + 'ix/manifest.json');
+      if (ixmf && ixmf.split && ixmf.split.length) state.split = ixmf.split;
+      else state.split = state.mf.split || [];
+    } catch (e) { state.split = state.mf.split || []; }
+  } else state.split = state.mf.split;
   for (const [name, n] of (state.mf.providers || [])) {
     const o = document.createElement('option'); o.value = name; o.textContent = name + ' (' + n + ')';
     $('provider').appendChild(o);
