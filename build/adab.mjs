@@ -21,6 +21,8 @@ const GENRE = [
   ['مسرح', /مسرح|مسرحيه|مسرحيات|دراما/i],
   ['مذكرات', /مذكرات|سيره|سيرة|حياتي|ذكريات|اوراقي|رحل/i],
   ['روايه', /روايه|روايات|قصه|قصص|حكايات|حكايه/i],
+  // «الفكر» آخر قاعدة: أي عمل أدبي صريح بياخد قسمه الأول، والباقي الفكري بيروح هنا
+  ['فكر', /فكر|فلسف|عقيد|اسلام|دين|اديان|اجتماع|سياس|نقد|دراس|عبقري|حضار|تاريخ|نفس|مقال|وجود|اخلاق/i],
 ];
 
 function genreOf(title, subject) {
@@ -30,7 +32,12 @@ function genreOf(title, subject) {
 }
 
 const authors = [...AUTH.arabic.map(a => ({ ...a, section: 'ar' })), ...AUTH.world.map(a => ({ ...a, section: 'world' }))];
-const idx = authors.map(a => ({ a, key: norm(a.name), keys: norm(a.name).split(' ').filter(w => w.length > 2) }));
+// كلمات عامة ما تنفعش مفتاح لوحدها (ابن خلدون ≠ ابن رشد)، فبنشيلها من المفاتيح
+const STOP = new Set(['ابن', 'ابو', 'ابي', 'بن', 'امرؤ', 'ال', 'امرء']);
+const idx = authors.map(a => {
+  const words = norm(a.name).split(' ').filter(w => w.length > 2 && !STOP.has(w));
+  return { a, key: norm(a.name), keys: words.length ? words : norm(a.name).split(' ').filter(w => w.length > 2) };
+});
 
 const works = new Map(authors.map(a => [a.name, []]));
 const seen = new Set();
@@ -137,7 +144,7 @@ const landing = `${head('المكتبة الأدبية')}${HEADER}
 <p class="lead">الأدب العربي والأدب العالمي في مكان واحد: أديب ← أعماله في الفهرست.</p>
 <div class="cards">
   <a class="card" href="adab-ar.html"><h2>الأدب العربي</h2>
-    <p>من المتنبي إلى نجيب محفوظ: شعر ورواية ومسرح ومذكرات.</p>
+    <p>من المتنبي إلى نجيب محفوظ: شعر ورواية ومسرح وفكر ومذكرات.</p>
     <p>${AUTH.arabic.length} أديبًا، والأعمال مربوطة بسجلات الفهرست.</p>
     ${rowHtml(arSix)}
     <div class="n">ادخل القسم ←</div></a>
@@ -155,7 +162,7 @@ function sectionPage(section, title, authorsList) {
     n: a.name, f: a.file || '', w: (byName[a.name] || []).map(w => [w.id, w.t, w.y, w.g]),
     cr: a.commons || '', li: a.license || '', ar: a.artist || '',
   }));
-  const tabs = [['روايه', 'الروايات'], ['مسرح', 'المسرح'], ['شعر', 'الشعر'], ['مذكرات', 'المذكرات'], ['متفرقات', 'متفرقات']];
+  const tabs = [['روايه', 'الروايات'], ['مسرح', 'المسرح'], ['فكر', 'الفكر'], ['شعر', 'الشعر'], ['مذكرات', 'المذكرات'], ['متفرقات', 'متفرقات']];
   return `${head(title)}${HEADER}
 <main class="wrap">
 <h1>${title}</h1>
@@ -167,12 +174,17 @@ function sectionPage(section, title, authorsList) {
 </main>${FOOTER}
 <script>
 const DATA = ${JSON.stringify(data)};
-const GEN = {'روايه':'روايه','مسرح':'مسرح','شعر':'شعر','مذكرات':'مذكرات','متفرقات':'متفرقات'};
+const GEN = {'روايه':'روايه','مسرح':'مسرح','فكر':'فكر','شعر':'شعر','مذكرات':'مذكرات','متفرقات':'متفرقات'};
 let g = 'روايه';
 const grid = document.getElementById('grid'), panel = document.getElementById('panel');
 function render(){
   const q = document.getElementById('q').value.trim();
-  grid.innerHTML = DATA.filter(a => !q || a.n.includes(q) || a.w.some(w => (w[1]||'').includes(q)))
+  // كل قسم بأهله: الأديب يظهر بس لو عنده عمل واحد على الأقل في القسم ده
+  let list = DATA.filter(a => a.w.some(w => w[3] === g));
+  if (q) list = list.filter(a => a.n.includes(q) || a.w.some(w => w[3] === g && (w[1]||'').includes(q)));
+  if (g === 'فكر') list = list.slice().sort((x, y) => (x.n === 'عباس محمود العقاد' ? -1 : y.n === 'عباس محمود العقاد' ? 1 : 0));
+  if (!list.length) { grid.innerHTML = '<p class="none" style="grid-column:1/-1">مفيش أعمال من القسم ده في الفهرست لحد الآن.</p>'; return; }
+  grid.innerHTML = list
     .map(a => '<div class="pc' + (a.f ? '' : ' empty') + '" data-name="' + a.n + '">' +
       (a.f ? '<img loading="lazy" src="' + a.f + '" alt="' + a.n + '">' : '<div style="aspect-ratio:1;border-radius:10px;background:#f1ece1;display:flex;align-items:center;justify-content:center;color:#c9bda6;font-size:12px">لا صورة</div>') +
       '<div class="nm">' + a.n + '</div><div class="c">' + a.w.filter(w => w[3] === g).length + ' ' + GEN[g] + '</div></div>').join('');
