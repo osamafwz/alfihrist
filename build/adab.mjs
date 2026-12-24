@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const AUTH = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'adab', 'authors.json'), 'utf8'));
 const MASTER = path.join(ROOT, 'data', 'master', 'books', 'books.jsonl.gz');
+const OVERRIDES = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'adab', 'genre-overrides.json'), 'utf8'));
+const cleanTitle = t => norm(t).replace(/^book\s+/, '').replace(/\[\d+\]/g, ' ').replace(/---.*$/, ' ').replace(/\s+/g, ' ').trim();
 
 const norm = s => String(s || '')
   .replace(/[\u064b-\u0652\u0670\u0640]/g, '')
@@ -76,11 +78,11 @@ for await (const line of rl) {
     if (list.length >= 40) continue;
     const k = it.a.name + '|' + r[0];
     if (seen.has(k)) continue;
-    const tk = it.a.name + '#' + norm(r[1]).slice(0, 60);
+    const tk = it.a.name + '#' + cleanTitle(r[1]).slice(0, 60);
     if (seenT.has(tk)) continue;
     seenT.add(tk);
     seen.add(k);
-    list.push({ id: r[0], t: r[1], y: (r[5] || '').slice(0, 4), g: genreOf(r[1], r[8]), pdf: !!(r[10] || r[11]) });
+    list.push({ id: r[0], t: r[1], y: (r[5] || '').slice(0, 4), g: OVERRIDES[r[0]] || genreOf(r[1], r[8]), pdf: !!(r[10] || r[11]) });
   }
 }
 rl.close();
