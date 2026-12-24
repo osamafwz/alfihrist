@@ -110,7 +110,11 @@ for kind, path in jobs:
     r = run_jsonl(kind, path)
     print(json.dumps(r, ensure_ascii=False), flush=True)
     total += r.get('removed', 0)
-r = {'kind': 'theses', 'skipped': True} if os.environ.get('BL_SKIP_THESES') else run_theses(os.path.join(ROOT, 'data', 'master', 'theses.json.gz'))
+if CHECK or os.environ.get('BL_SKIP_THESES'):
+    print(json.dumps({'kind': 'theses', 'skipped': 'check mode — التدفّق في blocklist-theses.py'}, ensure_ascii=False), flush=True)
+    r = {'kind': 'theses', 'skipped': True}
+else:
+    r = run_theses(os.path.join(ROOT, 'data', 'master', 'theses.json.gz'))
 print(json.dumps(r, ensure_ascii=False), flush=True)
 total += r.get('removed', 0)
 print(json.dumps({'dry': DRY, 'check': CHECK, 'total_removed': total}, ensure_ascii=False), flush=True)

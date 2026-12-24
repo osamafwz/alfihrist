@@ -54,7 +54,12 @@ const gz = zlib.createGzip({ level: 6 });
 const ws = fs.createWriteStream(outPath);
 gz.pipe(ws);
 
+const DROP_IDS = (() => {
+  try { return new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/removed-chapter-only.json'), 'utf8'))); } catch (e) { return new Set(); }
+})();
+
 await streamTheses(MASTER, rec => {
+  if (rec.id && DROP_IDS.has(rec.id)) return; // رسائل ملفها فصل مش رسالة كاملة (قاعدة المولى)
   total++;
   const id = rec.id || '';
   const title = rec.title || '';

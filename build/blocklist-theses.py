@@ -107,6 +107,8 @@ def main():
                         flush(''.join(cur))
                         cur = []
 
+    if out:
+        out.write(head)
     feed(rest)
     while True:
         b = raw.read(1 << 20)
