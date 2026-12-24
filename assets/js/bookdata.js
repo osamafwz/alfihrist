@@ -44,6 +44,18 @@ window.__bookById = async id => {
   return row ? toObj(row) : null;
 };
 
+window.__bookByIdFresh = async id => {
+  try {
+    const fresh = await load('data/books/idmap.json', Date.now());
+    const ref = fresh && fresh[id];
+    if (!ref) return null;
+    const [shard, idx] = ref.split(':');
+    const d = await load('data/books/meta/' + shard + '.json', Date.now());
+    const row = d && d[Number(idx)];
+    return row ? toObj(row) : null;
+  } catch (e) { return null; }
+};
+
 let latest = null;
 window.__booksByProvider = async (provider, exceptId, n) => {
   if (!latest) latest = await load('data/books/manifest.json');

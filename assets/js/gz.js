@@ -50,7 +50,7 @@ function candidates(url) {
 export function loadJSON(url, bust) {
   // المفتاح = المسار بس. الـbust بيروح في اسم الطلب عشان المتصفح ما يستخدمش كاش قديم،
   // لكن الكاش بتاعنا بيفضل واحد لكل مسار — من غير كده كل زيارة بتنزّل 12 ميجا من جديد.
-  const ck = url;
+  const ck = url + (bust ? '#' + bust : '');   // مع bust المفتاح بيتغير، فبنضرب الكاش المحلي ونجيب نسخة جديدة
   if (cache.has(ck)) return cache.get(ck);
   const p = (async () => {
     for (const base of candidates(url)) {
