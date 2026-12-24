@@ -27,3 +27,6 @@ data/removed-duplicates.json
 # build inputs, not served
 data/art/articles.jsonl.gz
 data/books/books.jsonl.gz
+
+# build scripts: not served (kept locally + snapshot in data-master branch)
+build/
