@@ -23,3 +23,7 @@ data/theses.json.gz
 data/added-ledger.json
 data/removed-no-pdf.json
 data/removed-duplicates.json
+
+# build inputs, not served
+data/art/articles.jsonl.gz
+data/books/books.jsonl.gz
