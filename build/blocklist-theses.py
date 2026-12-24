@@ -121,9 +121,9 @@ def main():
         shutil.copy2(PATH, PATH + '.bak-theses-' + time.strftime('%Y%m%d-%H%M%S'))
         os.replace(tmp, PATH)
         # حدّث العدّاد في meta
-        d_head = json.loads(head + ']}')
+        d_head = {}
         print(json.dumps({'kind': 'theses', 'removed': len(removed), 'kept': kept,
-                          'meta_head': d_head.get('meta'), 'secs': round(time.time() - st, 1),
+                          'secs': round(time.time() - st, 1),
                           'sample': removed[:6]}, ensure_ascii=False))
     else:
         print(json.dumps({'kind': 'theses', 'dry': True, 'removed': len(removed), 'kept': kept,
