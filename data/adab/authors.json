@@ -24,17 +24,6 @@
    "commons": "https://commons.wikimedia.org/wiki/File:Abbas_Mahmud_al-Aqqad.jpg"
   },
   {
-   "name": "مصطفى لطفي المنفلوطي",
-   "section": "arabic",
-   "rank": 2,
-   "file_title": "File:LL-Q13955 (ara)-Zinou2go-مصطفى لطفي المنفلوطي.wav",
-   "artist": "Speaker: Zinou2go\nRecorder: Zinou2go",
-   "license": "CC BY-SA 3.0",
-   "commons": "https://commons.wikimedia.org/wiki/File:LL-Q13955_(ara)-Zinou2go-%D9%85%D8%B5%D8%B7%D9%81%D9%89_%D9%84%D8%B7%D9%81%D9%8A_%D8%A7%D9%84%D9%85%D9%86%D9%81%D9%84%D9%88%D8%B7%D9%8A.wav",
-   "source": "commons-search",
-   "error": "image rejected: أيقونة صوت مش بورتريه"
-  },
-  {
    "name": "المتنبي",
    "section": "arabic",
    "rank": 3,
@@ -79,27 +68,16 @@
    "commons": "https://commons.wikimedia.org/wiki/File:Youssef_idriss.jpg"
   },
   {
-   "name": "يوسف السباعي",
-   "section": "arabic",
-   "rank": 7,
-   "file_title": "File:خبر اغتيال يوسف السباعي.jpg",
-   "artist": "AMRX06",
-   "license": "CC BY-SA 4.0",
-   "commons": "https://commons.wikimedia.org/wiki/File:%D8%AE%D8%A8%D8%B1_%D8%A7%D8%BA%D8%AA%D9%8A%D8%A7%D9%84_%D9%8A%D9%88%D8%B3%D9%81_%D8%A7%D9%84%D8%B3%D8%A8%D8%A7%D8%B9%D9%8A.jpg",
-   "source": "commons-search",
-   "error": "image rejected: صفحة جريدة مش بورتريه"
-  },
-  {
-   "name": "إحسان عبد القدوس",
-   "section": "arabic",
-   "rank": 8,
-   "error": "no pageimage"
-  },
-  {
    "name": "أحمد أمين",
    "section": "arabic",
    "rank": 9,
-   "error": "no pageimage"
+   "file": "assets/adab/ahmd-amyn.jpg",
+   "bytes": 40921,
+   "file_title": "File:Ahmed Amin.jpg",
+   "artist": "haidy  mohamed",
+   "license": "CC BY-SA 2.0",
+   "commons": "https://commons.wikimedia.org/wiki/File:Ahmed_Amin.jpg",
+   "source": "commons-category"
   },
   {
    "name": "الجاحظ",
@@ -190,12 +168,6 @@
    "commons": "https://commons.wikimedia.org/wiki/File:MahmoudDarwish.jpg"
   },
   {
-   "name": "غازي القصيبي",
-   "section": "arabic",
-   "rank": 18,
-   "error": "no pageimage"
-  },
-  {
    "name": "صلاح جاهين",
    "section": "arabic",
    "rank": 19,
@@ -205,12 +177,6 @@
    "artist": "Essam Azouz",
    "license": "CC BY-SA 4.0",
    "commons": "https://commons.wikimedia.org/wiki/File:%D8%B5%D9%84%D8%A7%D8%AD_%D8%AC%D8%A7%D9%87%D9%8A%D9%86.jpg"
-  },
-  {
-   "name": "يحيى حقي",
-   "section": "arabic",
-   "rank": 20,
-   "error": "no pageimage"
   },
   {
    "name": "جبران خليل جبران",
@@ -224,16 +190,81 @@
    "commons": "https://commons.wikimedia.org/wiki/File:Kahlil_Gibran_1913.jpg"
   },
   {
-   "name": "ألفريد فرج",
+   "name": "مصطفى صادق الرافعي",
    "section": "arabic",
-   "rank": 22,
-   "error": "no pageimage"
+   "rank": 17,
+   "file": "assets/adab/mstfa-sadq-alrafay.jpg",
+   "bytes": 14769,
+   "file_title": "Moustafa_El_Rafey.jpg",
+   "artist": "Egosau",
+   "license": "CC BY-SA 3.0",
+   "commons": "https://commons.wikimedia.org/wiki/File:Moustafa_El_Rafey.jpg"
   },
   {
-   "name": "سعد الله ونوس",
+   "name": "قاسم أمين",
+   "section": "arabic",
+   "rank": 18,
+   "file": "assets/adab/qasm-amyn.jpg",
+   "bytes": 12608,
+   "file_title": "Qasim_Amin.jpg",
+   "artist": "not mentioned",
+   "license": "Public domain",
+   "commons": "https://commons.wikimedia.org/wiki/File:Qasim_Amin.jpg"
+  },
+  {
+   "name": "محمد عبده",
+   "section": "arabic",
+   "rank": 19,
+   "file": "assets/adab/mhmd-abdh.jpg",
+   "bytes": 52269,
+   "file_title": "Muhammad_Abduh.jpg",
+   "artist": "The original uploader was Zerida at English Wikipedia.",
+   "license": "Public domain",
+   "commons": "https://commons.wikimedia.org/wiki/File:Muhammad_Abduh.jpg"
+  },
+  {
+   "name": "إيليا أبو ماضي",
+   "section": "arabic",
+   "rank": 20,
+   "file": "assets/adab/iylya-abw-mady.jpg",
+   "bytes": 52439,
+   "file_title": "Elia_Abu_Madi.jpg",
+   "artist": "poetassigloXXI",
+   "license": "CC BY-SA 4.0",
+   "commons": "https://commons.wikimedia.org/wiki/File:Elia_Abu_Madi.jpg"
+  },
+  {
+   "name": "بدر شاكر السياب",
+   "section": "arabic",
+   "rank": 21,
+   "file": "assets/adab/bdr-shakr-alsyab.jpg",
+   "bytes": 80910,
+   "file_title": "Sayab0.jpg",
+   "artist": "Unknown authorUnknown author",
+   "license": "Public domain",
+   "commons": "https://commons.wikimedia.org/wiki/File:Sayab0.jpg"
+  },
+  {
+   "name": "غسان كنفاني",
+   "section": "arabic",
+   "rank": 22,
+   "file": "assets/adab/ghsan-knfany.jpg",
+   "bytes": 56703,
+   "file_title": "Ghassan_Kanafani.jpg",
+   "artist": "Unknown authorUnknown author",
+   "license": "Public domain",
+   "commons": "https://commons.wikimedia.org/wiki/File:Ghassan_Kanafani.jpg"
+  },
+  {
+   "name": "الطيب صالح",
    "section": "arabic",
    "rank": 23,
-   "error": "no pageimage"
+   "file": "assets/adab/altyb-salh.jpg",
+   "bytes": 10541,
+   "file_title": "Tayeb_saleh.jpg",
+   "artist": "Engfrompalestine",
+   "license": "CC BY-SA 3.0",
+   "commons": "https://commons.wikimedia.org/wiki/File:Tayeb_saleh.jpg"
   }
  ],
  "world": [
@@ -381,17 +412,6 @@
    "commons": "https://commons.wikimedia.org/wiki/File:Anton_Chekhov_1889.jpg"
   },
   {
-   "name": "نيكولاي غوغول",
-   "section": "world",
-   "rank": 13,
-   "file_title": "File:GRW153 Gogol signature.png",
-   "artist": "Nikolai Gogol",
-   "license": "Public domain",
-   "commons": "https://commons.wikimedia.org/wiki/File:GRW153_Gogol_signature.png",
-   "source": "commons-search-en",
-   "error": "image rejected: not a portrait"
-  },
-  {
    "name": "دانتي أليغييري",
    "section": "world",
    "rank": 14,
@@ -500,6 +520,17 @@
    "artist": "Lula Oficial",
    "license": "CC BY-SA 2.0",
    "commons": "https://commons.wikimedia.org/wiki/File:Paulo_Coelho,_June_2024.jpg"
+  },
+  {
+   "name": "أوسكار وايلد",
+   "section": "world",
+   "rank": 23,
+   "file": "assets/adab/awskar-wayld.jpg",
+   "bytes": 73698,
+   "file_title": "Oscar_Wilde_by_Napoleon_Sarony._Three-quarter-length_photograph,_seated.jpg",
+   "artist": "Napoleon Sarony / Adam Cuerden",
+   "license": "Public domain",
+   "commons": "https://commons.wikimedia.org/wiki/File:Oscar_Wilde_by_Napoleon_Sarony._Three-quarter-length_photograph,_seated.jpg"
   }
  ]
 }

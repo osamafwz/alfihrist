@@ -69,13 +69,17 @@ a{color:inherit;text-decoration:none}
 header.top{border-bottom:1px solid var(--line);background:rgba(255,253,248,.9);position:sticky;top:0;z-index:9;backdrop-filter:blur(6px)}
 header.top .wrap{display:flex;align-items:center;gap:18px;height:64px}
 .brand{font-weight:700;font-size:20px;letter-spacing:.2px}.brand span{color:var(--gold);font-size:12px;display:block;font-weight:400}
-nav a{margin-inline-end:16px;color:var(--muted);font-size:15px}
+nav{display:flex;gap:22px}nav a{color:var(--muted);font-size:15px;white-space:nowrap}
 h1{font-size:34px;margin:26px 0 6px}.lead{color:var(--muted);margin:0 0 22px;font-size:17px;line-height:1.7}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:22px 0 30px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px;display:block;transition:.15s}
 .card:hover{border-color:var(--gold);transform:translateY(-2px)}
 .card h2{margin:0 0 8px;font-size:26px}.card p{margin:0;color:var(--muted);line-height:1.8;font-size:15px}
 .card .n{margin-top:14px;color:var(--gold);font-size:13px}
+.card .row{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:18px}
+.card .row .who{text-align:center}
+.card .row img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:50%;border:2px solid var(--line);background:#f1ece1}
+.card .row .cap{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.35}
 .strip{display:flex;gap:14px;overflow-x:auto;padding:6px 0 18px}
 .strip .p{flex:0 0 auto;width:104px;text-align:center}
 .strip img{width:104px;height:104px;object-fit:cover;border-radius:50%;border:2px solid var(--line);background:#eee}
@@ -123,8 +127,10 @@ function portrait(a, size = '') {
 }
 
 // ---------- الواجهة ----------
-const arOk = AUTH.arabic.filter(a => a.file);
-const wOk = AUTH.world.filter(a => a.file);
+const pick6 = list => list.filter(a => a.file).slice(0, 6);
+const arSix = pick6(AUTH.arabic);
+const wSix = pick6(AUTH.world);
+const rowHtml = list => `<div class="row">${list.map(a => `<div class="who"><img src="${a.file}" alt="${a.name}"><div class="cap">${a.name}</div></div>`).join('')}</div>`;
 const landing = `${head('المكتبة الأدبية')}${HEADER}
 <main class="wrap">
 <h1>المكتبة الأدبية</h1>
@@ -133,14 +139,14 @@ const landing = `${head('المكتبة الأدبية')}${HEADER}
   <a class="card" href="adab-ar.html"><h2>الأدب العربي</h2>
     <p>من المتنبي إلى نجيب محفوظ: شعر ورواية ومسرح ومذكرات.</p>
     <p>${AUTH.arabic.length} أديبًا، والأعمال مربوطة بسجلات الفهرست.</p>
+    ${rowHtml(arSix)}
     <div class="n">ادخل القسم ←</div></a>
   <a class="card" href="adab-world.html"><h2>الأدب العالمي</h2>
     <p>شكسبير ودوستويفسكي وتولستوي وغيرهم بالأسماء الكاملة.</p>
     <p>${AUTH.world.length} أديبًا، والأعمال المترجمة في الفهرست.</p>
+    ${rowHtml(wSix)}
     <div class="n">ادخل القسم ←</div></a>
 </div>
-<h2 style="font-size:20px;margin:8px 0 10px">من صور الأدباء</h2>
-<div class="strip">${[...arOk, ...wOk].slice(0, 24).map(a => `<div class="p"><img loading="lazy" src="${a.file}" alt="${a.name}"><div class="nm">${a.name}</div></div>`).join('')}</div>
 </main>${FOOTER}</body></html>`;
 
 // ---------- صفحات الأقسام ----------
