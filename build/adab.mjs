@@ -242,7 +242,8 @@ function render(){
       }
       return best;
     };
-    const byName = DATA.filter(a => normQ(a.n).includes(q));
+    // الأديب المسجّل من غير أي عمل مايظهرش في الشبكة (ولا في البحث) لحد ما يتحصد له عمل — يظهر أوتوماتيك أول ما يبقى له أعمال
+    const byName = DATA.filter(a => a.w.length && normQ(a.n).includes(q));
     if (byName.length) list = byName.slice().sort((a, b) => score(b) - score(a));
     else {
       const scored = DATA.map(a => [a, score(a)]).filter(x => x[1] > 0);
