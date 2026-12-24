@@ -157,3 +157,11 @@ for k in KINDS:
     c = counts[k]
     print('%s: total=%d classified=%d unclassified=%d' % (k, c['total'], c['classified'], c['total'] - c['classified']))
 print('list_files=%d maps=%s samples=%d' % (len(list_files), maps, len(out['samples'])))
+
+# تقسيم ملفات القوائم فورًا بعد الكتابة: بدون كده ملف مجال كبير بيرجع قائمة ضخمة
+# (01.json كان ١٧٫٨ ميجا وبيخلّي صفحة التخصص تتعلّق) — الحل: التقسيم هنا مش بعدين.
+try:
+    import subprocess as _sp
+    _sp.call(['python3', os.path.join(ROOT, 'build', 'isced-paginate.py')])
+except Exception as _e:
+    print('isced-paginate فشل: %s' % _e)
