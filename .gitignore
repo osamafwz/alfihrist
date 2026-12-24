@@ -33,3 +33,6 @@ build/
 
 # abstract shards live on the alfihrist-data Pages site
 data/art/abs/
+data/art/meta/
+data/art/ix/
+data/art/f/

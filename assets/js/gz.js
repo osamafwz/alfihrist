@@ -37,24 +37,36 @@ async function gunzip(res) {
   } catch (e) { return null; }
 }
 
+// شاردات المقالات (abs/meta/ix/f) بقت على موقع بيانات مستقل؛ أي مسار منها بيتحوّل تلقائيًا
+const DATA_HOST = 'https://osamafwz.github.io/alfihrist-data/';
+const MOVED = ['data/art/abs/', 'data/art/meta/', 'data/art/ix/', 'data/art/f/'];
+function candidates(url) {
+  for (const m of MOVED) {
+    if (url.indexOf(m) === 0) return [DATA_HOST + url, url];
+  }
+  return [url];
+}
+
 export function loadJSON(url, bust) {
   // المفتاح = المسار بس. الـbust بيروح في اسم الطلب عشان المتصفح ما يستخدمش كاش قديم،
   // لكن الكاش بتاعنا بيفضل واحد لكل مسار — من غير كده كل زيارة بتنزّل 12 ميجا من جديد.
   const ck = url;
   if (cache.has(ck)) return cache.get(ck);
   const p = (async () => {
-    try {
-      const gz = await fetchBytes(url + '.gz' + (bust ? '?v=' + bust : ''), GZ_TIMEOUT);
-      if (gz) {
-        const txt = await gunzip(gz);
-        if (txt != null) return JSON.parse(txt);
-      }
-    } catch (e) { /* نكمل للملف العادي */ }
-    try {
-      const plain = await fetchBytes(url + (bust ? '?v=' + bust : ''), PLAIN_TIMEOUT);
-      if (!plain) return null;
-      return JSON.parse(await plain.text());
-    } catch (e) { return null; }
+    for (const base of candidates(url)) {
+      try {
+        const gz = await fetchBytes(base + '.gz' + (bust ? '?v=' + bust : ''), GZ_TIMEOUT);
+        if (gz) {
+          const txt = await gunzip(gz);
+          if (txt != null) return JSON.parse(txt);
+        }
+      } catch (e) { /* نكمل */ }
+      try {
+        const plain = await fetchBytes(base + (bust ? '?v=' + bust : ''), PLAIN_TIMEOUT);
+        if (plain) return JSON.parse(await plain.text());
+      } catch (e) { /* نكمل للمصدر التاني */ }
+    }
+    return null;
   })().then(v => { if (v == null) cache.delete(ck); return v; });
   cache.set(ck, p);
   return p;
