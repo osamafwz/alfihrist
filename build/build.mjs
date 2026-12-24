@@ -35,6 +35,13 @@ if (!process.env.BLOCKLIST_SKIP) {
     throw new Error('blocklist: الفحص نفسه فشل (exit ' + code + ') — البناء متوقف ومفيش نشر.');
   }
 }
+// بعد ضغط الداتا: نشيل نسخة JSON غير المضغوطة من المجلدات اللي ليها .gz
+// (الصفحات بتقرا .gz الأول — الملفات المكررة كانت بتضخّم الموقع ١٫١ جيجا).
+try {
+  execFileSync('python3', [path.join(ROOT0, 'build', 'strip-raw-json.py')], { stdio: 'inherit' });
+} catch (e) {
+  console.error('strip-raw-json تعذّر: ' + (e && e.message));
+}
 if (!process.env.ISCED_SKIP) {
   execFileSync('python3', [path.join(ROOT0, 'build', 'isced-gate.py')], { stdio: 'inherit' });
   // تقسيم ملفات قوائم isced لأجزاء (عدّاد فوري + أول 500 سجل بدل ملف 15 ميجا)
