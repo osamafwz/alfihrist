@@ -39,7 +39,7 @@ async function gunzip(res) {
 
 // شاردات المقالات (abs/meta/ix/f) بقت على موقع بيانات مستقل؛ أي مسار منها بيتحوّل تلقائيًا
 const DATA_HOST = 'https://osamafwz.github.io/alfihrist-data/';
-const MOVED = ['data/art/abs/', 'data/art/meta/', 'data/art/ix/', 'data/art/f/'];
+const MOVED = ['data/art/abs/', 'data/art/meta/', 'data/art/ix/', 'data/art/f/', 'search/idx/', 'search/cards/', 'search/docs/'];
 function candidates(url) {
   for (const m of MOVED) {
     if (url.indexOf(m) === 0) return [DATA_HOST + url, url];
