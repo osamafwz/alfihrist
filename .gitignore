@@ -11,3 +11,5 @@ thesis/
 data/prep/
 data/waqfeya_links.jsonl
 data/isced.parts/
+
+data/isced/prov.json
