@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""يطبّق قائمة الحظر (data/blocklist.json) على كل الماسترات: كتب · مقالات · رسائل · براءات.
+"""يطبّق قائمة الحظر (data/blocklist.json) على كل الماسترات — ويشتغل كفحص إلزامي للبناء.
 
-مطابقة دقيقة فقط:
-- id مطابق حرفيًا للحقل الأول، وجوه عائلته (ids_by_family)
-- اسم محظور (regex) في أي حقل نصي
-- رابط ملف مطابق حرفيًا
-- عنوان مطابق (بعد تطبيع المسافات) لقوائم العناوين المحظورة
+الأوضاع:
+  (بلا فلاج)   يحذف السجلات المحظورة من الماستر (نسخة احتياطية قبل الكتابة).
+  --dry        عدّ فقط بدون كتابة.
+  --check      فحص فقط، بدون كتابة، مع رموز خروج صريحة:
+                 0 = نظيف (مفيش سجل محظور)
+                 2 = فيه مطابقة (البناء لازم يقف)
+                 3 = الفحص نفسه فشل (البناء لازم يقف كمان — fail-closed)
 
---dry للعدّ فقط. نسخة احتياطية قبل أي كتابة.
+كل الماسترات بتتقرا بالتدفق (streaming) — ماستر الرسائل ٢١٠ ميجا ومينفعش يتحمّل كامل في الرام.
+مسارات الماستر ممكن تتغيّر بمتغيّرات بيئة (BL_BOOKS/BL_ART/BL_THESES/BL_PATENTS) للاختبار.
 """
-import gzip, json, os, re, shutil, sys, time
+import codecs, gzip, json, os, re, shutil, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'build'))
@@ -23,6 +26,13 @@ RAW = json.load(open(os.path.join(ROOT, 'data', 'blocklist.json'), encoding='utf
 TITLES = {k: {re.sub(r'\s+', ' ', t).strip() for t in v} for k, v in (RAW.get('titles') or {}).items()}
 URLS = BL['urls']
 WS = re.compile(r'\s+')
+
+PATHS = {
+    'books': os.environ.get('BL_BOOKS') or os.path.join(ROOT, 'data', 'master', 'books', 'books.jsonl.gz'),
+    'articles': os.environ.get('BL_ART') or os.path.join(ROOT, 'data', 'master', 'art', 'articles.jsonl.gz'),
+    'patents': os.environ.get('BL_PATENTS') or os.path.join(ROOT, 'data', 'master', 'patents', 'records.jsonl.gz'),
+    'theses': os.environ.get('BL_THESES') or os.path.join(ROOT, 'data', 'master', 'theses.json.gz'),
+}
 
 
 def norm_t(s):
@@ -47,7 +57,7 @@ def check(kind, rid, fields):
 
 def run_jsonl(kind, path):
     if not os.path.exists(path):
-        return {'kind': kind, 'missing': True}
+        raise FileNotFoundError(path)
     if not DRY:
         shutil.copy2(path, path + '.bak-blocklist-' + STAMP)
     removed, kept = [], 0
@@ -74,49 +84,110 @@ def run_jsonl(kind, path):
 
 
 def run_theses(path):
+    """تدفّق على ملف الرسائل (كائن JSON واحد كبير) — نفس محرّك blocklist-theses.py."""
     if not os.path.exists(path):
-        return {'kind': 'theses', 'missing': True}
+        raise FileNotFoundError(path)
     if not DRY:
         shutil.copy2(path, path + '.bak-blocklist-' + STAMP)
-    d = json.load(gzip.open(path, 'rt', encoding='utf-8'))
-    recs = d.get('records') or []
-    out, removed = [], []
-    for r in recs:
-        fld = {'title': r.get('title'), 'title_ar': r.get('title_ar'), 'author': r.get('author'),
-               'supervisor': r.get('supervisor'), 'pdf': r.get('pdf'), 'url': r.get('url'),
-               'uni': r.get('university')}
-        why = check('theses', r.get('id'), fld)
-        if why:
-            removed.append([r.get('id'), why])
-        else:
-            out.append(r)
-    if not DRY:
-        d['records'] = out
-        d.setdefault('meta', {})['count'] = len(out)
-        tmp = path + '.tmp'
-        with gzip.open(tmp, 'wt', encoding='utf-8') as f:
-            json.dump(d, f, ensure_ascii=False)
-        os.replace(tmp, path)
-    return {'kind': 'theses', 'removed': len(removed), 'kept': len(out), 'sample': removed[:6]}
+    raw = gzip.open(path, 'rb')
+    dec = codecs.getincrementaldecoder('utf-8')('surrogateescape')
+    buf = ''
+    while '"records"' not in buf:
+        b = raw.read(1 << 20)
+        if not b:
+            raise ValueError('records[] not found in ' + path)
+        buf += dec.decode(b, not b)
+    idx = buf.index('"records"')
+    head = buf[:idx] + '"records":['
+    rest = buf[idx + len('"records"'):]
+    rest = rest[rest.index('[') + 1:]
+
+    out = None if DRY else gzip.open(path + '.tmp', 'wt', encoding='utf-8', errors='surrogateescape')
+    removed, kept = [], 0
+    first = True
+    st = {'depth': 0, 'instr': False, 'esc': False, 'cur': []}
+
+    def flush(obj):
+        nonlocal first, kept
+        try:
+            rec = json.loads(obj)
+        except Exception:
+            rec = None
+        if rec is not None:
+            fld = {'title': rec.get('title'), 'title_ar': rec.get('title_ar'), 'author': rec.get('author'),
+                   'supervisor': rec.get('supervisor'), 'pdf': rec.get('pdf'), 'url': rec.get('url'),
+                   'uni': rec.get('university')}
+            why = check('theses', rec.get('id'), fld)
+            if why:
+                removed.append([rec.get('id'), why])
+                return
+        kept += 1
+        if out:
+            out.write(('' if first else ',') + obj)
+        first = False
+
+    def feed(chunk):
+        for ch in chunk:
+            if st['depth'] == 0:
+                if ch == '{':
+                    st['depth'] = 1
+                    st['cur'] = ['{']
+                continue
+            st['cur'].append(ch)
+            if st['esc']:
+                st['esc'] = False
+                continue
+            if ch == '\\' and st['instr']:
+                st['esc'] = True
+            elif ch == '"':
+                st['instr'] = not st['instr']
+            elif not st['instr']:
+                if ch == '{':
+                    st['depth'] += 1
+                elif ch == '}':
+                    st['depth'] -= 1
+                    if st['depth'] == 0:
+                        flush(''.join(st['cur']))
+                        st['cur'] = []
+
+    if out:
+        out.write(head)
+    feed(rest)
+    while True:
+        b = raw.read(1 << 20)
+        if not b:
+            break
+        feed(dec.decode(b, False))
+    feed(dec.decode(b'', True))
+    raw.close()
+    if out:
+        out.write(']}')
+        out.close()
+        os.replace(path + '.tmp', path)
+    return {'kind': 'theses', 'removed': len(removed), 'kept': kept, 'sample': removed[:6]}
 
 
-jobs = [
-    ('books', os.path.join(ROOT, 'data', 'master', 'books', 'books.jsonl.gz')),
-    ('articles', os.path.join(ROOT, 'data', 'master', 'art', 'articles.jsonl.gz')),
-    ('patents', os.path.join(ROOT, 'data', 'master', 'patents', 'records.jsonl.gz')),
-]
-total = 0
-for kind, path in jobs:
-    r = run_jsonl(kind, path)
-    print(json.dumps(r, ensure_ascii=False), flush=True)
-    total += r.get('removed', 0)
-if CHECK or os.environ.get('BL_SKIP_THESES'):
-    print(json.dumps({'kind': 'theses', 'skipped': 'check mode — التدفّق في blocklist-theses.py'}, ensure_ascii=False), flush=True)
-    r = {'kind': 'theses', 'skipped': True}
-else:
-    r = run_theses(os.path.join(ROOT, 'data', 'master', 'theses.json.gz'))
-print(json.dumps(r, ensure_ascii=False), flush=True)
-total += r.get('removed', 0)
-print(json.dumps({'dry': DRY, 'check': CHECK, 'total_removed': total}, ensure_ascii=False), flush=True)
-if CHECK and total:
-    sys.exit(2)
+def main():
+    total = 0
+    found = 0
+    errors = []
+    for kind in ('books', 'articles', 'patents', 'theses'):
+        path = PATHS[kind]
+        try:
+            r = run_theses(path) if kind == 'theses' else run_jsonl(kind, path)
+            print(json.dumps(r, ensure_ascii=False), flush=True)
+            total += r.get('removed', 0)
+        except Exception as e:
+            errors.append({'kind': kind, 'error': str(e)})
+            print(json.dumps({'kind': kind, 'error': str(e)}, ensure_ascii=False), flush=True)
+    print(json.dumps({'mode': 'check' if CHECK else ('dry' if DRY else 'apply'),
+                      'total_removed': total, 'errors': len(errors)}, ensure_ascii=False), flush=True)
+    if CHECK:
+        if errors:
+            return 3          # الفحص نفسه فشل → البناء يقف (fail-closed)
+        return 2 if total else 0
+    return 1 if errors else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

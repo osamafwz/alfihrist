@@ -28,8 +28,11 @@ if (!process.env.BLOCKLIST_SKIP) {
     execFileSync('python3', [path.join(ROOT0, 'build', 'blocklist-apply.py'), '--check'], { stdio: 'inherit' });
   } catch (e) {
     const code = e && (e.status != null ? e.status : e.code);
-    if (code === 2) throw new Error('blocklist: فيه سجل محظور في الماستر — البناء متوقف. شغّل build/blocklist-apply.py');
-    console.error('blocklist-check تعذّر (exit ' + code + ') — البناء هيكمل؛ التصفية على مستوى prep شغّالة.');
+    if (code === 2) {
+      throw new Error('blocklist: فيه سجل محظور في الماستر — البناء متوقف ومفيش نشر. شغّل build/blocklist-apply.py');
+    }
+    // فشل الفحص نفسه = مش «نظيف». البناء يقف ومفيش نشر (fail-closed).
+    throw new Error('blocklist: الفحص نفسه فشل (exit ' + code + ') — البناء متوقف ومفيش نشر.');
   }
 }
 if (!process.env.ISCED_SKIP) {
