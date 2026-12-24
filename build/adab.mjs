@@ -16,17 +16,29 @@ const norm = s => String(s || '')
   .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
   .replace(/\s+/g, ' ').trim();
 
+// التصنيف من عنوان العمل نفسه فقط — مش من تاج الموقع المصدر ولا من حقل الموضوع
+const STUDY = /دراسه|دراسة|تحليليه|تحليلية|معجم|حضور|البنيه|بنية|نقد|مقارنه|مقارنة|منهج|قراءه|قراءة|بحث|ابحاث|أبحاث/;
+
 const GENRE = [
-  ['شعر', /ديوان|قصائد|شعر|معلقات|مطولات/i],
-  ['مسرح', /مسرح|مسرحيه|مسرحيات|دراما/i],
-  ['مذكرات', /مذكرات|سيره|سيرة|حياتي|ذكريات|اوراقي|رحل/i],
-  ['روايه', /روايه|روايات|قصه|قصص|حكايات|حكايه/i],
-  // «الفكر» آخر قاعدة: أي عمل أدبي صريح بياخد قسمه الأول، والباقي الفكري بيروح هنا
-  ['فكر', /فكر|فلسف|عقيد|اسلام|دين|اديان|اجتماع|سياس|نقد|دراس|عبقري|حضار|تاريخ|نفس|مقال|وجود|اخلاق/i],
+  // شعر: ديوان/قصائد صريحة، ومن غير «ديوان الرسائل» أو «ديوان المبتدأ» (مش شعر)
+  ['شعر', /^(ديوان|قصائد|معلقات|مطولات|اشعار)(?=\s|$)|(^|\s)(ديوان شعري|قصائد|معلقات)(?=\s|$)/],
+  ['مسرح', /مسرحيه|مسرحيات|^مسرح(?=\s|$)|دراما/],
+  ['مذكرات', /^مذكرات|مذكراتي|ذكرياتي|اوراقي|^حياتي|^رحل/],
+  ['روايه', /روايه|روايات/],
+  ['فكر', /فكر|فلسف|عقيد|عبقري|حضار|اخلاق|وجود|اسلام|اديان|اجتماع|سياس/],
 ];
 
 function genreOf(title, subject) {
-  const t = norm(title) + ' ' + norm(subject);
+  const t = (norm(title) + ' ' + norm(subject)).replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t) return 'متفرقات';
+  // أي عنوان فيه علامة دراسة/نقد ما ينفعش يتحسب شعر أو رواية أو مسرح
+  if (STUDY.test(t)) {
+    return /فكر|فلسف|عقيد|عبقري|حضار|اخلاق|وجود|اسلام|اديان|اجتماع|سياس/.test(t) ? 'فكر' : 'متفرقات';
+  }
+  // «ديوان الرسائل» و«ديوان المبتدأ» مش دواوين شعر
+  if (/ديوان/.test(t) && /الرسائل|المبتدا|الانشاء|الخراج/.test(t)) {
+    return /تاريخ|فكر/.test(t) ? 'فكر' : 'متفرقات';
+  }
   for (const [g, re] of GENRE) if (re.test(t)) return g;
   return 'متفرقات';
 }
@@ -41,6 +53,7 @@ const idx = authors.map(a => {
 
 const works = new Map(authors.map(a => [a.name, []]));
 const seen = new Set();
+const seenT = new Set();
 
 const rl = readline.createInterface({ input: fs.createReadStream(MASTER).pipe(zlib.createGunzip()), crlfDelay: Infinity });
 let rows = 0;
@@ -51,14 +64,21 @@ for await (const line of rl) {
   try { r = JSON.parse(line); } catch { continue; }
   const author = norm(r[2]);
   if (!author) continue;
+  const segs = author.split(/[,،;\/]/).map(x => x.trim());
   for (const it of idx) {
     if (!it.keys.length) continue;
-    const hit = it.keys.every(k => author.includes(k)) || author.includes(it.key);
+    const surname = it.keys[it.keys.length - 1];
+    const rev = it.keys.slice().reverse().join(' ');
+    const hit = author.includes(it.key) || author.includes(rev)
+      || (it.keys.every(k => author.includes(k)) && segs.some(sg => { const w = sg.split(' '); return w.length <= 4 && w[0] === surname; }));
     if (!hit) continue;
     const list = works.get(it.a.name);
     if (list.length >= 40) continue;
     const k = it.a.name + '|' + r[0];
     if (seen.has(k)) continue;
+    const tk = it.a.name + '#' + norm(r[1]).slice(0, 60);
+    if (seenT.has(tk)) continue;
+    seenT.add(tk);
     seen.add(k);
     list.push({ id: r[0], t: r[1], y: (r[5] || '').slice(0, 4), g: genreOf(r[1], r[8]), pdf: !!(r[10] || r[11]) });
   }
