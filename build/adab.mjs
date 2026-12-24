@@ -13,6 +13,8 @@ const MASTER = path.join(ROOT, 'data', 'master', 'books', 'books.jsonl.gz');
 const OVERRIDES = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'adab', 'genre-overrides.json'), 'utf8'));
 const SIZES = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'adab', 'sizes.json'), 'utf8'));
 const PAGES = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'adab', 'pages.json'), 'utf8'));
+// فهرس معرّفات الكتب المنشورة فعلاً: أي عمل مش موجود فيه مالوش صفحة، فلازم مايتعرضش
+const IDMAP = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data', 'books', 'idmap.json.gz'))));
 const cleanTitle = t => norm(t).replace(/^book\s+/, '').replace(/\[\d+\]/g, ' ').replace(/---.*$/, ' ').replace(/\s+/g, ' ').trim();
 
 const norm = s => String(s || '')
@@ -94,6 +96,7 @@ for await (const line of rl) {
     seen.add(k);
     // العدّاد = اللي له ملف كامل بس
     if (!(r[10] || r[11])) continue;
+    if (!(r[0] in IDMAP)) continue;   // مفيش صفحة كتاب لهذا المعرّف في الموقع
     const pg = PAGES[r[0]] != null ? Number(PAGES[r[0]]) : parseInt(String(r[7] || '').trim(), 10);
     const sz = SIZES[r[0]] || 0;
     list.push({ id: r[0], t: r[1], y: (r[5] || '').slice(0, 4), g: OVERRIDES[r[0]] || genreOf(r[1], r[8]), pdf: true, p: Number.isFinite(pg) ? pg : 0, s: sz });
@@ -246,7 +249,7 @@ function render(){
     const byName = DATA.filter(a => a.w.length && normQ(a.n).includes(q));
     if (byName.length) list = byName.slice().sort((a, b) => score(b) - score(a));
     else {
-      const scored = DATA.map(a => [a, score(a)]).filter(x => x[1] > 0);
+      const scored = DATA.filter(a => a.w.length).map(a => [a, score(a)]).filter(x => x[1] > 0);
       const top = Math.max(0, ...scored.map(x => x[1]));
       list = scored.filter(x => x[1] === top).map(x => x[0]);
     }
