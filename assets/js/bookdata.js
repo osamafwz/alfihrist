@@ -1,5 +1,6 @@
 // تحميل سجل كتاب واحد + مجموعة كتب من نفس المكتبة، من شرائح data/books/meta.
 import { loadJSON } from './gz.js';
+import { md5hex } from './md5.js';
 export function decodeEnt(v) {
   let t = String(v == null ? '' : v);
   const named = { amp: '&', quot: '"', apos: "'", nbsp: '\u00a0', lt: '<', gt: '>' };
@@ -35,8 +36,16 @@ const toObj = a => { const o = {}; FIELDS.forEach((f, i) => { o[f] = a[i] === un
 
 let idmap = null;
 window.__bookById = async id => {
-  if (!idmap) idmap = await load('data/books/idmap.json');
-  const ref = idmap && idmap[id];
+  // فهرس المعرّفات مقسوم على ٢٥٦ شظية بـmd5 — بنجيب شظية السجل بس بدل ملف ٥٫٥ ميجا
+  let ref = null;
+  try {
+    const b = await load('data/books/idmap/' + md5hex(id).slice(0, 2) + '.json');
+    ref = b && b[id];
+  } catch (e) { ref = null; }
+  if (!ref) {
+    if (!idmap) idmap = await load('data/books/idmap.json');
+    ref = idmap && idmap[id];
+  }
   if (!ref) return null;
   const [shard, idx] = ref.split(':');
   const d = await load('data/books/meta/' + shard + '.json');
