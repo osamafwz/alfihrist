@@ -11,7 +11,9 @@ Record: [id, title, author, publisher, place, date, language, pages,
 file_kind: 'images' لو ملف السجل صور (مش PDF) — بيتحكم في نص زرار التحميل في الواجهة.
            فاضي = PDF. الحقل بيتبعت في الدفعة باسم file_kind ويتخزن كعنصر 15.
 """
-import argparse, gzip, json, os, re, hashlib, html
+import argparse, gzip, json, os, re, hashlib, html, sys as _sys
+_sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import blocklist
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BK = os.path.join(ROOT, 'data', 'books')
@@ -63,7 +65,7 @@ def main():
     before = len(recs)
     for p in a.batch:
         rows = json.load(open(p, encoding='utf-8'))
-        added = dup = 0
+        added = dup = blocked = 0
         rejected_incomplete = 0
         rejected_sample = []
         for b in rows:
@@ -84,13 +86,16 @@ def main():
             # الصفر يتشال (يتخزّن فاضي) عشان مايتعرضش «٠» في الواجهة
             if pg.isdigit() and int(pg) == 0:
                 b['pages'] = ''
+            if blocklist.blocked_text(b.get('title'), b.get('author'), b.get('subject'), b.get('publisher'), b.get('pdf_lo'), b.get('pdf_hi')) or blocklist.blocked_id(i, 'books'):
+                blocked += 1
+                continue
             if i in recs:
                 dup += 1
                 continue
             recs[i] = rec(b)
             added += 1
         print(f'{os.path.basename(p)}: rows={len(rows)} added={added} dup={dup} '
-              f'rejected_incomplete={rejected_incomplete}'
+              f'rejected_incomplete={rejected_incomplete} blocked={blocked}'
               + (f' sample={rejected_sample}' if rejected_sample else ''), flush=True)
 
     # استبدال حالة التحقق للسجلات الموجودة (الملف التراكمي بيفوز على القديم)

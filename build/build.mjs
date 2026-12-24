@@ -22,6 +22,15 @@ if (!process.execArgv.some(a => a.startsWith('--max-old-space-size'))) {
 const ROOT0 = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 // ISCED قبل تحميل الماستر: isced.py محتاج رام لوحده (الماستر + node مع بعض = OOM على ٢ جيجا).
 // الشاردات بتتكتب بتبديل ذرّي في آخر البناء، فمفيش لحظة data/rec فاضي. ولو التصنيف طلع صفر، البناء يقف ويقول.
+// قانون المولى الدائم: قائمة حظر الأسماء (data/blocklist.json) — البناء يقف لو أي سجل محظور لسه موجود.
+if (!process.env.BLOCKLIST_SKIP) {
+  try {
+    execFileSync('python3', [path.join(ROOT0, 'build', 'blocklist-apply.py'), '--check'], { stdio: 'inherit' });
+  } catch (e) {
+    if (e && e.status === 2) throw new Error('blocklist: فيه سجل محظور في الماستر — البناء متوقف. شغّل build/blocklist-apply.py');
+    console.error('blocklist-check تعذّر: ' + (e && e.message));
+  }
+}
 if (!process.env.ISCED_SKIP) {
   execFileSync('python3', [path.join(ROOT0, 'build', 'isced-gate.py')], { stdio: 'inherit' });
   // تقسيم ملفات قوائم isced لأجزاء (عدّاد فوري + أول 500 سجل بدل ملف 15 ميجا)
