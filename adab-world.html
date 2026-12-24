@@ -62,17 +62,20 @@ const DATA = [{"n":"وليم شكسبير","f":"assets/adab/wlym-shksbyr.jpg","w
 const GEN = {'روايه':'روايه','مسرح':'مسرح','فكر':'فكر','شعر':'شعر','مذكرات':'مذكرات','متفرقات':'متفرقات'};
 let g = 'روايه';
 const grid = document.getElementById('grid'), panel = document.getElementById('panel');
+function normQ(s){return String(s||'').replace(/[ً-ْٰـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/s+/g,' ').trim();}
 function render(){
-  const q = document.getElementById('q').value.trim();
+  const raw = document.getElementById('q').value.trim();
+  const q = normQ(raw);
   // كل قسم بأهله: الأديب يظهر بس لو عنده عمل واحد على الأقل في القسم ده
   let list = DATA.filter(a => a.w.some(w => w[3] === g));
-  if (q) list = list.filter(a => a.n.includes(q) || a.w.some(w => w[3] === g && (w[1]||'').includes(q)));
+  // البحث بيشتغل على كل الأقسام
+  if (q) list = DATA.filter(a => normQ(a.n).includes(q) || a.w.some(w => normQ(w[1]).includes(q)));
   if (g === 'فكر') list = list.slice().sort((x, y) => (x.n === 'عباس محمود العقاد' ? -1 : y.n === 'عباس محمود العقاد' ? 1 : 0));
-  if (!list.length) { grid.innerHTML = '<p class="none" style="grid-column:1/-1">مفيش أعمال من القسم ده في الفهرست لحد الآن.</p>'; return; }
+  if (!list.length) { grid.innerHTML = '<p class="none" style="grid-column:1/-1">' + (q ? 'مفيش نتائج للبحث ده.' : 'مفيش أعمال من القسم ده في الفهرست لحد الآن.') + '</p>'; return; }
   grid.innerHTML = list
     .map(a => '<div class="pc' + (a.f ? '' : ' empty') + '" data-name="' + a.n + '">' +
       (a.f ? '<img loading="lazy" src="' + a.f + '" alt="' + a.n + '">' : '<div style="aspect-ratio:1;border-radius:10px;background:#f1ece1;display:flex;align-items:center;justify-content:center;color:#c9bda6;font-size:12px">لا صورة</div>') +
-      '<div class="nm">' + a.n + '</div><div class="c">' + a.w.filter(w => w[3] === g).length + ' ' + GEN[g] + '</div></div>').join('');
+      '<div class="nm">' + a.n + '</div><div class="c">' + (q ? a.w.length + ' عمل' : a.w.filter(w => w[3] === g).length + ' ' + GEN[g]) + '</div></div>').join('');
 }
 function open(name){
   const a = DATA.find(x => x.n === name); if (!a) return;
