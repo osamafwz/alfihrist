@@ -91,7 +91,20 @@ const ASSET_V = (() => {
 // PREP=1: قراءة السجلات من مخرَج المرحلة الأولى (data/prep) بدل الماستر — الذاكرة أقل بـ٣٧٠ ميجا.
 // مفعّل افتراضيًا بعد التحقق: نفس مجموعة السجلات لكل ملف ونفس الأعداد، والترتيب ثابت بين تشغيلين.
 // PREP=0 بيرجّع القراءة من الماستر مباشرة.
-const USE_PREP = process.env.PREP !== '0' && fs.existsSync(path.join(ROOT, 'data/prep/recs.jsonl.gz'));
+// الـprep لازم يبقى أحدث من الماستر، وإلا الصفحة بتتغذى من لقطة قديمة والرسائل الجديدة ما بتظهرش.
+// (اتفاق 2026-12-25: الماستر كان 18:36 والـprep 13:33 — 386 سجل في الماستر ما وصلوش الصفحة)
+const PREP_F = path.join(ROOT, 'data/prep/recs.jsonl.gz');
+const MASTER_F = fs.existsSync(path.join(ROOT, 'data/master/theses.json.gz'))
+  ? path.join(ROOT, 'data/master/theses.json.gz')
+  : path.join(ROOT, 'data/theses.json.gz');
+if (process.env.PREP !== '0' && fs.existsSync(PREP_F) && fs.existsSync(MASTER_F)
+    && fs.statSync(MASTER_F).mtimeMs > fs.statSync(PREP_F).mtimeMs + 1000) {
+  console.log('prep قديم — إعادة توليده من الماستر');
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'build', 'prep.mjs')], { stdio: 'inherit' });
+  if (r.status !== 0) throw new Error('prep.mjs فشل — البناء متوقف بدل ما ينشر أرقام قديمة');
+  console.log('prep اتجدد');
+}
+const USE_PREP = process.env.PREP !== '0' && fs.existsSync(PREP_F);
 const data = USE_PREP
   ? await loadPrep(path.join(ROOT, 'data/prep/recs.jsonl.gz'))
   : await loadTheses(fs.existsSync(path.join(ROOT, 'data/master/theses.json.gz')) ? path.join(ROOT, 'data/master/theses.json.gz') : path.join(ROOT, 'data/theses.json.gz'));
