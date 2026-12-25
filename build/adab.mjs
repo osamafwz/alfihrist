@@ -171,7 +171,7 @@ const HEADER = `<header class="top"><div class="wrap">
 <nav><a href="adab.html">المكتبة الأدبية</a><a href="adab-ar.html">الأدب العربي</a><a href="adab-world.html">الأدب العالمي</a></nav>
 </div></header>`;
 
-const FOOTER = `<footer><div class="wrap">المكتبة الأدبية · الصور من ويكيميديا كومنز بتراخيصها المذكورة في صفحة كل أديب · النصوص والملفات على مسؤولية المكتبة الأصلية.</div></footer>`;
+const FOOTER = `<footer><div class="wrap">المكتبة الأدبية · الصور من مصادر متعددة بتراخيصها المذكورة في صفحة كل أديب · النصوص والملفات على مسؤولية المكتبة الأصلية.</div></footer>`;
 
 function portrait(a, size = '') {
   if (!a.file) return `<div class="pc empty"><div style="aspect-ratio:1;border-radius:10px;background:#f1ece1;display:flex;align-items:center;justify-content:center;color:#c9bda6;font-size:12px">لا صورة</div><div class="nm">${a.name}</div><div class="c">${(byName[a.name] || []).length} عمل</div></div>`;
