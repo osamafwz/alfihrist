@@ -25,7 +25,11 @@ const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 && args[i + 1] 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(opt('--root', path.join(HERE, '..')));
 const OUT = path.resolve(ROOT, opt('--out', 'search'));
-const MASTER = path.join(ROOT, 'data/theses.json.gz');
+// الفهرس لازم يتبني من الماستر: data/theses.json.gz نسخة مفلترة قديمة بتتخلف عن الماستر
+// (كانت بتسبب فهرس أقل من الصفحة بـ2,414 سجل — رسائل موجودة ومش قابلة للبحث).
+const MASTER = fs.existsSync(path.join(ROOT, 'data/master/theses.json.gz'))
+  ? path.join(ROOT, 'data/master/theses.json.gz')
+  : path.join(ROOT, 'data/theses.json.gz');
 const IDX_DIR = path.join(OUT, 'idx');
 const DOCS_DIR = path.join(OUT, 'docs');
 const TMP = path.join(OUT, '.tmp');
