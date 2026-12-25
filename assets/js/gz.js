@@ -1,8 +1,9 @@
 // تحميل JSON مضغوط من غير سيرفر: نجيب الملف .gz ونفكّه بـ DecompressionStream.
 // لو المتصفح مش بيدعم الفك أو الملف المضغوط مش موجود، بنرجع للملف العادي.
 const cache = new Map();
-const GZ_TIMEOUT = 20000;   // مسار المضغوط ما يعلّقش الصفحة لو الطلب اتشنّج (والشظايا الباردة بتاخد ١٠-١٢ ثانية)
-const PLAIN_TIMEOUT = 20000;
+const GZ_TIMEOUT = 9000;   // مسار المضغوط ما يعلّقش الصفحة لو الطلب اتشنّج (والشظايا الباردة بتاخد ١٠-١٢ ثانية)
+const PLAIN_TIMEOUT = 9000;
+const TOTAL_DEADLINE = 15000;   // سقف كلي للطلب: gz + إعادة + عادي ما يتعداش 15 ثانية
 
 function withTimeout(p, ms, onTimeout) {
   return new Promise(resolve => {
@@ -52,7 +53,7 @@ export function loadJSON(url, bust) {
   // لكن الكاش بتاعنا بيفضل واحد لكل مسار — من غير كده كل زيارة بتنزّل 12 ميجا من جديد.
   const ck = url + (bust ? '#' + bust : '');   // مع bust المفتاح بيتغير، فبنضرب الكاش المحلي ونجيب نسخة جديدة
   if (cache.has(ck)) return cache.get(ck);
-  const p = (async () => {
+  const p = withTimeout((async () => {
     for (const base of candidates(url)) {
       try {
         const gz = await fetchBytes(base + '.gz' + (bust ? '?v=' + bust : ''), GZ_TIMEOUT);
@@ -77,7 +78,7 @@ export function loadJSON(url, bust) {
       } catch (e) { /* نكمل للمصدر التاني */ }
     }
     return null;
-  })().then(v => { if (v == null) cache.delete(ck); return v; });
+  })(), TOTAL_DEADLINE).then(v => { if (v == null) cache.delete(ck); return v; });
   cache.set(ck, p);
   return p;
 }
