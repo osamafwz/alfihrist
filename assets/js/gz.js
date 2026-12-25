@@ -5,7 +5,11 @@ const GZ_TIMEOUT = 9000;   // الملفات الكبيرة: الشظايا ال
 const GZ_TIMEOUT_SMALL = 3000;   // ملفات صغيرة (isced/manifest/counts): لو المضغوط اتأخر نروح للعادي فورًا
 const SMALL_PATH = /(isced\/|manifest|counts|taxonomy|facets|isced\.json)/;
 const PLAIN_TIMEOUT = 9000;
-const TOTAL_DEADLINE = 10000;   // سقف كلي للطلب: gz + عادي ما يتعداش 10 ثواني
+const TOTAL_DEADLINE = 10000;   // سقف كلي للطلب الصغير
+// شظايا البحث الكبيرة (مثال حقيقي: 6.3MB = 10.4 ثانية) لازم مهلة أوسع،
+// وإلا الطلب بيتقتل ويرجع «صفر نتائج» بدل النتائج.
+const BIG_PATH = /(^|\/)idx\/|\/search\/|cards\//;
+const TOTAL_DEADLINE_BIG = 45000;
 
 function withTimeout(p, ms, onTimeout) {
   return new Promise(resolve => {
@@ -94,7 +98,7 @@ export function loadJSON(url, bust) {
       } catch (e) { /* نكمل للمصدر التاني */ }
     }
     return null;
-  })(), TOTAL_DEADLINE).then(v => { if (v == null) cache.delete(ck); return v; });
+  })(), BIG_PATH.test(url) ? TOTAL_DEADLINE_BIG : TOTAL_DEADLINE).then(v => { if (v == null) cache.delete(ck); return v; });
   cache.set(ck, p);
   return p;
 }
