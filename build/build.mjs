@@ -35,17 +35,6 @@ if (!process.env.BLOCKLIST_SKIP) {
     throw new Error('blocklist: الفحص نفسه فشل (exit ' + code + ') — البناء متوقف ومفيش نشر.');
   }
 }
-if (!process.env.ISCED_SKIP) {
-  execFileSync('python3', [path.join(ROOT0, 'build', 'isced-gate.py')], { stdio: 'inherit' });
-  // تقسيم ملفات قوائم isced لأجزاء (عدّاد فوري + أول 500 سجل بدل ملف 15 ميجا)
-  try { execFileSync('python3', [path.join(ROOT0, 'build', 'isced-paginate.py')], { stdio: 'inherit' }); }
-  catch (e) { console.error('isced-paginate فشل: ' + e.message); }
-  let ic = null;
-  try { ic = JSON.parse(fs.readFileSync(path.join(ROOT0, 'data', 'isced.json'), 'utf8')); } catch (e) {}
-  const tt = ic && ic.counts && ic.counts.theses ? ic.counts.theses.total : 0;
-  if (!tt) throw new Error('isced: theses=0 — data/rec فاضي أو isced.py فشل. البناء متوقف بدل ما ينشر تصنيف بصفر.');
-  console.log('isced: theses=' + tt + ' classified=' + ic.counts.theses.classified);
-}
 
 const DEPT_JUNK = /^(?:theses?|'?s\s+theses|doctoral\s+dissertations?|masters?\s+dissertations?|master'?s\s+theses|research|articles?|papers?|رسائل|رسائل الماجستير|رسائل الدكتوراه)$/i;
 function cleanDept(v) {
@@ -105,7 +94,7 @@ const ASSET_V = (() => {
 const USE_PREP = process.env.PREP !== '0' && fs.existsSync(path.join(ROOT, 'data/prep/recs.jsonl.gz'));
 const data = USE_PREP
   ? await loadPrep(path.join(ROOT, 'data/prep/recs.jsonl.gz'))
-  : await loadTheses(path.join(ROOT, 'data/theses.json.gz'));
+  : await loadTheses(fs.existsSync(path.join(ROOT, 'data/master/theses.json.gz')) ? path.join(ROOT, 'data/master/theses.json.gz') : path.join(ROOT, 'data/theses.json.gz'));
 if (USE_PREP) console.log('prep: ' + data.records.length + ' سجل من data/prep');
 const topicDefs = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/topics.json'), 'utf8')).topics;
 const RECS = data.records;
@@ -442,7 +431,7 @@ let thesisCount = 0;
 for (const r of RECS) {
   const tl = r.topicLinks[0] || null;
   const h = hashId(r.id);
-  const arr = [r.title, r.titleEn || '', r.author || '', (Array.isArray(r.supervisors) ? r.supervisors : []).join('، '), r.collegeAr || '', canonUni(r.university), r.year || '', r.degLabel || '', r.langLabel, r.language === 'en' ? 1 : 0, (Array.isArray(r.subjects) ? r.subjects : String(r.subjects || '').split(/[;,،]/)).filter(Boolean).slice(0, 6).join(' · '), tl ? tl.slug : (r.topic || 'other'), tl ? tl.name : 'مواضيع أخرى', r.sourceName, r.urlHref || '', r.fileHref || '', r.handle || '', (UNI_META.get(canonUni(r.university)) || {}).url || '', r.source || ''];
+  const arr = [r.title, r.titleEn || '', r.author || '', (Array.isArray(r.supervisors) ? r.supervisors.join('، ') : String(r.supervisors || '')), r.collegeAr || '', canonUni(r.university), r.year || '', r.degLabel || '', r.langLabel, r.language === 'en' ? 1 : 0, (Array.isArray(r.subjects) ? r.subjects : String(r.subjects || '').split(/[;,،]/)).filter(Boolean).slice(0, 6).join(' · '), tl ? tl.slug : (r.topic || 'other'), tl ? tl.name : 'مواضيع أخرى', r.sourceName, r.urlHref || '', r.fileHref || '', r.handle || '', (UNI_META.get(canonUni(r.university)) || {}).url || '', r.source || ''];
   fs.writeSync(recFd[h], (recFirst[h] ? '' : ',') + JSON.stringify(r.id) + ':' + JSON.stringify(arr));
   recFirst[h] = false;
   thesisCount++;
@@ -451,6 +440,22 @@ for (let n = 0; n < SHARDS; n++) { fs.writeSync(recFd[n], '}'); fs.closeSync(rec
 // تبديل ذرّي: المجلد القديم ما يتمسحش غير بعد ما الجديد يخلص — لو البناء وقع، الشاردات القديمة بتفضل
 fs.rmSync(REC_DIR, { recursive: true, force: true });
 fs.renameSync(REC_TMP, REC_DIR);
+
+/* ---------- ISCED: بعد كتابة data/rec الجديدة (ترتيب: rec → isced → صفحات) ---------- */
+function runIsced(){
+if (!process.env.ISCED_SKIP) {
+  execFileSync('python3', [path.join(ROOT0, 'build', 'isced-gate.py')], { stdio: 'inherit' });
+  // تقسيم ملفات قوائم isced لأجزاء (عدّاد فوري + أول 500 سجل بدل ملف 15 ميجا)
+  try { execFileSync('python3', [path.join(ROOT0, 'build', 'isced-paginate.py')], { stdio: 'inherit' }); }
+  catch (e) { console.error('isced-paginate فشل: ' + e.message); }
+  let ic = null;
+  try { ic = JSON.parse(fs.readFileSync(path.join(ROOT0, 'data', 'isced.json'), 'utf8')); } catch (e) {}
+  const tt = ic && ic.counts && ic.counts.theses ? ic.counts.theses.total : 0;
+  if (!tt) throw new Error('isced: theses=0 — data/rec فاضي أو isced.py فشل. البناء متوقف بدل ما ينشر تصنيف بصفر.');
+  console.log('isced: theses=' + tt + ' classified=' + ic.counts.theses.classified);
+}
+}
+runIsced();
 
 /* ---------- ISCED-F 2013 (تصنيف التخصصات الموحد) ---------- */
 const ISCEDX = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'isced.json'), 'utf8')); } catch (e) { return null; } })();
@@ -1143,3 +1148,11 @@ try {
   console.log('elements.json: ' + seen.size + ' عنصر');
   mem('end');
 } catch (e) { console.error('elements.json failed', e.message); }
+
+/* ---------- حاجز الشاردات: آخر خطوة — لو شارد كتب ناقص أو مش متتبَّع، البناء يفشل ---------- */
+try {
+  execFileSync('node', [path.join(ROOT, 'build', 'verify-shards.mjs')], { stdio: 'inherit' });
+} catch (e) {
+  console.error('BUILD FAILED: شاردات الكتب ناقصة — مش هننشر موقع بصفحات كتب مكسورة.');
+  process.exit(1);
+}
