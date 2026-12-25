@@ -27,6 +27,11 @@ const ROOT = path.resolve(opt('--root', path.join(HERE, '..')));
 const OUT = path.resolve(ROOT, opt('--out', 'search'));
 // الفهرس لازم يتبني من الماستر: data/theses.json.gz نسخة مفلترة قديمة بتتخلف عن الماستر
 // (كانت بتسبب فهرس أقل من الصفحة بـ2,414 سجل — رسائل موجودة ومش قابلة للبحث).
+// نفس قاعدة prep.mjs: الرسائل اللي ملفها «فصل مش رسالة كاملة» بتترمي من الصفحة،
+// فلازم تترمي من الفهرس كمان عشان العدّادين يتساووا بالحرف.
+const DROP_IDS = (() => {
+  try { return new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/removed-chapter-only.json'), 'utf8'))); } catch (e) { return new Set(); }
+})();
 const MASTER = fs.existsSync(path.join(ROOT, 'data/master/theses.json.gz'))
   ? path.join(ROOT, 'data/master/theses.json.gz')
   : path.join(ROOT, 'data/theses.json.gz');
@@ -184,6 +189,7 @@ const topicCount = new Map();
 const years = new Set();
 let total = 0;
 await streamTheses(MASTER, r => {
+  if (r.id && DROP_IDS.has(r.id)) return;
   total++;
   const u = r.university || 'غير محددة';
   const k = uniKey(u);
@@ -203,6 +209,7 @@ const canonUni = u => canon.get(u || 'غير محددة') || (u || 'غير مح�
 variants.clear();
 const uniCount = new Map();
 await streamTheses(MASTER, r => {
+  if (r.id && DROP_IDS.has(r.id)) return;
   const u = canonUni(r.university);
   uniCount.set(u, (uniCount.get(u) || 0) + 1);
 });
@@ -247,6 +254,7 @@ const flush = () => {
 };
 let i = 0;
 await streamTheses(MASTER, r => {
+  if (r.id && DROP_IDS.has(r.id)) return;
   const id = i;
   if (doIdx) {
     bitsLines.push(id + '\t' + docBitsOf(r));
