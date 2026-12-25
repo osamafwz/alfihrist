@@ -1,9 +1,11 @@
 // تحميل JSON مضغوط من غير سيرفر: نجيب الملف .gz ونفكّه بـ DecompressionStream.
 // لو المتصفح مش بيدعم الفك أو الملف المضغوط مش موجود، بنرجع للملف العادي.
 const cache = new Map();
-const GZ_TIMEOUT = 9000;   // مسار المضغوط ما يعلّقش الصفحة لو الطلب اتشنّج (والشظايا الباردة بتاخد ١٠-١٢ ثانية)
+const GZ_TIMEOUT = 9000;   // الملفات الكبيرة: الشظايا الباردة بتاخد ١٠-١٢ ثانية
+const GZ_TIMEOUT_SMALL = 3000;   // ملفات صغيرة (isced/manifest/counts): لو المضغوط اتأخر نروح للعادي فورًا
+const SMALL_PATH = /(isced\/|manifest|counts|taxonomy|facets|isced\.json)/;
 const PLAIN_TIMEOUT = 9000;
-const TOTAL_DEADLINE = 15000;   // سقف كلي للطلب: gz + إعادة + عادي ما يتعداش 15 ثانية
+const TOTAL_DEADLINE = 10000;   // سقف كلي للطلب: gz + عادي ما يتعداش 10 ثواني
 
 function withTimeout(p, ms, onTimeout) {
   return new Promise(resolve => {
@@ -63,8 +65,11 @@ export function loadJSON(url, bust) {
   const p = withTimeout((async () => {
     for (const base of candidates(url)) {
       let gzMissing = false;
+      let gzSlow = false;   // طلب .gz علّق: منستناش إعادة، نروح للعادي فورًا
       try {
-        const gzRes = await fetchRes(base + '.gz' + (bust ? '?v=' + bust : ''), GZ_TIMEOUT);
+        const gzMs = SMALL_PATH.test(base) ? GZ_TIMEOUT_SMALL : GZ_TIMEOUT;
+        const gzRes = await fetchRes(base + '.gz' + (bust ? '?v=' + bust : ''), gzMs);
+        if (!gzRes) gzSlow = true;
         if (gzRes && gzRes.ok) {
           const txt = await gunzip(gzRes);
           if (txt != null) return JSON.parse(txt);
@@ -75,7 +80,7 @@ export function loadJSON(url, bust) {
       // إعادة محاولة واحدة بعد مهلة قصيرة: أثناء نشر الصفحات بيرجع 404/503 لحظي،
       // ومن غير المحاولة دي الزائر بيشوف «صفر سجلات» بدل البيانات.
       try {
-        if (gzMissing) throw new Error('gz missing');
+        if (gzMissing || gzSlow) throw new Error('gz skip');
         await new Promise(r => setTimeout(r, 1200));
         const gz2 = await fetchBytes(base + '.gz' + (bust ? '?v=' + bust : ''), GZ_TIMEOUT);
         if (gz2) {
