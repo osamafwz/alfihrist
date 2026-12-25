@@ -169,6 +169,8 @@ async function runSearch(q) {
   const buckets = {};
   await Promise.all([...keys].map(async k => { buckets[k] = await loadJSON('search/idx/' + shardFile(k) + '.json'); }));
   if (seq !== state.seq) return;
+  // فشل تحميل ≠ صفر نتائج: لو شظية ما وصلتش، مينفعش نقول للزائر «لا توجد نتائج».
+  const shardFailed = [...keys].some(k => !buckets[k]);
 
   const masks = new Map();
   const perToken = [];
@@ -232,6 +234,7 @@ async function runSearch(q) {
       if (window.FHLOAD) window.FHLOAD.end(); else { const lb0 = $('#loadbar'); if (lb0) lb0.classList.remove('on'); }
       return;
     }
+    if (shardFailed) { renderLoadFail(); return; }
     // مطابقة تامة: كل الكلمات بس — مفيش بادئة ولا «أي كلمة»
     renderEmpty();
     return;
@@ -423,6 +426,14 @@ function renderHomeZero() {
   const rl = $('#res-list');
   if (rl) rl.innerHTML = '<div class="res-empty"><strong>لا توجد نتائج مطابقة</strong><span>لا يوجد سجل يحتوي كل كلمات «' + esc(state.q.trim()) + '».</span></div>';
   showZeroHint(state.q, null);
+}
+
+function renderLoadFail() {
+  if (window.FHLOAD) window.FHLOAD.end(); else $('#loadbar').classList.remove('on');
+  $('#res-count').textContent = '';
+  $('#res-list').innerHTML = '<li class="res-empty"><strong>تعذّر تحميل نتائج البحث</strong>'
+    + '<span>الطلب ما وصلش كامل — دي مش «صفر نتائج»، دي مشكلة تحميل. جرّب تاني.</span>'
+    + '<div><a class="es-btn primary" href="" onclick="location.reload();return false;">إعادة المحاولة</a></div></li>';
 }
 
 function renderEmpty() {
