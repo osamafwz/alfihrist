@@ -19,6 +19,13 @@ function withTimeout(p, ms, onTimeout) {
   });
 }
 
+async function fetchRes(url, ms) {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const req = fetch(url, ctl ? { signal: ctl.signal } : undefined)
+    .then(r => (r || null)).catch(() => null);
+  return withTimeout(req, ms, () => { try { ctl && ctl.abort(); } catch (e) {} });
+}
+
 async function fetchBytes(url, ms) {
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const req = fetch(url, ctl ? { signal: ctl.signal } : undefined)
@@ -55,16 +62,20 @@ export function loadJSON(url, bust) {
   if (cache.has(ck)) return cache.get(ck);
   const p = withTimeout((async () => {
     for (const base of candidates(url)) {
+      let gzMissing = false;
       try {
-        const gz = await fetchBytes(base + '.gz' + (bust ? '?v=' + bust : ''), GZ_TIMEOUT);
-        if (gz) {
-          const txt = await gunzip(gz);
+        const gzRes = await fetchRes(base + '.gz' + (bust ? '?v=' + bust : ''), GZ_TIMEOUT);
+        if (gzRes && gzRes.ok) {
+          const txt = await gunzip(gzRes);
           if (txt != null) return JSON.parse(txt);
+        } else if (gzRes && (gzRes.status === 404 || gzRes.status === 410)) {
+          gzMissing = true;   // المضغوط مش موجود — منستناش إعادة، نروح للعادي فورًا
         }
       } catch (e) { /* نكمل */ }
       // إعادة محاولة واحدة بعد مهلة قصيرة: أثناء نشر الصفحات بيرجع 404/503 لحظي،
       // ومن غير المحاولة دي الزائر بيشوف «صفر سجلات» بدل البيانات.
       try {
+        if (gzMissing) throw new Error('gz missing');
         await new Promise(r => setTimeout(r, 1200));
         const gz2 = await fetchBytes(base + '.gz' + (bust ? '?v=' + bust : ''), GZ_TIMEOUT);
         if (gz2) {
