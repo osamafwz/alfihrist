@@ -381,9 +381,7 @@ async function buildIdx() {
     let changed = false;
     for (const g of level) {
       // زي build.mjs: بنفحص الحجم بس للمفاتيح اللي طولها = عمق المستوى
-      // فحص الحجم لكل مجموعة، مهما كان طول مفتاحها: الشظايا اللي مفتاحها أطول من العمق
-      // كانت بتفلت من التقسيم فتطلع 6+ ميجا (كلمة شائعة = 10 ثواني تحميل).
-      const over = groupOverflows(g.file) || sizeOfGroup(g.file) > LIMIT;
+      const over = g.key.length === depth && (groupOverflows(g.file) || sizeOfGroup(g.file) > LIMIT);
       if (over) { changed = true; next.push(...splitGroup(g.key, g.file, depth)); fs.rmSync(g.file, { force: true }); }
       else { buildShard(g.key, g.file); fs.rmSync(g.file, { force: true }); }
     }
