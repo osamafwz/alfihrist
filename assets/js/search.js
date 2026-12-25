@@ -184,9 +184,10 @@ async function runSearch(q) {
       for (const [tk, post] of list) {
         if (seenTok.has(tk)) continue;
         seenTok.add(tk);
-        const df = Object.keys(post).length || 1;
+        const df = (+post['#'] || 0) || (Object.keys(post).length - (post['#'] ? 1 : 0)) || 1;
         const idf = Math.log(1 + N / df);
         for (const d in post) {
+          if (d === '#') continue;
           const m = post[d];
           const s = idf * maskWeight(m);
           if (s > (hits.get(d) || 0)) hits.set(d, s);

@@ -355,7 +355,21 @@ function buildShard(key, file) {
     const old = post[id];
     post[id] = old === undefined ? mask : (old | mask) >>> 0;
   }
-  for (const tok in obj) { const post = obj[tok]; for (const d in post) post[d] = (post[d] | (BITS.get(+d) || 0)) >>> 0; }
+  // سقف postings لكل كلمة: الكلمة الشائعة كانت بتطلع شظية 6+ ميجا (10 ثواني تحميل وtimeout).
+  // بنخزّن العدد الكلي في مفتاح '#' وأول CAP معرّف بس.
+  const CAP = 200;
+  for (const tok in obj) {
+    const post = obj[tok];
+    for (const d in post) post[d] = (post[d] | (BITS.get(+d) || 0)) >>> 0;
+    const ids = Object.keys(post);
+    if (ids.length > CAP) {
+      ids.sort((a, b) => (+a) - (+b));
+      const keep = {};
+      for (let i = 0; i < CAP; i++) keep[ids[i]] = post[ids[i]];
+      keep['#'] = ids.length;
+      obj[tok] = keep;
+    }
+  }
   writeShard(key, obj);
 }
 // نفس منطق build.mjs: مستوى ورا مستوى، ولو مستوى كامل مافيهوش تقسيم بنقف
