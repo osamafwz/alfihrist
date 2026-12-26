@@ -61,13 +61,8 @@ function candidates(url) {
   return [url];
 }
 
-export function loadJSON(url, bust) {
-  // المفتاح = المسار بس. الـbust بيروح في اسم الطلب عشان المتصفح ما يستخدمش كاش قديم،
-  // لكن الكاش بتاعنا بيفضل واحد لكل مسار — من غير كده كل زيارة بتنزّل 12 ميجا من جديد.
-  const ck = url + (bust ? '#' + bust : '');   // مع bust المفتاح بيتغير، فبنضرب الكاش المحلي ونجيب نسخة جديدة
-  if (cache.has(ck)) return cache.get(ck);
-  const p = withTimeout((async () => {
-    for (const base of candidates(url)) {
+async function attemptOnce(url, bust) {
+  for (const base of candidates(url)) {
       let gzMissing = false;
       let gzSlow = false;   // طلب .gz علّق: منستناش إعادة، نروح للعادي فورًا
       try {
@@ -97,8 +92,22 @@ export function loadJSON(url, bust) {
         if (plain) return JSON.parse(await plain.text());
       } catch (e) { /* نكمل للمصدر التاني */ }
     }
-    return null;
-  })(), BIG_PATH.test(url) ? TOTAL_DEADLINE_BIG : TOTAL_DEADLINE).then(v => { if (v == null) cache.delete(ck); return v; });
+  return null;
+}
+
+export function loadJSON(url, bust) {
+  // المفتاح = المسار بس. الـbust بيروح في اسم الطلب عشان المتصفح ما يستخدمش كاش قديم،
+  // لكن الكاش بتاعنا بيفضل واحد لكل مسار — من غير كده كل زيارة بتنزّل 12 ميجا من جديد.
+  const ck = url + (bust ? '#' + bust : '');   // مع bust المفتاح بيتغير، فبنضرب الكاش المحلي ونجيب نسخة جديدة
+  if (cache.has(ck)) return cache.get(ck);
+  const deadline = BIG_PATH.test(url) ? TOTAL_DEADLINE_BIG : TOTAL_DEADLINE;
+  const p = withTimeout((async () => {
+    let v = await attemptOnce(url, bust);
+    // محاولة تانية كاملة قبل إعلان الفشل: أول محاولة بتضيع أثناء النشر أو على شبكة بطيئة،
+    // وكانت النتيجة إن الصفحة تفضل فاضية تمامًا بدل ما تعيد المحاولة.
+    if (v == null) { await new Promise(r => setTimeout(r, 1200)); v = await attemptOnce(url, bust); }
+    return v;
+  })(), deadline * 2 + 2000).then(v => { if (v == null) cache.delete(ck); return v; });
   cache.set(ck, p);
   return p;
 }
