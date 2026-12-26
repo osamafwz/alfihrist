@@ -7,7 +7,7 @@ import { abstractOf } from './artdata.js';
 const FAM = [
   { key: 'books', url: 'books.html', title: 'الكتب', base: 'data/books/ix/', splitUrl: 'data/books/ix/manifest.json', kind: 'arr', forms: ['كتاب واحد', 'كتابان', 'كتب', 'كتاب'] },
   { key: 'theses', url: 'theses.html', title: 'الرسائل العلمية', base: 'search/idx/', splitUrl: 'search/manifest.json', kind: 'dict', forms: ['رسالة علمية واحدة', 'رسالتان علميتان', 'رسائل علمية', 'رسالة علمية'] },
-  { key: 'articles', url: 'articles.html', title: 'المقالات العلمية', base: 'data/art/ix/', splitUrl: 'data/art/manifest.json', kind: 'arr', forms: ['مقال واحد', 'مقالان', 'مقالات', 'مقال'] },
+  { key: 'articles', url: 'articles.html', title: 'المقالات العلمية', base: 'data/art/ix/', splitUrl: 'data/art/ix/manifest.json', kind: 'arr', forms: ['مقال واحد', 'مقالان', 'مقالات', 'مقال'] },
   { key: 'magazines', url: 'magazines.html', title: 'المجلات العلمية', base: null, kind: 'mag', forms: ['مجلة واحدة', 'مجلتان', 'مجلات', 'مجلة'] },
   { key: 'patents', url: 'patents.html', title: 'براءات الاختراع', base: 'data/patents/ix/', splitUrl: 'data/patents/ix/manifest.json', kind: 'arr', forms: ['براءة واحدة', 'براءتان', 'براءات', 'براءة'] },
 ];
