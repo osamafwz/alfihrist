@@ -780,6 +780,7 @@ const MORE_SCRIPT = `<script>
 })();
 </script>`;
 const UNI_ARR = [...UNI_META];
+const UNI_INDEX = [];
 const UNI_START = secStart('unis');
 if (UNI_START >= 0) for (let UI = UNI_START; UI < UNI_ARR.length; UI++) {
   const [name, meta] = UNI_ARR[UI];
@@ -813,12 +814,17 @@ if (UNI_START >= 0) for (let UI = UNI_START; UI < UNI_ARR.length; UI++) {
   <p style="margin-top:26px"><a class="btn bg bsm" href="../universities.html">كل الجامعات</a></p>
 </main>
 ` + footer('../', 'universities.html') + MORE_SCRIPT;
-  write(meta.url, html);
-  uniPages++;
-  pageUrls.push([meta.url, '0.6']);
+  UNI_INDEX.push([name, rows.length, fileBase, span]);
+  // صفحات الجامعات بقت صفحة واحدة universities.html بتقرا JSON — مفيش ٢٠٤ ألف ملف HTML
+  if (process.env.UNI_HTML === '1') { write(meta.url, html); uniPages++; pageUrls.push([meta.url, '0.6']); }
   if (outOfTime()) sliceExit('unis', UI + 1, UNI_ARR.length);
 }
-if (UNI_START >= 0) secDone('unis');
+if (UNI_START >= 0) {
+  UNI_INDEX.sort((x, y) => y[1] - x[1] || String(x[0]).localeCompare(String(y[0]), 'ar'));
+  write('data/uni/index.json', JSON.stringify(UNI_INDEX));
+  console.log('data/uni/index.json: ' + UNI_INDEX.length + ' جامعة');
+  secDone('unis');
+}
 
 mem('topicpages');
 /* ---------- إعادة تلبيس صفحات السجلات المكتوبة بإيد (book/article/patent) ---------- */

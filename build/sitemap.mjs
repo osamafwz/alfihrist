@@ -60,7 +60,7 @@ const staticPages = [
   ['contact.html', '0.5'],
 ].filter(([p]) => !p || fs.existsSync(path.join(ROOT, p)));
 const dirPages = [];
-for (const d of ['topic', 'uni']) {
+for (const d of ['topic']) {
   const dir = path.join(ROOT, d);
   if (!fs.existsSync(dir)) continue;
   for (const f of fs.readdirSync(dir).sort()) if (f.endsWith('.html')) dirPages.push([`${d}/${f}`, '0.6']);
@@ -113,7 +113,14 @@ const patentIds = (() => {
   return ids;
 })();
 const patentEntries = patentIds.map(id => `${BASE}/patent.html?id=${q(id)}`);
-const journalEntries = [...journalNames].sort().map(name => `${BASE}/articles.html?journal=${q(name)}`);
+// المجلات من القائمة المدموجة نفسها اللي الصفحة بتقراها — عشان العدد يطابق بالحرف
+const journalEntries = (() => {
+  try {
+    const rows = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'art', 'journals.json'), 'utf8'));
+    if (Array.isArray(rows) && rows.length) return rows.map(r => `${BASE}/articles.html?journal=${q(r[0])}`);
+  } catch {}
+  return [...journalNames].sort().map(name => `${BASE}/articles.html?journal=${q(name)}`);
+})();
 
 const s1 = writeSet('sitemap-pages', pagesEntries, TODAY, '0.6');
 const s2 = writeSet('sitemap-theses', thesisEntries, TODAY, '0.7');
