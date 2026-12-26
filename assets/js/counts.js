@@ -38,7 +38,10 @@ function pick(kind, d) {
     if (el) el.textContent = num(counts[k]);
   });
 
-  const total = Object.values(counts).reduce((s, v) => s + (v || 0), 0);
+  // الإجمالي = رسائل + كتب + مقالات + براءات. المجلات وعاء والمقال جواه،
+  // فلو دخلت في الجمع بتتحسب مرتين — وليها سطر لوحدها.
+  const TOTAL_KEYS = ['theses', 'books', 'articles', 'patents'];
+  const total = TOTAL_KEYS.reduce((s, k) => s + (counts[k] || 0), 0);
   if (!total) return;
 
   const nav = document.querySelector('.nav-count');
