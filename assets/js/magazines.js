@@ -78,9 +78,10 @@ function applyFilter() {
 }
 
 async function loadAll() {
-  // الملف الكامل على موقع البيانات، والنسخة المحلية احتياطي
-  // المصدر الرسمي هو موقع البيانات (بيتحدّث مع الباني)، والنسخة المحلية احتياطي
-  const urls = ['https://osamafwz.github.io/alfihrist-data/data/art/journals.json', 'data/art/journals.json'];
+  // مصدر واحد لكل الموقع: نسخة الموقع من journals.json (الأسماء المنضّفة، 10,132 مجلة)
+  // — نفس الرقم اللي في stats.json وفي فلتر المجلات بصفحة المقالات.
+  // نسخة موقع البيانات (40,192 اسم خام) بقت احتياطي أخير بس.
+  const urls = ['data/art/journals.json', 'https://osamafwz.github.io/alfihrist-data/data/art/journals.json'];
   for (const u of urls) {
     let d = null;
     try { d = await loadJSON(u); } catch (e) { d = null; }
