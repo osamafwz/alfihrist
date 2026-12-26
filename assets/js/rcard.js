@@ -97,7 +97,7 @@ export function patentCard(a, extra) {
 export function magCard(o) {
   return recordCard({
     href: o.href, title: o.name, badges: [['مجلة', 'b-type']],
-    meta: [{ t: o.count }], source: '', btn: 'عرض المقالات'
+    meta: [{ t: Number(o.count || 0).toLocaleString('en-US') + ' مقالة' }], source: '', btn: 'عرض المقالات'
   });
 }
 
