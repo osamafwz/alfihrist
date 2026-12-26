@@ -95,7 +95,7 @@ function render() {
   listEl.innerHTML = rows.slice(0, shown).map(card).join('')
     || emptyMsg('جرّب كلمة أقصر.');
   revealFilters(rows.length > 0);
-  const total = state.mf ? state.mf.count : 0;
+  const total = (state.statN && state.statN('articles')) || (state.mf ? state.mf.count : 0);
   const fac = state.facet ? '<div class="facet-note">لا توجد نتائج حرفية — هذه مقالات مرتبطة بـ«' + esc(state.facet.label) + '»: ' + esc(state.facet.terms.join(' · ')) + '</div>' : '';
   const nMatch = state.mode === 'latest' ? rows.length : (state.matchTotal != null ? state.matchTotal : rows.length);
   const jTotal = state.mode === 'latest' ? (state.journalTotal || 0) : 0;
@@ -338,6 +338,9 @@ async function facet(journal, year) {
 
 async function init() {
   state.mf = await manifest();
+  // مصدر واحد لكل أرقام الموقع: data/stats.json (الرئيسية وcounts.js بيقروا منه)
+  try { state.stats = await loadJSON('data/stats.json'); } catch (e) { state.stats = null; }
+  state.statN = k => (state.stats && Number(state.stats[k])) || 0;
   if (!state.mf) { rcEl.textContent = 'تعذر تحميل بيانات المقالات.'; return; }
   state.split = state.mf.split || [];
   // قائمة السنوات: أرقام صحيحة ١٩٠١–٢٠٢٦ بس. المانيفست فيه قيم مشوّهة
@@ -356,14 +359,15 @@ async function init() {
   if (metaEl) {
     const ys = years.map(([y]) => Number(y)).filter(Boolean);
     const rng = ys.length ? Math.min.apply(null, ys) + '–' + Math.max.apply(null, ys) : '';
-    const jcount = Number(state.mf.journalCount || 0) || (Array.isArray(state.mf.journals) ? state.mf.journals.length : 0);
+    const jcount = (state.statN && state.statN('magazines')) || Number(state.mf.journalCount || 0) || (Array.isArray(state.mf.journals) ? state.mf.journals.length : 0);
+    const acount = (state.statN && state.statN('articles')) || state.mf.count;
     const nm = n => Number(n || 0).toLocaleString('en-US');
-    metaEl.innerHTML = '<span><b>' + nm(state.mf.count) + '</b> مقالة</span>'
+    metaEl.innerHTML = '<span><b>' + nm(acount) + '</b> مقالة</span>'
       + (jcount ? '<span><b>' + nm(jcount) + '</b> مجلة</span>' : '')
       + '<span><b>' + nm(state.mf.withPdf) + '</b> برابط PDF</span>'
       + (rng ? '<span><b>' + rng + '</b> سنة</span>' : '');
   }
-  if (jsEl && jsEl.options[0]) jsEl.options[0].textContent = 'كل المجلات (' + (state.mf.journalCount || 0).toLocaleString('en-US') + ')';
+  if (jsEl && jsEl.options[0]) jsEl.options[0].textContent = 'كل المجلات (' + (((state.statN && state.statN('magazines')) || state.mf.journalCount || 0)).toLocaleString('en-US') + ')';
   // journals ممكن تيجي قائمة أزواج [اسم، عدد]، وممكن تيجي رقمًا في بعض نسخ المانيفست.
   // أي شكل غير القائمة كان بيرمي "is not iterable" ويوقف الصفحة قبل تحميل أي مقال.
   const jl = Array.isArray(state.mf.journals) ? state.mf.journals : [];

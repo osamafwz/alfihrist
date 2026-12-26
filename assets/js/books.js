@@ -186,7 +186,7 @@ function render() {
   $('list').innerHTML = rows.slice(0, shown).map(card).join('')
     || emptyMsg();
   revealFilters(rows.length > 0);
-  const total = state.mf ? (state.mf.groups || state.mf.count) : 0;
+  const total = (state.stats && Number(state.stats.books)) || (state.mf ? (state.mf.groups || state.mf.count) : 0);
   const copies = rows.reduce((n, b) => n + ((b.copies && b.copies.length) || 1), 0);
   const fac = state.facet ? '<div class="facet-note">لا توجد نتائج حرفية — هذه كتب مرتبطة بـ«' + esc(state.facet.label) + '»: ' + esc(state.facet.terms.join(' · ')) + '</div>' : '';
   // لو حساب الأعمال رجّع صفر وعندنا صفوف معروضة، نعتمد عدد الصفوف — مايصحّش نقول «0» وفي نتائج على الشاشة
@@ -396,6 +396,8 @@ async function init() {
   // محاولة تانية: أثناء نشر الصفحات المانيفست بيرجع 404/503 لحظي، ومن غير المحاولة دي الصفحة تفضل فاضية
   if (!state.mf) { await new Promise(r => setTimeout(r, 1500)); state.mf = await loadJSON(BASE + 'manifest.json', 'r' + Date.now()); }
   if (!state.mf) { $('rescount').textContent = 'تعذر تحميل بيانات الكتب.'; return; }
+  // مصدر واحد للأرقام: data/stats.json (زي الرئيسية وcounts.js) — المانيفست احتياطي
+  try { state.stats = await loadJSON('data/stats.json'); } catch (e) { state.stats = null; }
   // معلومات تقسيم الشظايا في manifest فهرس البحث (ix/manifest.json) مش في manifest الكتب
   const mfSplit = arrOf(state.mf.split);
   if (!mfSplit.length) {
