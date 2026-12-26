@@ -496,7 +496,9 @@ async function renderResults() {
   const cardsOut = [];
   slice.forEach(r => {
     const rec = state.docMap[r.d];
-    if (rec) cardsOut.push(thesisCard(rec, wordsHighlight(rec[0], state.toks)));
+    if (!rec) return;
+    const h = thesisCard(rec, wordsHighlight(rec[0], state.toks));
+    if (h) cardsOut.push(h);   // كارت فاضي (سجل ناقص) مايتحسبش ضمن المعروض
   });
   const rendered = cardsOut.length;
   const html = cardsOut.join('');
@@ -678,14 +680,31 @@ function boot() {
     });
   });
 
-  MANIFEST_READY = loadJSON('search/manifest.json').then(m => {
+  MANIFEST_READY = (async () => {
+    let m = await loadJSON('search/manifest.json');
+    // أثناء النشر المانيفست بيرجع 404/503 لحظي: محاولة تانية قبل ما نستسلم
+    if (!m) { await new Promise(r => setTimeout(r, 1200)); m = await loadJSON('search/manifest.json', 'r' + Date.now()); }
+    return m;
+  })().then(m => {
     state.manifest = m;
-    if (!m) return;
+    const q0 = params.get('q') || '';
+    // الكلمة تظهر في الحقل فورًا مهما حصل — ممنوع الرابط يقول q والبحث فاضي
+    if (q0 && input) { input.value = q0; box.classList.add('has-value'); }
+    if (!m) {
+      // فهرس مش متاح: نقول الحقيقة بدل ما نسيب البطاقات الافتراضية وتبان كأنها نتائج
+      if (q0) {
+        const rc1 = $('#res-count');
+        if (rc1) rc1.innerHTML = 'تعذّر تحميل فهرس البحث دلوقتي — <a href="">إعادة المحاولة</a>';
+        const rl1 = $('#res-list'); if (rl1) rl1.innerHTML = '';
+        const rt1 = $('#res-title'); if (rt1) rt1.textContent = 'نتائج البحث';
+        if (window.FHLOAD) window.FHLOAD.end();
+      }
+      return;
+    }
     state.split = m.split || [];
     state.docShards = m.docShards || 512;
     state.cards = !!(m.cards && m.cards.shards);
     state.cardsPer = (m.cards && m.cards.per) || 64;
-    const q0 = params.get('q') || '';
     if (q0) {
       state.lang = params.get('lang') || '';
       state.deg = params.get('deg') || '';
