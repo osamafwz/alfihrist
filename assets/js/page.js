@@ -248,3 +248,33 @@ document.addEventListener('click', function (e) {
   }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', uniList); else uniList();
+
+// رقم الجامعات مطبوع في HTML من الباني (3,456) بينما stats.json فيه universities = 3,455.
+// بنكتبه من data/stats.json عشان يبقى مصدر واحد للأرقام (نفس قاعدة باقي الصفحات).
+(function () {
+  if (!document.body || !/\d[\d,]*\s*جامعة/.test(document.body.textContent)) return;
+  fetch('data/stats.json', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (s) {
+      var u = s && Number(s.universities);
+      if (!u) return;
+      var txt = u.toLocaleString('en-US');
+      // بلوكات الإحصاء: الرقم في <b> والكلمة في <span> منفصلة
+      document.querySelectorAll('.fb-s').forEach(function (el) {
+        var l = el.querySelector('span'), b = el.querySelector('b');
+        if (l && b && /^\s*جامعة\s*$/.test(l.textContent)) b.textContent = txt;
+      });
+      // أي نص فيه «<رقم> جامعة»: سطر الرئيسية، تذييل الصفحات، فقرات «عن الفهرست»
+      var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+        acceptNode: function (n) {
+          var p = n.parentNode && n.parentNode.nodeName;
+          if (p === 'SCRIPT' || p === 'STYLE') return NodeFilter.FILTER_REJECT;
+          return /[\d,]+(?=\s*جامعة)/.test(n.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+        }
+      });
+      var nodes = [], n;
+      while ((n = w.nextNode())) nodes.push(n);
+      nodes.forEach(function (node) { node.nodeValue = node.nodeValue.replace(/[\d,]+(?=\s*جامعة)/g, txt); });
+    })
+    .catch(function () {});
+})();
