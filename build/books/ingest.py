@@ -60,6 +60,8 @@ def main():
     ap.add_argument('--batch', nargs='*', default=[])
     ap.add_argument('--verified-file', default='')
     ap.add_argument('--author-fill', default='')
+    ap.add_argument('--author-set', default='')
+    ap.add_argument('--author-clear', default='')
     a = ap.parse_args()
     os.makedirs(BK, exist_ok=True)
     recs = load()
@@ -133,6 +135,21 @@ def main():
                 row[2] = amap[i]
                 af += 1
         print('author-fill: %d سجل اتعبّى مؤلفه' % af, flush=True)
+
+    # تصليح حقل المؤلف: شيل بادئة Author: واحتفظ بالاسم، وفضّي القيم اللي مش اسم شخص
+    if getattr(a, 'author_set', '') or getattr(a, 'author_clear', ''):
+        st = fx = 0
+        if getattr(a, 'author_set', ''):
+            smap = {r['id']: clean(r['new'], 400) for r in json.load(open(a.author_set, encoding='utf-8')) if r.get('id') and (r.get('new') or '').strip()}
+            for i, row in recs.items():
+                if i in smap and smap[i] and row[2] != smap[i]:
+                    row[2] = smap[i]; st += 1
+        if getattr(a, 'author_clear', ''):
+            cids = set(json.load(open(a.author_clear, encoding='utf-8')))
+            for i, row in recs.items():
+                if i in cids and (row[2] or '').strip():
+                    row[2] = ''; fx += 1
+        print('author-fix: %d بادئة اتشالت · %d قيمة مش اسم شخص اتفضّت' % (st, fx), flush=True)
 
     # master
     tmp = MASTER + '.tmp'
