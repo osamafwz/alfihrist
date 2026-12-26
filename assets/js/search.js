@@ -504,8 +504,7 @@ async function renderResults() {
       if (state.docMap[r.d]) out.push(r);
       else if (gi < good.length) out.push(good[gi++]);
     }
-    while (gi < good.length) out.push(good[gi++]);
-    display = out;
+    display = out.slice(0, slice.length);   // سقف الصفحة: ٢٠ بالظبط
   }
   clearTimeout(progT);
   if (rseq !== state.rseq) return;   // رسم أحدث بدأ — ما نكتبش نتيجة قديمة
