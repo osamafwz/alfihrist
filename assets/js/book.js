@@ -17,9 +17,16 @@ async function main() {
   if (!id) { $('title').textContent = 'لم يُحدَّد كتاب'; return; }
   // سقف زمني للبحث: الفهرس الكامل ١٩ ميجا، ولو التحميل علّق كانت الصفحة تفضل على «…» للأبد.
   const withLimit = (pr, ms) => Promise.race([pr, new Promise(r => setTimeout(() => r('__timeout__'), ms))]);
-  let book = await withLimit(Promise.resolve(window.__bookById(id)), 9000);
+  // الفهرس الكامل ١٩ ميجا: بدل ما نطلع «تعذّر» بعد ٩ ثواني والسجل يوصل بعدها،
+  // بنقول «بيحمّل» ونستنى لحد ٤٥ ثانية.
+  const slowT = setTimeout(function () {
+    var rr = document.getElementById('rows');
+    if (rr && !rr.querySelector('.bk-ready')) rr.innerHTML = '<div class="bk-row"><dt>الحالة</dt><dd>بيحمّل بيانات الكتاب… الفهرس الكبير بياخد وقت في أول زيارة.</dd></div>';
+  }, 6000);
+  let book = await withLimit(Promise.resolve(window.__bookById(id)), 45000);
+  clearTimeout(slowT);
   // لو السجل مش موجود في النسخة المكاشة، جرّب نسخة جديدة من الفهارس قبل ما نقول «غير موجود»
-  if (!book && window.__bookByIdFresh) { try { book = await withLimit(Promise.resolve(window.__bookByIdFresh(id)), 9000); } catch (e) {} }
+  if (!book && window.__bookByIdFresh) { try { book = await withLimit(Promise.resolve(window.__bookByIdFresh(id)), 20000); } catch (e) {} }
   if (book === '__timeout__') {
     $('title').textContent = 'تعذّر تحميل السجل';
     $('who').textContent = '';
