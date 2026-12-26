@@ -485,6 +485,27 @@ async function renderResults() {
     if (attempt) await new Promise(r => setTimeout(r, 700));
     await ensureDocs(missIds, paintSoon);
   }
+  // استبدال السجلات اللي مالهاش كارت بواحدات تانية من نفس النتائج — بدل ما نعرض ١٩ من ٢٠
+  let display = slice.slice();
+  let pool = rows.slice(slice.length);
+  let pulled = 0;
+  for (let round = 0; round < 3; round++) {
+    const missCount = missingOf(display.map(r => r.d)).length;
+    if (!missCount || !pool.length) break;
+    const take = pool.slice(0, Math.min(Math.max(missCount * 2, 4), pool.length));
+    pool = pool.slice(take.length);
+    pulled += take.length;
+    await ensureDocs(take.map(r => r.d), paintSoon);
+    const good = take.filter(r => state.docMap[r.d]);
+    if (!good.length) continue;
+    const out = [];
+    let gi = 0;
+    for (const r of display) {
+      if (state.docMap[r.d]) out.push(r);
+      else if (gi < good.length) out.push(good[gi++]);
+    }
+    display = out.slice(0, slice.length);   // سقف الصفحة: ٢٠ بالظبط
+  }
   clearTimeout(progT);
   if (rseq !== state.rseq) return;   // رسم أحدث بدأ — ما نكتبش نتيجة قديمة
   renderGroups(state.q);
@@ -494,7 +515,7 @@ async function renderResults() {
   renderFilters();
   const list = $('#res-list');
   const cardsOut = [];
-  slice.forEach(r => {
+  display.forEach(r => {
     const rec = state.docMap[r.d];
     if (!rec) return;
     const h = thesisCard(rec, wordsHighlight(rec[0], state.toks));
@@ -502,7 +523,7 @@ async function renderResults() {
   });
   const rendered = cardsOut.length;
   const html = cardsOut.join('');
-  window.__thesList = { q: state.q.trim(), total: rows.length, rows: slice.map(r => { const rec = state.docMap[r.d]; return rec ? { k: 'theses', r: rec, t: rec[0], s: rec[3] || rec[1] || '', h: rec[7] } : null; }).filter(Boolean).slice(0, 24) };
+  window.__thesList = { q: state.q.trim(), total: rows.length, rows: display.map(r => { const rec = state.docMap[r.d]; return rec ? { k: 'theses', r: rec, t: rec[0], s: rec[3] || rec[1] || '', h: rec[7] } : null; }).filter(Boolean).slice(0, 24) };
   try { document.dispatchEvent(new CustomEvent('thes-list')); } catch (e) {}
   if (list) list.innerHTML = html || '<li class="res-empty"><strong>لا توجد نتائج مطابقة</strong><span>جرّب كلمة أوسع، أو اكتب المصطلح بالإنجليزية، أو أزل عوامل التصفية.</span></li>';
   // العدّاد بيتحسب من الكروت المرسومة فعلاً (DOM) — بيتنادى في آخر الدالة وبعد أي تعديل متأخر
@@ -511,16 +532,16 @@ async function renderResults() {
   const syncShown = () => {
     if (!rcEl || !rows.length) return;
     const d = drawn();
-    const shownTxt = d < slice.length
-      ? ' — المعروض ' + d.toLocaleString('en-US') + ' من ' + slice.length.toLocaleString('en-US')
-      : (rows.length > slice.length ? ' — المعروض ' + slice.length.toLocaleString('en-US') : '');
+    const shownTxt = d < display.length
+      ? ' — المعروض ' + d.toLocaleString('en-US') + ' من ' + display.length.toLocaleString('en-US')
+      : (rows.length > display.length ? ' — المعروض ' + display.length.toLocaleString('en-US') : '');
     rcEl.innerHTML = '<b>' + rows.length.toLocaleString('en-US') + '</b> نتيجة لـ <span class="q">«' + esc(state.q.trim()) + '»</span>' + shownTxt;
   };
   // لو لسه ناقص بعد كل المحاولات: نقول للمستخدم ونعطيه زرار إعادة محاولة
-  if (list && drawn() < slice.length) {
+  if (list && drawn() < display.length) {
     const note = document.createElement('li');
     note.className = 'res-empty';
-    note.innerHTML = '<strong>' + (slice.length - drawn()) + ' سجل مش متاحين دلوقتي</strong>'
+    note.innerHTML = '<strong>' + (display.length - drawn()) + ' سجل مش متاحين دلوقتي</strong>'
       + '<span>ده نقص في تحميل الكروت مش في النتائج نفسها.</span>'
       + '<button type="button" class="mb" id="res-retry">إعادة المحاولة</button>';
     list.appendChild(note);
@@ -534,7 +555,7 @@ async function renderResults() {
   if (pg && list) pg.innerHTML = '';
   const more = $('#res-more');
   if (more) {
-    const left = rows.length - slice.length;
+    const left = Math.max(0, rows.length - slice.length - pulled);
     if (left > 0) {
       more.style.display = 'inline-block';
       more.textContent = 'عرض المزيد (باقي ' + left.toLocaleString('en-US') + ')';
@@ -550,6 +571,15 @@ async function renderResults() {
   // بعد كل التعديلات المتأخرة على القائمة: نكتب العدّاد من الواقع، ثم نعيده مرة تانية بعد إطار
   syncShown();
   requestAnimationFrame(() => { if (rseq === state.rseq) syncShown(); });
+  // أي تعديل متأخر على القائمة (رسم تدريجي أو تحديث خلفي) بيعيد كتابة العدّاد من الواقع
+  const lObs = $('#res-list');
+  if (lObs && typeof MutationObserver !== 'undefined') {
+    if (!window.__resObs) {
+      window.__resObs = new MutationObserver(() => { try { if (window.__resSync) window.__resSync(); } catch (e) {} });
+      window.__resObs.observe(lObs, { childList: true });
+    }
+    window.__resSync = syncShown;
+  }
 }
 
 function renderHomeZero() {
