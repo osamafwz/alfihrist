@@ -612,6 +612,19 @@ _NAME_D = load_map('name_dept.json') or {}
 _NAME_J = load_map('name_journal.json') or {}
 PROV = {}
 
+# لغة السجل ككود قصير (ar/en/fr/…) — الفلتر في صفحة التصنيف بيقراها من العمود التاسع
+LANGMAP = {'العربية': 'ar', 'الإنجليزية': 'en', 'الفرنسية': 'fr', 'الألمانية': 'de', 'الإسبانية': 'es',
+           'التركية': 'tr', 'الفارسية': 'fa', 'الأوردية': 'ur', 'الإيطالية': 'it', 'الروسية': 'ru',
+           'arabic': 'ar', 'english': 'en', 'french': 'fr', 'german': 'de', 'spanish': 'es',
+           'turkish': 'tr', 'persian': 'fa', 'urdu': 'ur', 'italian': 'it', 'russian': 'ru',
+           'ar': 'ar', 'en': 'en', 'fr': 'fr', 'de': 'de', 'es': 'es', 'tr': 'tr', 'fa': 'fa',
+           'ur': 'ur', 'it': 'it', 'ru': 'ru', 'other': 'other'}
+
+
+def lang_code(v):
+    s = str(v or '').strip()
+    return LANGMAP.get(s) or LANGMAP.get(s.lower()) or ''
+
 def pick(mp, key, tag, title):
     k = (key or '').strip()
     if k and k in mp:
@@ -654,7 +667,7 @@ def main():
                 t_cnt[code] += 1; t_by[(code, fld)] += 1
             else:
                 t_cnt[''] += 1
-            lists[code or 'unc'].append(['t', rid, d[0] or '', d[5] or '', (d[2] or '') if len(d) > 2 else '', (d[6] or '') if len(d) > 6 else '', (d[7] or '') if len(d) > 7 else '', (d[15] or '') if len(d) > 15 else ''])
+            lists[code or 'unc'].append(['t', rid, d[0] or '', d[5] or '', (d[2] or '') if len(d) > 2 else '', (d[6] or '') if len(d) > 6 else '', (d[7] or '') if len(d) > 7 else '', (d[15] or '') if len(d) > 15 else '', lang_code(d[8] if len(d) > 8 else '')])
             if len(t_samples) < 40 and code and rid.endswith(('1', '5')):
                 t_samples.append({'type': 'thesis', 'id': rid, 'title': d[0][:70], 'code': code, 'field': fld, 'keyword': kw})
     out['counts']['theses'] = {'total': sum(t_cnt.values()), 'classified': sum(v for k, v in t_cnt.items() if k), 'by_code': dict(t_cnt)}
@@ -671,13 +684,16 @@ def main():
             kw = fld
             PROV['b' + r[0]] = (code or '', fld)
             b_cnt[code or ''] += 1
-            lists[code or 'unc'].append(['b', r[0], r[1] or '', ((r[12] if len(r) > 12 else '') or (r[3] if len(r) > 3 else '') or ''), (r[2] if len(r) > 2 else '') or '', r[5] if len(r) > 5 else '', (r[3] if len(r) > 3 else '') or '', (r[10] if len(r) > 10 else '') or ''])
+            lists[code or 'unc'].append(['b', r[0], r[1] or '', ((r[12] if len(r) > 12 else '') or (r[3] if len(r) > 3 else '') or ''), (r[2] if len(r) > 2 else '') or '', r[5] if len(r) > 5 else '', (r[3] if len(r) > 3 else '') or '', (r[10] if len(r) > 10 else '') or '', lang_code(r[6] if len(r) > 6 else '')])
             if len(b_samples) < 40 and code and len(b_samples) % 9 == 0:
                 b_samples.append({'type': 'book', 'id': r[0], 'title': (r[1] or '')[:70], 'code': code, 'field': fld, 'keyword': kw})
     out['counts']['books'] = {'total': sum(b_cnt.values()), 'classified': sum(v for k, v in b_cnt.items() if k), 'by_code': dict(b_cnt)}
     # ---------- المقالات ----------
     a_cnt = Counter(); a_samples = []
-    for f in stems('data/art/meta'):
+    _ART_STEMS = stems('data/art/meta')
+    _A0 = int(os.environ.get('ISCED_ART_FROM', '0') or 0)
+    _A1 = int(os.environ.get('ISCED_ART_TO', '0') or 0) or len(_ART_STEMS)
+    for f in _ART_STEMS[_A0:_A1]:
         arr = rd(f)
         if not isinstance(arr, list):
             continue
@@ -694,13 +710,26 @@ def main():
             if code and fld == 'title' and len([x for x in a_samples if x.get('field') == 'title']) < 20:
                 a_samples.append({'type': 'article', 'id': r[0], 'title': (r[1] or '')[:90], 'code': code, 'field': fld, 'keyword': kw})
             a_cnt[code or ''] += 1
-            lists[code or 'unc'].append(['a', r[0], r[1] or '', r[3] or '', (r[2] if len(r) > 2 else '') or '', (r[8] if len(r) > 8 else '') or '', (r[7] if len(r) > 7 else '') or '', (r[10] if len(r) > 10 else '') or ''])
+            lists[code or 'unc'].append(['a', r[0], r[1] or '', r[3] or '', (r[2] if len(r) > 2 else '') or '', (r[8] if len(r) > 8 else '') or '', (r[7] if len(r) > 7 else '') or '', (r[10] if len(r) > 10 else '') or '', lang_code(r[9] if len(r) > 9 else '')])
             if len(a_samples) < 40 and code and len(a_samples) % 11 == 0:
                 a_samples.append({'type': 'article', 'id': r[0], 'title': (r[1] or '')[:70], 'code': code, 'field': fld, 'keyword': kw})
     out['counts']['articles'] = {'total': sum(a_cnt.values()), 'classified': sum(v for k, v in b_cnt.items() if k) and sum(v for k, v in a_cnt.items() if k), 'by_code': dict(a_cnt)}
     out['samples'] = t_samples[:12] + b_samples[:12] + a_samples[:12]
     # ---------- ملفات القوائم لكل كود ----------
     # كتابة في مجلد مؤقت ثم تبديل ذرّي: لو الجولة اتقتلت في النص، الملفات القديمة تفضل مكانها
+    _OUT = os.environ.get('ISCED_OUT')
+    if _OUT:
+        os.makedirs(_OUT, exist_ok=True)
+        with open(os.path.join(_OUT, '_counts.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'counts': out['counts'], 'lists': {c: len(r) for c, r in lists.items()},
+                       'samples': out['samples'], 'taxonomy': out['taxonomy']}, fh, ensure_ascii=False)
+        for code, rows in lists.items():
+            with open(os.path.join(_OUT, code + '.json'), 'w', encoding='utf-8') as fh:
+                json.dump(rows, fh, ensure_ascii=False, separators=(',', ':'))
+        with open(os.path.join(_OUT, '_prov.json'), 'w', encoding='utf-8') as fh:
+            json.dump(PROV, fh, ensure_ascii=False, separators=(',', ':'))
+        print('ISCED_OUT wrote', len(lists), 'lists to', _OUT)
+        return
     ldir = os.path.join(ROOT, 'data', 'isced.tmp')
     final_dir = os.path.join(ROOT, 'data', 'isced')
     if os.path.isdir(ldir):

@@ -439,9 +439,10 @@ fs.mkdirSync(REC_TMP, { recursive: true });
 const SHARDS = 256;
 const hashId = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 100003; return h % SHARDS; };
 // كتابة متدفّقة: مفيش نسخة تانية من كل السجلات في الرام (النسخة القديمة كانت بتاكل ~٤٠٠ ميجا وبتوقّع البناء على ٢ جيجا رام)
+let thesisCount = 0;
+if (!process.env.REC_DONE) {
 const recFd = [], recFirst = new Array(SHARDS).fill(true);
 for (let n = 0; n < SHARDS; n++) { recFd.push(fs.openSync(path.join(REC_TMP, `${n}.json`), 'w')); fs.writeSync(recFd[n], '{'); }
-let thesisCount = 0;
 for (const r of RECS) {
   const tl = r.topicLinks[0] || null;
   const h = hashId(r.id);
@@ -454,6 +455,8 @@ for (let n = 0; n < SHARDS; n++) { fs.writeSync(recFd[n], '}'); fs.closeSync(rec
 // تبديل ذرّي: المجلد القديم ما يتمسحش غير بعد ما الجديد يخلص — لو البناء وقع، الشاردات القديمة بتفضل
 fs.rmSync(REC_DIR, { recursive: true, force: true });
 fs.renameSync(REC_TMP, REC_DIR);
+} else { thesisCount = RECS.length; }
+if (process.env.EXIT_AFTER === 'rec') { console.log('EXIT_AFTER=rec uptime=' + process.uptime().toFixed(1)); process.exit(0); }
 
 /* ---------- ISCED: بعد كتابة data/rec الجديدة (ترتيب: rec → isced → صفحات) ---------- */
 function runIsced(){
@@ -470,6 +473,7 @@ if (!process.env.ISCED_SKIP) {
 }
 }
 runIsced();
+if (process.env.EXIT_AFTER === 'isced') { console.log('EXIT_AFTER=isced uptime=' + process.uptime().toFixed(1)); process.exit(0); }
 
 /* ---------- ISCED-F 2013 (تصنيف التخصصات الموحد) ---------- */
 const ISCEDX = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'isced.json'), 'utf8')); } catch (e) { return null; } })();
@@ -676,12 +680,14 @@ write('thesis.html', thesisShell.replace('</body>', `<script>${TP_SCRIPT}</scrip
 
 mem('lists');
 /* ---------- topic pages (paginated) ---------- */
-fs.rmSync(path.join(ROOT, 'topic'), { recursive: true, force: true });
+if (secStart('topics') === 0) { fs.rmSync(path.join(ROOT, 'topic'), { recursive: true, force: true }); }
 fs.mkdirSync(path.join(ROOT, 'topic'), { recursive: true });
 let topicPages = 0;
 const pageUrls = [];
 const orderRecords = rows => [...rows].sort((a, b) => arFirst(a, b) || (b.year || 0) - (a.year || 0) || a.title.localeCompare(b.title));
-for (const t of topics) {
+const TOPIC_START = secStart('topics');
+if (TOPIC_START >= 0) for (let TI = TOPIC_START; TI < topics.length; TI++) {
+  const t = topics[TI];
   // صفحات التخصصات القديمة بقت تحويل على مجال ISCED المقابل (روابط قديمة ما تتكسرش)
   const target = TOPIC_REDIRECT[t.slug] ? `../isced/${TOPIC_REDIRECT[t.slug]}.html` : '../isced.html';
   const pages = Math.ceil(t.records.length / PER_PAGE);
@@ -692,7 +698,9 @@ for (const t of topics) {
     write(file, `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(t.name)} · الفهرست</title><link rel="canonical" href="${abs}"><meta http-equiv="refresh" content="0;url=${target}"><meta name="robots" content="noindex"></head><body><p><a href="${target}">${esc(t.name)} — تصنيف الموضوعات ISCED-F 2013</a></p></body></html>`);
     topicPages++;
   }
+  if (outOfTime()) sliceExit('topics', TI + 1, topics.length);
 }
+if (TOPIC_START >= 0) secDone('topics');
 let uniPages = 0;
 const UNI_RECS = new Map();
 for (const r of RECS) { const u = canonUni(r.university); if (!UNI_RECS.has(u)) UNI_RECS.set(u, []); UNI_RECS.get(u).push(r); }
@@ -745,7 +753,10 @@ const MORE_SCRIPT = `<script>
   });
 })();
 </script>`;
-for (const [name, meta] of UNI_META) {
+const UNI_ARR = [...UNI_META];
+const UNI_START = secStart('unis');
+if (UNI_START >= 0) for (let UI = UNI_START; UI < UNI_ARR.length; UI++) {
+  const [name, meta] = UNI_ARR[UI];
   const rows = orderRecords(UNI_RECS.get(name) || []);
   const base = meta.url.replace(/\.html$/, '');
   const fileBase = base.replace(/^uni\//, '');
@@ -779,7 +790,9 @@ for (const [name, meta] of UNI_META) {
   write(meta.url, html);
   uniPages++;
   pageUrls.push([meta.url, '0.6']);
+  if (outOfTime()) sliceExit('unis', UI + 1, UNI_ARR.length);
 }
+if (UNI_START >= 0) secDone('unis');
 
 mem('topicpages');
 /* ---------- إعادة تلبيس صفحات السجلات المكتوبة بإيد (book/article/patent) ---------- */
@@ -918,6 +931,27 @@ write('404.html', notFound);
 
 /* ---------- search index (staging → تحقق → promote) ---------- */
 const PAGES_ONLY = process.argv.includes('--pages-only');
+
+// ── تقطيع البناء (البيئة بتقتل أي عملية بعد ~١٠٠ ثانية): مؤشر تقدّم + ميزانية زمنية ──
+const SLICE_S = Number(process.env.SLICE_SECONDS || 0);
+const T_BUILD = Date.now();
+const PROG_F = '/tmp/build-progress.json';
+let PROG = (() => { try { return JSON.parse(fs.readFileSync(PROG_F, 'utf8')); } catch { return {}; } })();
+const saveProg = () => { try { fs.writeFileSync(PROG_F, JSON.stringify(PROG)); } catch (e) {} };
+const outOfTime = () => SLICE_S > 0 && (Date.now() - T_BUILD) / 1000 > SLICE_S;
+const SEC_ORDER = ['topics', 'unis', 'isced'];
+const secStart = sec => {
+  const c = PROG.cursor;
+  if (!c) return 0;
+  const a = SEC_ORDER.indexOf(sec), b = SEC_ORDER.indexOf(c.sec);
+  if (a < b) return -1;
+  if (a === b) return c.i;
+  return 0;
+};
+const secSet = (sec, i) => { PROG.cursor = { sec, i }; saveProg(); };
+const secDone = sec => { PROG.cursor = null; saveProg(); };
+const sliceExit = (sec, i, total) => { secSet(sec, i); console.log('SLICE ' + sec + ' ' + i + '/' + total + ' uptime=' + process.uptime().toFixed(1)); process.exit(0); };
+
 let sd = null;
 if (!PAGES_ONLY) {
 // الفهرس بيتولد في مجلد staging بالكامل، ومايتلمسش المنشور غير بعد ما يتحقق.
@@ -1096,9 +1130,17 @@ try {
 ` + footer('../', 'isced.html');
     write('isced/' + code + '.html', html);
   };
-  for (const b of Object.keys(B).sort()) page(b, B[b], 'b');
-  for (const n of Object.keys(N)) page(n, N[n], 'n');
-  for (const d of Object.keys(D)) page(d, D[d], 'd');
+  const ICODES = [...Object.keys(B).sort().map(c => ['b', c]), ...Object.keys(N).map(c => ['n', c]), ...Object.keys(D).map(c => ['d', c])];
+  const ISCED_START = secStart('isced');
+  const NAMES = { b: B, n: N, d: D };
+  if (ISCED_START >= 0) {
+    for (let II = ISCED_START; II < ICODES.length; II++) {
+      const [kind, code] = ICODES[II];
+      page(code, NAMES[kind][code], kind);
+      if (outOfTime()) sliceExit('isced', II + 1, ICODES.length);
+    }
+    secDone('isced');
+  }
   page('unc', 'غير مصنّف', 'd');
 } catch (e) { console.error('isced pages failed', e.message); }
 
