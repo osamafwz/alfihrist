@@ -11,6 +11,28 @@ import { isUniversityName } from './university-name.mjs';
 import { loadTheses } from './theses-stream.mjs';
 import { loadPrep } from './prep-load.mjs';
 
+// ── تقطيع البناء (البيئة بتقتل أي عملية بعد ~١٠٠ ثانية): مؤشر تقدّم + ميزانية زمنية ──
+const SLICE_S = Number(process.env.SLICE_SECONDS || 0);
+const T_BUILD = Date.now();
+const PROG_F = '/tmp/build-progress.json';
+let PROG = (() => { try { return JSON.parse(fs.readFileSync(PROG_F, 'utf8')); } catch { return {}; } })();
+const saveProg = () => { try { fs.writeFileSync(PROG_F, JSON.stringify(PROG)); } catch (e) {} };
+const outOfTime = () => SLICE_S > 0 && (Date.now() - T_BUILD) / 1000 > SLICE_S;
+const SEC_ORDER = ['topics', 'unis', 'isced'];
+const secStart = sec => {
+  const c = PROG.cursor;
+  if (!c) return 0;
+  const a = SEC_ORDER.indexOf(sec), b = SEC_ORDER.indexOf(c.sec);
+  if (a < b) return -1;
+  if (a === b) return c.i;
+  return 0;
+};
+const secSet = (sec, i) => { PROG.cursor = { sec, i }; saveProg(); };
+const secDone = sec => { PROG.cursor = null; saveProg(); };
+const sliceExit = (sec, i, total) => { secSet(sec, i); console.log('SLICE ' + sec + ' ' + i + '/' + total + ' uptime=' + process.uptime().toFixed(1)); process.exit(0); };
+
+
+
 // رام: البناء بيستهلك ~1.5 جيجا وبيقع بـ OOM لو الحد الافتراضي (1 جيجا). بنعيد تشغيل نفسنا
 // بالفلاج لو مش موجود، عشان ما يتنسيش في أي أمر أو سكربت.
 if (!process.execArgv.some(a => a.startsWith('--max-old-space-size'))) {
@@ -112,7 +134,8 @@ if (USE_PREP) console.log('prep: ' + data.records.length + ' سجل من data/pr
 const topicDefs = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/topics.json'), 'utf8')).topics;
 const RECS = data.records;
 const MEMDBG = !!process.env.MEMDBG;
-const mem = tag => { if (MEMDBG) console.log('MEM ' + tag + ' rss=' + Math.round(process.memoryUsage().rss / 1048576) + 'MB maxRSS=' + Math.round(process.resourceUsage().maxRSS / 1024) + 'MB'); };
+const T0MEM = Date.now();
+const mem = tag => { if (MEMDBG) console.log('MEM ' + tag + ' t=' + ((Date.now() - T0MEM) / 1000).toFixed(1) + 's rss=' + Math.round(process.memoryUsage().rss / 1048576) + 'MB'); };
 mem('load');
 const DIGITAL = [];
 const ART_TOTAL = (() => {
@@ -487,6 +510,7 @@ const ISCED_BCOUNT = b => {
 };
 const TOPIC_REDIRECT = { medicine: '09', education: '01', business: '04', law: '042', engineering: '07', social: '03', literature: '02', psychology: '031', sharia: '022', science: '05', computing: '06', arts: '02', agriculture: '08', sport: '1014', other: '' };
 
+mem('x-before-home');
 /* ---------- home ---------- */
 const arFirst = (a, b) => ((a.language === 'ar' ? 0 : 1) - (b.language === 'ar' ? 0 : 1));
 const latest = (() => {
@@ -679,6 +703,7 @@ const thesisShell = head({
 write('thesis.html', thesisShell.replace('</body>', `<script>${TP_SCRIPT}</script>\n</body>`));
 
 mem('lists');
+mem('x-topics-start');
 /* ---------- topic pages (paginated) ---------- */
 if (secStart('topics') === 0) { fs.rmSync(path.join(ROOT, 'topic'), { recursive: true, force: true }); }
 fs.mkdirSync(path.join(ROOT, 'topic'), { recursive: true });
@@ -686,19 +711,20 @@ let topicPages = 0;
 const pageUrls = [];
 const orderRecords = rows => [...rows].sort((a, b) => arFirst(a, b) || (b.year || 0) - (a.year || 0) || a.title.localeCompare(b.title));
 const TOPIC_START = secStart('topics');
+const TOPIC_START_P = (PROG.cursor && PROG.cursor.sec === 'topics' && PROG.cursor.p) ? PROG.cursor.p : 0;
 if (TOPIC_START >= 0) for (let TI = TOPIC_START; TI < topics.length; TI++) {
   const t = topics[TI];
   // صفحات التخصصات القديمة بقت تحويل على مجال ISCED المقابل (روابط قديمة ما تتكسرش)
   const target = TOPIC_REDIRECT[t.slug] ? `../isced/${TOPIC_REDIRECT[t.slug]}.html` : '../isced.html';
   const pages = Math.ceil(t.records.length / PER_PAGE);
-  for (let p = 1; p <= pages; p++) {
+  for (let p = (TI === TOPIC_START ? TOPIC_START_P : 1); p <= pages; p++) {
     const file = p === 1 ? `topic/${t.slug}.html` : `topic/${t.slug}-${p}.html`;
     const canon = `${BASE}/${file}`;
     const abs = target.replace('../', BASE + '/');
     write(file, `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(t.name)} · الفهرست</title><link rel="canonical" href="${abs}"><meta http-equiv="refresh" content="0;url=${target}"><meta name="robots" content="noindex"></head><body><p><a href="${target}">${esc(t.name)} — تصنيف الموضوعات ISCED-F 2013</a></p></body></html>`);
     topicPages++;
+    if (outOfTime()) { PROG.cursor = { sec: 'topics', i: TI, p: p + 1 }; saveProg(); console.log('SLICE topics topic=' + TI + ' page=' + (p + 1) + '/' + pages + ' uptime=' + process.uptime().toFixed(1)); process.exit(0); }
   }
-  if (outOfTime()) sliceExit('topics', TI + 1, topics.length);
 }
 if (TOPIC_START >= 0) secDone('topics');
 let uniPages = 0;
@@ -816,6 +842,7 @@ for (const [f, c] of [['book.html', 'books.html'], ['article.html', 'articles.ht
   try { if (rechromeStatic(f, c)) console.log('rechromed', f); } catch (e) { console.error('rechrome failed', f, e.message); }
 }
 
+mem('x-topics-index');
 /* ---------- topics index ---------- */
 const topicsHtml = head({
   title: 'التخصصات', desc: `تصفح ${num(RECS.length)} رسالة جامعية بالتخصص: ${topics.slice(0, 6).map(t => t.name).join('، ')}.`,
@@ -832,6 +859,7 @@ const topicsHtml = head({
 ` + footer('');
 write('topics.html', `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>التخصصات · الفهرست</title><link rel="canonical" href="${BASE}/isced.html"><meta http-equiv="refresh" content="0;url=isced.html"><meta name="robots" content="noindex"></head><body><p><a href="isced.html">تصنيف الموضوعات ISCED-F 2013</a></p></body></html>`);
 
+mem('x-uni-index');
 /* ---------- universities index ---------- */
 const universitiesHtml = head({
   title: 'الجامعات', desc: `تصفح ${num(RECS.length)} رسالة جامعية حسب الجامعة: ${num(DIRECTORY_UNIS.length)} جامعة في الفهرست.`,
@@ -853,6 +881,7 @@ const universitiesHtml = head({
 ` + footer('', 'universities.html');
 write('universities.html', universitiesHtml);
 
+mem('x-about');
 /* ---------- about ---------- */
 const aboutHtml = head({
   title: 'عن الفهرست', desc: `عن الفهرست: فهرس مفتوح لـ${num(RECS.length)} رسالة جامعية من ${num(UNIS.length)} جامعة، بروابط مباشرة لملفات الرسائل من المصدر، بدون تسجيل أو دفع.`,
@@ -931,26 +960,6 @@ write('404.html', notFound);
 
 /* ---------- search index (staging → تحقق → promote) ---------- */
 const PAGES_ONLY = process.argv.includes('--pages-only');
-
-// ── تقطيع البناء (البيئة بتقتل أي عملية بعد ~١٠٠ ثانية): مؤشر تقدّم + ميزانية زمنية ──
-const SLICE_S = Number(process.env.SLICE_SECONDS || 0);
-const T_BUILD = Date.now();
-const PROG_F = '/tmp/build-progress.json';
-let PROG = (() => { try { return JSON.parse(fs.readFileSync(PROG_F, 'utf8')); } catch { return {}; } })();
-const saveProg = () => { try { fs.writeFileSync(PROG_F, JSON.stringify(PROG)); } catch (e) {} };
-const outOfTime = () => SLICE_S > 0 && (Date.now() - T_BUILD) / 1000 > SLICE_S;
-const SEC_ORDER = ['topics', 'unis', 'isced'];
-const secStart = sec => {
-  const c = PROG.cursor;
-  if (!c) return 0;
-  const a = SEC_ORDER.indexOf(sec), b = SEC_ORDER.indexOf(c.sec);
-  if (a < b) return -1;
-  if (a === b) return c.i;
-  return 0;
-};
-const secSet = (sec, i) => { PROG.cursor = { sec, i }; saveProg(); };
-const secDone = sec => { PROG.cursor = null; saveProg(); };
-const sliceExit = (sec, i, total) => { secSet(sec, i); console.log('SLICE ' + sec + ' ' + i + '/' + total + ' uptime=' + process.uptime().toFixed(1)); process.exit(0); };
 
 let sd = null;
 if (!PAGES_ONLY) {
