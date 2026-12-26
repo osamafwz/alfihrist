@@ -39,6 +39,26 @@ function rowEl(name, count) {
   return el;
 }
 
+// الصفوف اللي بتيجي من الخادم فيها الاسم في data-n ومفيش نص جواها: بتظهر **فاضية**
+// لحد ما journals.json يوصل (وكانت تفضل فاضية والبحث ميت لو التحميل اتأخر أو فشل).
+// بنكتب الأسماء فورًا بنفس شكل الكارت، وبنستخدمها كقائمة مبدئية للبحث.
+function fillStaticRows() {
+  if (!ml) return 0;
+  const rows = [...ml.querySelectorAll('.mag-row[data-n]')];
+  rows.forEach(row => {
+    if (!row.children.length) {
+      row.innerHTML = cardHtml(row.getAttribute('data-n'), Number(row.getAttribute('data-c')) || 0);
+    }
+  });
+  return rows.length;
+}
+const staticCount = fillStaticRows();
+if (staticCount) {
+  ALL = [...ml.querySelectorAll('.mag-row[data-n]')].map(r => [r.getAttribute('data-n'), Number(r.getAttribute('data-c')) || 0]);
+  VIEW = ALL.slice();
+  shown = staticCount;
+}
+
 function paintCount() {
   if (!rcEl) return;
   const q = qEl ? qEl.value.trim() : '';
@@ -116,14 +136,15 @@ async function init() {
   shown = 0;
   const q0 = new URLSearchParams(location.search).get('q') || '';
   if (q0 && qEl) qEl.value = q0;
-  if (q0) applyFilter(); else appendNext();
+  const cur = (qEl && qEl.value.trim()) || '';
+  if (cur) applyFilter(); else appendNext();
 }
 
 if (moreBtn) moreBtn.addEventListener('click', () => { moreBtn.disabled = true; appendNext(); });
 if (qEl) {
   let t = null;
-  qEl.addEventListener('input', () => { if (!ready) return; clearTimeout(t); t = setTimeout(applyFilter, 180); });
+  qEl.addEventListener('input', () => { clearTimeout(t); t = setTimeout(applyFilter, 180); });
 }
-if (form) form.addEventListener('submit', e => { e.preventDefault(); if (ready) applyFilter(); });
+if (form) form.addEventListener('submit', e => { e.preventDefault(); applyFilter(); });
 
 init();
