@@ -14,6 +14,14 @@ const readGzJSON = p => { try { return JSON.parse(zlib.gunzipSync(fs.readFileSyn
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const trim = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length <= n ? s : s.slice(0, n).replace(/[\s،,.:;]+$/, '') + '…'; };
 const num = n => Number(n || 0).toLocaleString('en-US');
+const JUNK = /^(?:https?:\/\/|www\.)|^(?:للتحميل|اضغط|تحميل|غير\s*محدد|غير\s*معروف|بدون\s*عنوان|untitled|document|pdf|file|download|click\s*here)$/i;
+const goodTitle = t => {
+  const s = String(t || '').trim();
+  if (s.length < 12) return false;
+  if (JUNK.test(s)) return false;
+  if (/^[^\s]+\.[a-z]{2,4}(\/|$)/i.test(s)) return false;   // نطاق/رابط
+  return (s.match(/[\u0600-\u06FFA-Za-z]/g) || []).length >= 8;
+};
 
 const ASSET_V = (() => {
   const files = [];
@@ -93,7 +101,7 @@ const picks = [];
       const copies = Array.isArray(r[15]) ? r[15].length : 0;
       const pdf = r[10] || '';
       const title = String(r[1] || '');
-      if (!pdf || !r[2] || title.length < 12) continue;   // عنوان حقيقي + مؤلف + ملف
+      if (!pdf || !r[2] || !goodTitle(title)) continue;   // عنوان حقيقي + مؤلف + ملف
       const score = copies * 10 + (pdf ? 5 : 0) + (r[2] ? 2 : 0) + (r[3] ? 1 : 0) + (r[5] ? 1 : 0) + (title.length > 30 ? 2 : 0);
       rows.push({ r, score, copies });
     }
@@ -119,7 +127,7 @@ const picks = [];
     if (!f.endsWith('.json')) continue;
     const d = readJSON(path.join(ROOT, 'data/rec', f)) || {};
     for (const [id, r] of Object.entries(d)) {
-      if (!r[15] || !r[2] || !r[5] || !r[6]) continue;
+      if (!r[15] || !r[2] || !r[5] || !r[6] || !goodTitle(r[0])) continue;
       rows.push({ id, r, score: (r[14] ? 2 : 0) + (r[2] ? 2 : 0) + (r[5] ? 1 : 0) + (r[6] ? 1 : 0) + (r[10] ? 1 : 0) });
     }
   }
@@ -148,7 +156,7 @@ const picks = [];
     if (!f.endsWith('.json')) continue;
     const d = readJSON(path.join(ROOT, 'data/art/meta', f)) || [];
     for (const r of d) {
-      if (!r[10] || !r[2] || !r[3] || !r[8] || String(r[1] || '').length < 12) continue;
+      if (!r[10] || !r[2] || !r[3] || !r[8] || !goodTitle(r[1])) continue;
       rows.push({ r, score: (r[14] ? 1 : 0) + (r[2] ? 2 : 0) + (r[3] ? 1 : 0) + (r[8] ? 1 : 0) + (r[4] ? 1 : 0) });
     }
   }
@@ -172,7 +180,7 @@ const picks = [];
     if (!f.endsWith('.json.gz')) continue;
     const d = readGzJSON(path.join(ROOT, 'data/patents/meta', f)) || [];
     for (const r of d) {
-      if (!r[1] || !r[8]) continue;
+      if (!r[1] || !r[8] || !goodTitle(r[1])) continue;
       rows.push({ r, score: (r[9] ? 3 : 0) + (r[2] ? 2 : 0) + (r[3] ? 1 : 0) + (r[4] ? 1 : 0) });
     }
   }
