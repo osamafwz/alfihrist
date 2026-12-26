@@ -64,7 +64,7 @@ function candidates(url) {
 }
 
 // ملفات معروفة إنها مش منشورة مضغوطة: نطلبها عادية من الأول بدل ما نضرب 404 كل مرة
-const PLAIN_ONLY = /(^|\/)data\/books\/ix\/manifest\.json$|(^|\/)data\/isced\.json$/;
+const PLAIN_ONLY = /(^|\/)data\/books\/ix\/manifest\.json$|(^|\/)data\/isced\.json$|(^|\/)data\/stats\.json$/;
 const NO_GZ = new Set();   // مسارات رجّعت 404 مضغوط في نفس الجلسة
 
 async function attemptOnce(url, bust) {
