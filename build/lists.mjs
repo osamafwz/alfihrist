@@ -10,7 +10,7 @@ const ICON_SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const ICON_ARROW = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 const ICON_FB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5v-12Z"/><path d="M8 7h8M8 11h6M8 15h4"/></svg>';
 
-function fbBand(num, unis, repos) {
+function fbBand(num, unis, repos, fields) {
   return `  <div class="fb">
     <div class="fbi">${ICON_FB}</div>
     <div class="fbt">
@@ -20,7 +20,7 @@ function fbBand(num, unis, repos) {
     <div class="fbs">
       <div class="fb-s"><b>${num(unis)}</b><span>جامعة</span></div>
       <div class="fb-s"><b>${num(repos)}</b><span>مستودعًا</span></div>
-      <div class="fb-s"><b>11</b><span>مجالًا</span></div>
+      <div class="fb-s"><b>${num(fields)}</b><span>مجالًا</span></div>
     </div>
   </div>`;
 }
@@ -39,7 +39,9 @@ export function writeListPages(ctx) {
   const patCount = Number(patMf.count || 0);
   const magCount = Array.isArray(journals) ? journals.length : 0;
   const journalNames = Number(artMf.journalCount || 0);
-  const repos = new Set(RECS.map(r => r.source || r.provider).filter(Boolean)).size;
+  const repos = Number(stats.repositories || new Set(RECS.map(r => r.source || r.provider).filter(Boolean)).size);
+  const fields = Number(stats.fields || 11);
+  const pubUnis = Number(stats.universities || UNIS.length);
   const yrs = YEARS.map(v => Number(String(v == null ? '' : v).replace(/[^0-9]/g, '')))
     .filter(n => Number.isFinite(n) && n > 1800 && n < 2100);
   const yrMin = yrs.length ? yrs.reduce((a, b) => (b < a ? b : a)) : 0;
@@ -93,7 +95,7 @@ ${header('', file)}
 <main class="wrap">
 ${searchForm(file, inputId, ph)}
 ${body}
-${fbBand(num, UNIS.length, repos)}
+${fbBand(num, pubUnis, repos, fields)}
 </main>
 ${footer('', file)}`;
 
@@ -127,7 +129,7 @@ ${defaults}
   <div class="more-wrap"><button class="res-more" id="res-more" type="button" style="display:none">المزيد</button></div>
   <nav class="pager" id="res-pager"></nav>`;
 
-  const thesesMeta = [[num(RECS.length), 'سجل'], [num(UNIS.length), 'جامعة'], [num(repos), 'مستودعًا'], [num(LANG_COUNT.ar), 'بالعربية'], [yearRange, 'سنة']];
+  const thesesMeta = [[num(RECS.length), 'سجل'], [num(pubUnis), 'جامعة'], [num(repos), 'مستودعًا'], [num(LANG_COUNT.ar), 'بالعربية'], [yearRange, 'سنة']];
   const thesesPh = 'ابحث بعنوان الرسالة أو الباحث أو المشرف أو الجامعة…';
   const thesesScripts = `<script src="assets/js/loading.js?v=${ASSET_V}"></script>
 <script type="module" src="assets/js/search.js?v=${ASSET_V}"></script>\n<link rel="stylesheet" href="assets/css/isced.css?v=${ASSET_V}">\n<script type="module" src="assets/js/isced-filter.js?v=${ASSET_V}"></script>\n</body>`;

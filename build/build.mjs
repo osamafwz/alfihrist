@@ -402,6 +402,32 @@ ${extra}
 const MARK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5v-12Z"/><path d="M8 7h8M8 11h6M8 15h4"/></svg>';
 const GRAND = () => RECS.length + DIGITAL.length + ART_TOTAL + BOOKS_TOTAL + PATENTS_TOTAL; // المجلات سطر لوحدها، مش في الإجمالي
 const REPO_COUNT = (() => { try { const n = new Set(RECS.map(r => r.source || r.provider).filter(Boolean)).size; return n || 21; } catch (e) { return 21; } })();
+// الأرقام المنشورة: الجامعات من دليل الجامعات المنشور (بدون «غير محددة»)،
+// والمستودعات = اتحاد مصادر الرسائل ومزوّدي الكتب، والمجالات = حقول ISCED العامة.
+const PUB_UNIS = (() => {
+  try {
+    const u = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/uni/index.json'), 'utf8'));
+    return Array.isArray(u) ? u.length : (Number(u.count) || UNIS.length);
+  } catch { return UNIS.length; }
+})();
+const BOOK_PROVIDERS = (() => {
+  try {
+    const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/books/manifest.json'), 'utf8'));
+    return (m.providers || []).map(x => (Array.isArray(x) ? x[0] : x)).filter(Boolean);
+  } catch { return []; }
+})();
+const REPOS = (() => {
+  const all = new Set();
+  for (const r of RECS) { const v = r.source || r.provider; if (v) all.add(String(v).trim()); }
+  for (const v of BOOK_PROVIDERS) all.add(String(v).trim());
+  return all.size || REPO_COUNT;
+})();
+const FIELDS = (() => {
+  try {
+    const ic = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/isced.json'), 'utf8'));
+    return Object.keys((ic.taxonomy || {}).broad || {}).length || 11;
+  } catch { return 11; }
+})();
 const YEAR_RANGE = (() => { const y = YEARS.map(v => Number(String(v).replace(/[^0-9]/g, ''))).filter(n => Number.isFinite(n) && n > 1800 && n < 2100); return y.length ? `${Math.min(...y)}–${Math.max(...y)}` : ''; })();
 
 function header(rel, current) {
@@ -441,7 +467,7 @@ function footerChrome(rel, current = '') {
       <li><a href="${rel}about.html">تحميل من المصدر</a></li>
     </ul></div>
   </div>
-  <div class="fbot"><span>© الفهرست</span>${SHARE_HTML}<span>${num(UNIS.length)} جامعة · ${num(REPO_COUNT)} مستودعًا · 11 مجالًا · آخر تحديث ${BUILD_DATE}</span></div>
+  <div class="fbot"><span>© الفهرست</span>${SHARE_HTML}<span>${num(PUB_UNIS)} جامعة · ${num(REPOS)} مستودعًا · ${num(FIELDS)} مجالًا · آخر تحديث ${BUILD_DATE}</span></div>
 </div></footer>
 <nav class="bbar" aria-label="تنقل الموبايل">
   <a href="${rel}index.html"${current === 'index.html' ? ' class="on"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 11 12 4l8 7v9H4z"/></svg>الرئيسية</a>
@@ -592,7 +618,7 @@ function heroBlock(action, ph, iid) {
 const homeRaw = renderHome({
   ROOT, BASE, SLOGAN, BUILD_DATE, OG_IMAGE, jsonld: homeJson,
   thesesCount: RECS.length, latestTheses: latest, ASSET_V,
-  providers: [...new Set(RECS.map(r => r.source || r.provider).filter(Boolean))], yearRange: YEAR_RANGE,
+  providers: [...new Set([...RECS.map(r => r.source || r.provider).filter(Boolean), ...BOOK_PROVIDERS])], yearRange: YEAR_RANGE,
 });
 // حماية: الرئيسية عندها هيدرها الخاص (app-nav). لو أي غلاف قديم حطّ هيدر الموقع (topbar) فوقها، نشيله
 // عشان ما يطلعش هيدرين. حصل مرة بعد دمج، والموقع حيّ فالأحسن نمنعه من المصدر.
@@ -895,7 +921,7 @@ const topicsHtml = head({
   <h1 class="page-title">تصفح حسب التخصص</h1>
   <p class="page-sub">${num(RECS.length)} رسالة موزعة على ${num(topics.length)} تخصصًا، مأخوذة من الكليات والأقسام والتصنيفات الموجودة في المستودعات نفسها.</p>
   <div class="topics big">${topics.map(t => `<a class="topic" href="${t.url}"><div class="symbol" aria-hidden="true">${t.icon}</div><strong>${esc(t.name)}</strong><small>${num(t.count)} رسالة</small></a>`).join('')}</div>
-  <div class="section-head" style="margin-top:44px"><div><h2>حسب الجامعة</h2><p>${num(UNIS.length)} جامعة ومصدرًا في الفهرست.</p></div><a class="text-link" href="universities.html">كل الجامعات</a></div>
+  <div class="section-head" style="margin-top:44px"><div><h2>حسب الجامعة</h2><p>${num(PUB_UNIS)} جامعة ومصدرًا في الفهرست.</p></div><a class="text-link" href="universities.html">كل الجامعات</a></div>
   <div class="topics big">${UNIS.slice(0, 24).map(([u, n]) => { const m = UNI_META.get(u); return `<a class="topic" href="${encodeURI(m.url)}"><div class="symbol" aria-hidden="true">⌂</div><strong>${esc(trim(u, 34))}</strong><small>${num(n)} رسالة</small></a>`; }).join('')}</div>
 </main>
 ` + footer('');
@@ -926,7 +952,7 @@ write('universities.html', universitiesHtml);
 mem('x-about');
 /* ---------- about ---------- */
 const aboutHtml = head({
-  title: 'عن الفهرست', desc: `عن الفهرست: فهرس مفتوح لـ${num(RECS.length)} رسالة جامعية من ${num(UNIS.length)} جامعة، بروابط مباشرة لملفات الرسائل من المصدر، بدون تسجيل أو دفع.`,
+  title: 'عن الفهرست', desc: `عن الفهرست: فهرس مفتوح لـ${num(RECS.length)} رسالة جامعية من ${num(PUB_UNIS)} جامعة، بروابط مباشرة لملفات الرسائل من المصدر، بدون تسجيل أو دفع.`,
   canonical: `${BASE}/about.html`, rel: '',
 }) + header('', 'about.html') + `
 <div class="phead" style="background:transparent;border:0"><div class="phead-in">
@@ -936,7 +962,7 @@ const aboutHtml = head({
 </div></div>
 <main class="wrap-sm">
   <section class="panel"><h3>ما يوجد في الفهرس</h3>
-    <p class="rec-abs">${num(RECS.length)} سجل رسالة جامعية (ماجستير ودكتوراه) من ${num(UNIS.length)} جامعة عربية، ${num(LANG_COUNT.ar)} بالعربية و${num(LANG_COUNT.en)} بالإنجليزية. كل سجل فيه العنوان والباحث والمشرف والجامعة والكلية والسنة والدرجة واللغة، ورابط مباشر لملف الرسالة في مستودع جامعتها.</p></section>
+    <p class="rec-abs">${num(RECS.length)} سجل رسالة جامعية (ماجستير ودكتوراه) من ${num(PUB_UNIS)} جامعة عربية، ${num(LANG_COUNT.ar)} بالعربية و${num(LANG_COUNT.en)} بالإنجليزية. كل سجل فيه العنوان والباحث والمشرف والجامعة والكلية والسنة والدرجة واللغة، ورابط مباشر لملف الرسالة في مستودع جامعتها.</p></section>
   <section class="panel"><h3>من فين جات البيانات</h3>
     <p class="rec-abs">كل السجلات مسحوبة من مستودعات جامعية مفتوحة الوصول عبر بروتوكول OAI-PMH أو واجهة DSpace العامة، ومن فهرس الرسائل العربية القديم اللي كان بيجمع مستودعات تانية. لا توجد ملفات رسائل مستضافة هنا: زرار «تحميل PDF» بيوديك للملف عند الجامعة، والملف هناك على مسؤولية المستودع الأصلي.</p></section>
   <section class="panel"><h3>التخصصات</h3>
@@ -945,7 +971,7 @@ const aboutHtml = head({
     <p class="rec-abs">البحث بيشتغل في المتصفح نفسه على فهرس مبني مسبقًا، بيفهم التشكيل والهمزات والتاء المربوطة والألف المقصورة، وبيدور في العنوان والموضوعات والباحث والمشرف والجامعة والكلية والسنة، عربي وإنجليزي، من غير تسجيل ولا إعلانات. الفلاتر كلها بتتحفظ في الرابط، فتقدر تشارك نتيجة بحث أو ترجع ليها بعدين.</p></section>
   <div class="fb"><div class="fbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5v-12Z"/><path d="M8 7h8M8 11h6M8 15h4"/></svg></div>
     <div class="fbt"><h3 data-site="callout.title" data-el="site.callout-title" data-el-name="عنوان بلوك الفهارس">الفهرست لا يستضيف الملفات</h3><p data-site="callout.text" data-el="site.callout-text" data-el-name="نص بلوك الفهارس">الملف يُفتح دائماً عند مصدره. بلا تسجيل، بلا إعلانات، وبلا بيع للبيانات.</p></div>
-    <div class="fbs"><div class="fb-s"><b>${num(UNIS.length)}</b><span>جامعة</span></div><div class="fb-s"><b>11</b><span>مجالًا</span></div><div class="fb-s"><b>5</b><span>عائلات</span></div></div></div>
+    <div class="fbs"><div class="fb-s"><b>${num(PUB_UNIS)}</b><span>جامعة</span></div><div class="fb-s"><b>${num(FIELDS)}</b><span>مجالًا</span></div><div class="fb-s"><b>5</b><span>عائلات</span></div></div></div>
 </main>
 ` + footer('', 'about.html');
 write('about.html', aboutHtml);
@@ -994,7 +1020,7 @@ const notFound = head({
   <div class="fb" style="margin-top:26px">
     <div class="fbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4M12 17h.01"/></svg></div>
     <div class="fbt"><h3>هل كنت تبحث عن سجل؟</h3><p>استخدم خانة البحث في الصفحة الرئيسية، أو تصفح العائلات الخمس من شريط التنقل بالأعلى.</p></div>
-    <div class="fbs"><div class="fb-s"><b>5</b><span>عائلات</span></div><div class="fb-s"><b>11</b><span>مجالًا</span></div><div class="fb-s"><b>${num(UNIS.length)}</b><span>جامعة</span></div></div>
+    <div class="fbs"><div class="fb-s"><b>5</b><span>عائلات</span></div><div class="fb-s"><b>${num(FIELDS)}</b><span>مجالًا</span></div><div class="fb-s"><b>${num(PUB_UNIS)}</b><span>جامعة</span></div></div>
   </div>
 </main>
 ` + footer('');
@@ -1203,7 +1229,7 @@ catch (e) { console.error('gz-data فشل: ' + e.message); }
 fs.writeFileSync(path.join(ROOT, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${BASE}/sitemap.xml\n`);
 
 console.log(JSON.stringify({
-  records: RECS.length, theses: thesisCount, topics: topics.length, topicPages, uniPages, universities: UNIS.length,
+  records: RECS.length, theses: thesisCount, topics: topics.length, topicPages, uniPages, universities: PUB_UNIS,
   ...(sd ? {
     idxFiles: sd.keys.length, splits: sd.split.length, idxMB: +(sd.indexBytes / 1048576).toFixed(1),
     maxShardKB: +(sd.maxShard / 1024).toFixed(0), maxKey: sd.maxKey,
@@ -1222,7 +1248,9 @@ try {
     patents: PATENTS_TOTAL,
     magazines: MAG_TOTAL,
     languages: LANG_COUNT,
-    universities: UNIS.length,
+    universities: PUB_UNIS,
+    repositories: REPOS,
+    fields: FIELDS,
     topics: topics.length,
     updated: new Date().toISOString().slice(0, 10)
   }, null, 1));
