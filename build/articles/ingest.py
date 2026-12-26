@@ -332,7 +332,8 @@ def manifest(recs, shards, stats):
         'languages': langs,
         'years': dict(sorted(years.items())),
         'journals': [[k, v] for k, v in top],
-        'journalCount': len(journals),
+        'journalCount': (len(json.load(open(os.path.join(ART, 'journals.json'), encoding='utf-8')))
+                          if os.path.exists(os.path.join(ART, 'journals.json')) else len(journals)),
         'latest': [[r[0], r[1], r[2], r[3], r[8], 1 if r[10] else 0, shard_of(r[0]), r[10]] for r in latest],
         'batches': stats.get('batches', []),
     }
