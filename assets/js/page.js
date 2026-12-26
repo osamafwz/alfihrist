@@ -248,3 +248,32 @@ document.addEventListener('click', function (e) {
   }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', uniList); else uniList();
+
+// رقم الجامعات في الرئيسية مكتوب في HTML من الباني (3,456) بينما stats.json فيه universities = 3,455.
+// بنكتبه من data/stats.json عشان يبقى مصدر واحد للأرقام (نفس قاعدة باقي الصفحات).
+(function () {
+  var targets = [];
+  document.querySelectorAll('.fam-sub').forEach(function (el) {
+    if (/جامعة/.test(el.textContent)) targets.push(el);
+  });
+  document.querySelectorAll('.fb-s').forEach(function (el) {
+    var l = el.querySelector('span'), b = el.querySelector('b');
+    if (l && b && /^\s*جامعة\s*$/.test(l.textContent)) targets.push(b);
+  });
+  document.querySelectorAll('.fbot span').forEach(function (el) {
+    if (/جامعة/.test(el.textContent)) targets.push(el);
+  });
+  if (!targets.length) return;
+  fetch('data/stats.json', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (s) {
+      var u = s && Number(s.universities);
+      if (!u) return;
+      var txt = u.toLocaleString('en-US');
+      targets.forEach(function (el) {
+        if (el.tagName === 'B') { el.textContent = txt; return; }
+        el.textContent = el.textContent.replace(/[\d,]+(?=\s*جامعة)/, txt);
+      });
+    })
+    .catch(function () {});
+})();
