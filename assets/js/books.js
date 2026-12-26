@@ -190,9 +190,11 @@ function render() {
   const copies = rows.reduce((n, b) => n + ((b.copies && b.copies.length) || 1), 0);
   const fac = state.facet ? '<div class="facet-note">لا توجد نتائج حرفية — هذه كتب مرتبطة بـ«' + esc(state.facet.label) + '»: ' + esc(state.facet.terms.join(' · ')) + '</div>' : '';
   // لو حساب الأعمال رجّع صفر وعندنا صفوف معروضة، نعتمد عدد الصفوف — مايصحّش نقول «0» وفي نتائج على الشاشة
-  const worksN = state.mode === 'latest' ? rows.length : (state.worksTotal || rows.length);
-  const copiesN = state.mode === 'latest' ? copies : (state.matchTotal || copies);
-  const rcTxt = (state.mode === 'latest'
+  const worksN = (state.mode === 'latest' || state.mode === 'topic') ? rows.length : (state.worksTotal || rows.length);
+  const copiesN = (state.mode === 'latest' || state.mode === 'topic') ? copies : (state.matchTotal || copies);
+  const rcTxt = (state.mode === 'topic'
+    ? 'عرض ' + rows.length + ' كتابًا من تصنيف ' + esc(state.topicLabel || '') + ' · إجمالي ' + nf(state.topicTotal || rows.length) + ' كتاب'
+    : state.mode === 'latest'
     ? 'عرض ' + rows.length + ' كتابًا عشوائيًا من إجمالي ' + nf(total) + ' كتاب'
     : (worksN
       ? 'عدد الكتب المطابقة: ' + phrase(worksN, ['كتاب واحد', 'كتابان', 'كتب', 'كتاب'])
@@ -340,24 +342,32 @@ function shuffled(a, n) {
 async function latest() {
   const tv0 = $('topic') && $('topic').value;
   if (tv0) {
-    // فلتر التصنيف: أكواد الكتب ٤ أرقام (0111، 0314…)، فالفلتر بالبادئة + خريطة idmap
+    // فلتر التصنيف: بدل ما ننزّل خريطة المعرّفات كاملة (١٨٫٩ ميجا على الموبايل)،
+    // بنقرا ملف التصنيف نفسه — ٢٠–٢٥ كيلو مضغوط — اللي فيه صفوف الكتب بالعنوان والمصدر والرابط.
     let rs = [];
+    let topicTotal = 0;
     try {
-      const bmap = await loadJSON('data/isced/bmap.json') || {};
-      const ids = Object.keys(bmap).filter(id => String(bmap[id]).startsWith(tv0));
-      if (ids.length) {
-        const idmap = await loadJSON(BASE + 'idmap.json') || {};
-        const refs = ids.map(id => idmap[id]).filter(Boolean).map(v => String(v).split(':'));
-        const recs = await records(refs);
-        const pv0 = $('provider').value, lv0 = $('lang').value;
-        rs = recs.filter(r => (!pv0 || r.provider === pv0) && (!lv0 || r.language === lv0));
-      }
+      const head = await loadJSON('data/isced/' + encodeURIComponent(tv0) + '.json');
+      const rows0 = Array.isArray(head) ? head : (head && head.rows) || [];
+      topicTotal = (head && head.count && head.count.b) || 0;
+      const pv0 = $('provider').value;
+      rs = rows0.filter(r => Array.isArray(r) && r[0] === 'b').map(r => fixTitle({
+        id: r[1], title: r[2] || '', author: r[4] || '', publisher: r[6] || r[3] || '',
+        place: '', date: r[5] || '', language: '', pages: '', subject: '',
+        handle: r[7] || '', pdfLo: r[7] || '', pdfHi: r[7] || '',
+        provider: r[3] || '', sizes: '', fileKind: ''
+      })).filter(r => !pv0 || r.provider === pv0);
     } catch (e) { rs = []; }
+    const tpEl = $('topic');
+    state.mode = 'topic';
+    state.topicTotal = topicTotal || rs.length;
+    state.topicLabel = tpEl && tpEl.selectedIndex >= 0 ? (tpEl.options[tpEl.selectedIndex].text || tv0) : tv0;
     state.pool = rs; state.poolIdx = 0; state.shardNext = 256;
     state.rows = rs.slice(0, 20); state.poolIdx = state.rows.length;
     state.page = Math.max(PAGE, state.rows.length); render(); return;
   }
   const pv = $('provider').value, lv = $('lang').value;
+  state.mode = 'latest';   // رجعنا من فلتر التصنيف: العدّاد يرجع لصيغة «عرض عشوائي»
   // «المزيد»: نحتفظ بمخزون كامل (مانيفست + شاردات) ونعرض ٢٠ في المرة
   const latestArr = arrOf(state.mf.latest);
   const allRaw = shuffled(latestArr, latestArr.length).map(r => ({
