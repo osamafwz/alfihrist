@@ -110,27 +110,52 @@ def main():
         print(res.stderr[:400], file=sys.stderr)
         sys.exit(1)
 
+    # شظايا كبيرة (زي كل الكلمات اللي بتبدأ بـ«ال») بتتقسم لمفاتيح أطول لحد ٥٠ كيلو،
+    # والمانيفست بيقول للعميل أي مفتاح بيتقسم وعلى أي طول (زي مانيفست البحث الرئيسي).
+    LIMIT = 50 * 1024
+    SPLIT = []
+    files = postings = 0
+
+    def write_group(key, obj):
+        nonlocal files
+        payload = json.dumps(obj, ensure_ascii=False, separators=(',', ':'))
+        size = len(payload.encode('utf-8'))
+        if size <= LIMIT or len(key) >= 8:
+            with open(os.path.join(IX, shard_file(key) + '.json'), 'w', encoding='utf-8') as o:
+                o.write(payload)
+            files += 1
+            return
+        depth = len(key) + 1
+        parts = {}
+        for tok, pl in obj.items():
+            k = tok[:depth] if len(tok) > len(key) else tok
+            parts.setdefault(k, {})[tok] = pl
+        if len(parts) <= 1:
+            # مفيش تقسيم ممكن (كل الكلمات بنفس طول المفتاح) — بنكتبها زي ما هي
+            with open(os.path.join(IX, shard_file(key) + '.json'), 'w', encoding='utf-8') as o:
+                o.write(payload)
+            files += 1
+            return
+        SPLIT.append([key, depth])
+        for k, sub in parts.items():
+            write_group(k, sub)
+
     cur_key = None
     cur = {}
-    files = postings = 0
     with open(tmp, encoding='utf-8') as f:
         for line in f:
             key, tok, s, i, m = line.rstrip('\n').split('\t')
             if key != cur_key:
                 if cur_key is not None:
-                    with open(os.path.join(IX, shard_file(cur_key) + '.json'), 'w', encoding='utf-8') as o:
-                        json.dump(cur, o, ensure_ascii=False, separators=(',', ':'))
-                    files += 1
+                    write_group(cur_key, cur)
                 cur_key, cur = key, {}
             cur.setdefault(tok, []).append([s, int(i), int(m)])
             postings += 1
     if cur_key is not None:
-        with open(os.path.join(IX, shard_file(cur_key) + '.json'), 'w', encoding='utf-8') as o:
-            json.dump(cur, o, ensure_ascii=False, separators=(',', ':'))
-        files += 1
+        write_group(cur_key, cur)
     os.remove(tmp)
 
-    mf = {'count': nrec, 'files': files, 'postings': postings, 'updated': '2026-12-14'}
+    mf = {'count': nrec, 'files': files, 'postings': postings, 'split': SPLIT, 'updated': '2026-12-14'}
     with open(os.path.join(IX, 'manifest.json'), 'w', encoding='utf-8') as o:
         json.dump(mf, o, ensure_ascii=False, separators=(',', ':'))
     print(json.dumps(mf, ensure_ascii=False))
