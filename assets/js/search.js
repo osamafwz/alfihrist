@@ -234,7 +234,9 @@ async function runSearch(q) {
   const masks = res.masks;
   const cand = res.cand;
   // أي شظية مطلوبة ما وصلتش: الصفر بعدها مش «مفيش نتائج» — دي مشكلة تحميل.
-  const anyShardMissing = [...keys].some(k => !buckets[k]);
+  // بس لو المفتاح مش موجود أصلًا في مانيفست الفهرس، يبقى الكلمة مش في الداتا: «لا نتائج» صح.
+  const manKeys = new Set((state.manifest && state.manifest.keys) || []);
+  const anyShardMissing = [...keys].some(k => !buckets[k] && (manKeys.size === 0 || manKeys.has(k)));
   const shardFailed = shardFailedBase || (ovPending && !ovOk) || anyShardMissing;
   if (!cand.size) {
     // الصفر هنا سببه فشل تحميل جزء من الفهرس: نقول «تعذّر البحث» بصراحة
