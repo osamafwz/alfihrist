@@ -29,6 +29,9 @@ const OUT = path.resolve(ROOT, opt('--out', 'search'));
 // (كانت بتسبب فهرس أقل من الصفحة بـ2,414 سجل — رسائل موجودة ومش قابلة للبحث).
 // نفس قاعدة prep.mjs: الرسائل اللي ملفها «فصل مش رسالة كاملة» بتترمي من الصفحة،
 // فلازم تترمي من الفهرس كمان عشان العدّادين يتساووا بالحرف.
+// سجل عنوانه فاضي أو «غير محدد» ما يدخلش فهرس البحث (يفضل في البيانات) — بيزعّل الزائر في النتايج
+const BAD_TITLES = new Set(['', 'غير محدد', 'غير معروف', 'بدون عنوان']);
+const badTitle = r => BAD_TITLES.has(String((r && r.title) || '').replace(/\u0640/g, '').trim());
 const DROP_IDS = (() => {
   try { return new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/removed-chapter-only.json'), 'utf8'))); } catch (e) { return new Set(); }
 })();
@@ -189,7 +192,7 @@ const topicCount = new Map();
 const years = new Set();
 let total = 0;
 await streamTheses(MASTER, r => {
-  if (r.id && DROP_IDS.has(r.id)) return;
+  if (r.id && (DROP_IDS.has(r.id) || badTitle(r))) return;
   total++;
   const u = r.university || 'غير محددة';
   const k = uniKey(u);
@@ -209,7 +212,7 @@ const canonUni = u => canon.get(u || 'غير محددة') || (u || 'غير مح�
 variants.clear();
 const uniCount = new Map();
 await streamTheses(MASTER, r => {
-  if (r.id && DROP_IDS.has(r.id)) return;
+  if (r.id && (DROP_IDS.has(r.id) || badTitle(r))) return;
   const u = canonUni(r.university);
   uniCount.set(u, (uniCount.get(u) || 0) + 1);
 });
@@ -254,7 +257,7 @@ const flush = () => {
 };
 let i = 0;
 await streamTheses(MASTER, r => {
-  if (r.id && DROP_IDS.has(r.id)) return;
+  if (r.id && (DROP_IDS.has(r.id) || badTitle(r))) return;
   const id = i;
   if (doIdx) {
     bitsLines.push(id + '\t' + docBitsOf(r));
