@@ -338,7 +338,8 @@ async function latest() {
   }
   const pv = $('provider').value, lv = $('lang').value;
   // «المزيد»: نحتفظ بمخزون كامل (مانيفست + شاردات) ونعرض ٢٠ في المرة
-  const all = shuffled(state.mf.latest || [], (state.mf.latest || []).length).map(r => ({
+  const latestArr = arrOf(state.mf.latest);
+  const all = shuffled(latestArr, latestArr.length).map(r => ({
     id: r[0], title: r[1], author: r[2], date: r[3] || '', language: r[4] || '',
     pages: r[5] || '', hasPdf: r[6] || 0, provider: r[7] || '', shard: r[8]
   }));
@@ -348,22 +349,32 @@ async function latest() {
   state.rows = await filterByTopic(rows); state.page = Math.max(PAGE, state.rows.length); render();
 }
 
+// المانيفست ممكن ييجي أزواج [اسم، عدد] أو كائن {اسم: عدد} أو رقم — بنقبل الحالات كلها ومانكسرش الصفحة
+function pairsOf(v) {
+  if (Array.isArray(v)) return v.filter(x => Array.isArray(x) && x.length >= 2);
+  if (v && typeof v === 'object') return Object.entries(v);
+  return [];
+}
+const arrOf = v => (Array.isArray(v) ? v : []);
+
 async function init() {
   state.mf = await loadJSON(BASE + 'manifest.json');
+  // محاولة تانية: أثناء نشر الصفحات المانيفست بيرجع 404/503 لحظي، ومن غير المحاولة دي الصفحة تفضل فاضية
+  if (!state.mf) { await new Promise(r => setTimeout(r, 1500)); state.mf = await loadJSON(BASE + 'manifest.json', 'r' + Date.now()); }
   if (!state.mf) { $('rescount').textContent = 'تعذر تحميل بيانات الكتب.'; return; }
   // معلومات تقسيم الشظايا في manifest فهرس البحث (ix/manifest.json) مش في manifest الكتب
-  if (!state.mf.split || !state.mf.split.length) {
+  const mfSplit = arrOf(state.mf.split);
+  if (!mfSplit.length) {
     try {
       const ixmf = await loadJSON(BASE + 'ix/manifest.json');
-      if (ixmf && ixmf.split && ixmf.split.length) state.split = ixmf.split;
-      else state.split = state.mf.split || [];
-    } catch (e) { state.split = state.mf.split || []; }
-  } else state.split = state.mf.split;
-  for (const [name, n] of (state.mf.providers || [])) {
+      state.split = ixmf && arrOf(ixmf.split).length ? arrOf(ixmf.split) : mfSplit;
+    } catch (e) { state.split = mfSplit; }
+  } else state.split = mfSplit;
+  for (const [name, n] of pairsOf(state.mf.providers)) {
     const o = document.createElement('option'); o.value = name; o.textContent = name + ' (' + n + ')';
     $('provider').appendChild(o);
   }
-  for (const [name, n] of (state.mf.languages || [])) {
+  for (const [name, n] of pairsOf(state.mf.languages)) {
     const o = document.createElement('option'); o.value = name; o.textContent = name + ' (' + n + ')';
     $('lang').appendChild(o);
   }

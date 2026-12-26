@@ -282,7 +282,13 @@ async function init() {
     yrEl.appendChild(o);
   }
   if (jsEl && jsEl.options[0]) jsEl.options[0].textContent = 'كل المجلات (' + (state.mf.journalCount || 0).toLocaleString('en-US') + ')';
-  for (const [j, c] of (state.mf.journals || [])) {
+  // journals ممكن تيجي قائمة أزواج [اسم، عدد]، وممكن تيجي رقمًا في بعض نسخ المانيفست.
+  // أي شكل غير القائمة كان بيرمي "is not iterable" ويوقف الصفحة قبل تحميل أي مقال.
+  const jl = Array.isArray(state.mf.journals) ? state.mf.journals : [];
+  for (const pair of jl) {
+    if (!Array.isArray(pair) || !pair.length) continue;
+    const j = pair[0], c = Number(pair[1] || 0);
+    if (j == null || j === '') continue;
     const o = document.createElement('option'); o.value = j; o.textContent = j + ' (' + c.toLocaleString('en-US') + ')';
     jsEl.appendChild(o);
   }
