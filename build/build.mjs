@@ -815,7 +815,7 @@ if (UNI_START >= 0) for (let UI = UNI_START; UI < UNI_ARR.length; UI++) {
   <p style="margin-top:26px"><a class="btn bg bsm" href="../universities.html">كل الجامعات</a></p>
 </main>
 ` + footer('../', 'universities.html') + MORE_SCRIPT;
-  UNI_INDEX.push([name, rows.length, fileBase, span]);
+  if (!['غير محددة', 'غير محدد', ''].includes(String(name).trim())) UNI_INDEX.push([name, rows.length, fileBase, span]);
   // صفحات الجامعات بقت صفحة واحدة universities.html بتقرا JSON — مفيش ٢٠٤ ألف ملف HTML
   if (process.env.UNI_HTML === '1') { write(meta.url, html); uniPages++; pageUrls.push([meta.url, '0.6']); }
   if (outOfTime()) sliceExit('unis', UI + 1, UNI_ARR.length);
