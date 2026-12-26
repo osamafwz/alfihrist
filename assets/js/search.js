@@ -1,5 +1,5 @@
 import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=fbc89165ab';
-import { loadJSON } from './gz.js';
+import { loadJSON, loadJSONQuick } from './gz.js';
 import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=fbc89165ab';
 import { thesisCard } from './rcard.js?v=fbc89165ab';
 
@@ -62,9 +62,9 @@ const cardShardOf = id => Math.floor(Number(id) / (state.cardsPer || 64));
 // 1,200 شظية × ~23 كيلو ≈ 27 ميجا كحد أقصى، وبعدها بنقفل الأقدم.
 const SHARD_CACHE = new Map();
 const SHARD_MAX = 1200;
-async function shardCached(path) {
+async function shardCached(path, quick) {
   if (SHARD_CACHE.has(path)) { const v = SHARD_CACHE.get(path); SHARD_CACHE.delete(path); SHARD_CACHE.set(path, v); return v; }
-  const j = await loadJSON(path);
+  const j = quick ? await loadJSONQuick(path, 20000) : await loadJSON(path);
   if (j) {
     SHARD_CACHE.set(path, j);
     if (SHARD_CACHE.size > SHARD_MAX) SHARD_CACHE.delete(SHARD_CACHE.keys().next().value);
@@ -72,13 +72,14 @@ async function shardCached(path) {
   return j;
 }
 
-async function ensureDocs(ids) {
+async function ensureDocs(ids, onShard) {
   if (state.cards) {
     const need = new Set(ids.map(cardShardOf).filter(n => !state.docMap['c' + n]));
     await Promise.all([...need].map(async n => {
-      const j = await shardCached('search/cards/' + n + '.json');
+      const j = await shardCached('search/cards/' + n + '.json', true);
       state.docMap['c' + n] = true;
       if (j) Object.assign(state.docMap, j);
+      if (onShard) { try { onShard(); } catch (e) {} }
     }));
     // لو شظية كروت ناقصة، نرجع للمسار القديم للسجلات اللي لسه مش موجودة
     const miss = ids.filter(id => !state.docMap[id] && !state.docMap[String(id)]);
@@ -283,9 +284,8 @@ async function runSearch(q) {
 async function applyPhraseBoost() {
   const qn = norm(state.q).trim();
   if (!qn || state.toks.length < 2) return;
-  const slice = state.cand.slice(0, 400);
-  const shards = new Set(slice.map(c => docShardOf(c.d)));
-  const subset = shards.size > 100 ? slice.slice(0, 100) : slice;
+  // تعزيز العبارة محتاج شظايا كروت: نحدّه بأول صفحة، عشان ما نستناش عشرات الشظايا قبل أي رسم
+  const subset = state.cand.slice(0, Math.max(20, state.per || 20));
   await ensureDocs(subset.map(c => c.d));
   for (const c of state.cand) {
     const doc = state.docMap[c.d];
@@ -409,7 +409,18 @@ async function renderResults() {
   const listNow = $('#res-list');
   if (listNow) listNow.innerHTML = '<li class="res-empty res-loading"><strong>جارٍ تجهيز النتائج…</strong>'
     + '<span>بنجهّز السجلات المطابقة للفلتر.</span></li>';
-  await ensureDocs(slice.map(r => r.d));
+  // رسم تدريجي: الكروت اللي وصلت شظيتها تظهر فورًا، بدل ما نستنى آخر شظية
+  let progT = null;
+  const paintNow = () => {
+    if (rseq !== state.rseq) return;
+    const l0 = $('#res-list');
+    if (!l0) return;
+    const h0 = slice.map(r => { const rec = state.docMap[r.d]; return rec ? thesisCard(rec, wordsHighlight(rec[0], state.toks)) : ''; }).join('');
+    if (h0) l0.innerHTML = h0;
+  };
+  const paintSoon = () => { clearTimeout(progT); progT = setTimeout(paintNow, 60); };
+  await ensureDocs(slice.map(r => r.d), paintSoon);
+  clearTimeout(progT);
   if (rseq !== state.rseq) return;   // رسم أحدث بدأ — ما نكتبش نتيجة قديمة
   renderGroups(state.q);
   if (document.body.classList.contains('home') && state.q.trim()) {
