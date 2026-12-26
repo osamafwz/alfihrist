@@ -53,7 +53,9 @@ async function gunzip(res) {
 
 // شاردات المقالات (abs/meta/ix/f) بقت على موقع بيانات مستقل؛ أي مسار منها بيتحوّل تلقائيًا
 const DATA_HOST = 'https://osamafwz.github.io/alfihrist-data/';
-const MOVED = ['data/art/abs/', 'data/art/meta/', 'data/art/ix/', 'data/art/f/', 'search/idx/', 'search/cards/', 'search/docs/'];
+// كل مسارات فهرس البحث بقت على موقع البيانات: الموقع الرئيسي عنده نسخة قديمة
+// (516,395 سجل / 8,069 شظية) بينما الصح 520,869 / 8,139، والكروت ٥١٩ ميجا مستحيل تتدفع في الريبو الرئيسي.
+const MOVED = ['data/art/abs/', 'data/art/meta/', 'data/art/ix/', 'data/art/f/', 'search/'];
 function candidates(url) {
   for (const m of MOVED) {
     if (url.indexOf(m) === 0) return [DATA_HOST + url, url];
