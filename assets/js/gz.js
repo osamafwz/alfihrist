@@ -103,4 +103,20 @@ export function loadJSON(url, bust) {
   return p;
 }
 
+// شظايا الكروت: طلب واحد بمهلة واسعة، من غير إعادة محاولة.
+// الشظايا منشورة مضغوطة بس (الملف العادي مش موجود)، فالسقوط عليه كان بيضيّع وقت في 404.
+export function loadJSONQuick(url, ms) {
+  const wait = ms || 20000;
+  return withTimeout((async () => {
+    for (const base of candidates(url)) {
+      const gzRes = await fetchRes(base + '.gz', wait);
+      if (gzRes && gzRes.ok) {
+        const txt = await gunzip(gzRes);
+        if (txt != null) { try { return JSON.parse(txt); } catch (e) {} }
+      }
+    }
+    return null;
+  })(), wait + 2000);
+}
+
 export const supportsGzip = typeof DecompressionStream !== 'undefined';
