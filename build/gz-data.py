@@ -8,7 +8,7 @@
 import glob, gzip, os, shutil, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DIRS = ['data/isced', 'data/books/meta', 'data/art/meta', 'data/home', 'data/list', 'data/uni1']
+DIRS = ['data/isced', 'data/books/meta', 'data/art/meta', 'data/art/ix', 'data/home', 'data/list', 'data/uni1']
 FILES = ['data/stats.json', 'data/grand_total.json', 'data/topics.json',
          'data/books/manifest.json', 'data/art/manifest.json', 'data/patents/manifest.json',
          'data/books/ix/manifest.json', 'data/art/ix/manifest.json', 'search/manifest.json']
