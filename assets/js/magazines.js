@@ -25,7 +25,7 @@ let ready = false;
 function cardHtml(name, count) {
   return '<div class="ctop"><h4 class="ct"><bdi class="mag-name">' + escHtml(name) + '</bdi></h4>'
     + '<div class="badges"><span class="b b-type">مجلة</span></div></div>'
-    + (count ? '<div class="cm"><span class="mag-count">' + escHtml(count) + ' مقالة</span></div>' : '')
+    + (count ? '<div class="cm"><span class="mag-count">' + nf(count) + ' مقالة</span></div>' : '')
     + '<div class="cf"><span class="cs"></span><div class="ca"><a class="mb dl" href="articles.html?journal='
     + encodeURIComponent(name) + '">عرض المقالات</a></div></div>';
 }
