@@ -483,8 +483,16 @@ async function renderResults() {
       + (rows.length > slice.length ? ' — المعروض ' + slice.length.toLocaleString('en-US') : '')
     : 'لا نتائج لـ <span class="q">«' + esc(state.q.trim()) + '»</span>';
   // حتى لو الرسم اتقطع بعد كده، العدّاد يتصحح من الكروت اللي على الشاشة في الإطار اللي بعده
-  requestAnimationFrame(() => { try { paintShown(); } catch (e) {} });
-  setTimeout(() => { try { paintShown(); } catch (e) {} }, 1500);
+  // تصحيح مستمر لمدة ١٢ ثانية بعد كل بحث: أي رسم متأخر بيتصحح تلقائيًا، والعدّاد مايفضلش رقم قديم
+  try {
+    if (state.shownTimer) clearInterval(state.shownTimer);
+    let ticks = 0;
+    state.shownTimer = setInterval(() => {
+      ticks++;
+      try { paintShown(); } catch (e) {}
+      if (ticks > 17) { clearInterval(state.shownTimer); state.shownTimer = null; }
+    }, 700);
+  } catch (e) {}
   const rtEl = $('#res-time');
   if (rtEl) rtEl.textContent = (ms / 1000).toFixed(2) + ' ث';
   window.__thesCounts = { q: state.q, total: rows.length,
