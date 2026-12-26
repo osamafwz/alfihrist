@@ -54,4 +54,13 @@ console.log(`shard check ok: ${shards.length} شارد · count=${count} · كل
   if (pageTheses) console.log(`theses: page=${pageTheses} prep=${prepTheses} isced=${iscTheses}`);
   if (bad.length) console.error('CONSISTENCY WARN: ' + bad.join(' | ') + ` (isced theses=${iscTheses} articles=${iscArt} grand=${grand})`);
   else console.log(`consistency ok: books=${mfBooks} isced=${iscBooks} grand=${grand}`);
+
+  // كل .json ونسخته .gz لازم يكونوا نفس المحتوى: المتصفح بياخد .gz في مسارات كتير،
+  // فأي .gz قديم = أرقام غلط على الموقع حتى لو الـ.json محدّث. البناء يفشل لو فيه اختلاف.
+  try {
+    execFileSync('python3', [path.join(ROOT, 'build', 'check-gz-pairs.py')], { stdio: 'inherit' });
+  } catch (e) {
+    console.error('gz pairs: فيه .gz مخالف لملفه .json — البناء متوقف. شغّل: python3 build/check-gz-pairs.py --fix');
+    process.exit(1);
+  }
 }
