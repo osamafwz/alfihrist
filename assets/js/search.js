@@ -72,17 +72,37 @@ async function shardCached(path, quick) {
   return j;
 }
 
+// شظية فشلت (مهلة أو 404 لحظي) ما تتعلّمش «تمّت» — وإلا السجلات بتاعتها تضيع للأبد
+// وكانت الفلترة بتعرض عدّاد كامل وكروت ناقصة (٣ من ٢٠).
+async function loadCardShard(n, onShard) {
+  const key = 'c' + n;
+  if (state.docMap[key]) return;
+  let j = await shardCached('search/cards/' + n + '.json', true);
+  if (!j) { j = await shardCached('search/cards/' + n + '.json', true); }   // محاولة تانية
+  if (j) { state.docMap[key] = true; Object.assign(state.docMap, j); if (onShard) { try { onShard(); } catch (e) {} } }
+}
+
+async function loadDocShard(n) {
+  const key = 's' + n;
+  if (state.docMap[key]) return;
+  let j = await shardCached('search/docs/' + n + '.json');
+  if (!j) { j = await shardCached('search/docs/' + n + '.json'); }
+  if (j) { state.docMap[key] = true; Object.assign(state.docMap, j); }
+}
+
+const missingOf = ids => ids.filter(id => !state.docMap[id] && !state.docMap[String(id)]);
+
 async function ensureDocs(ids, onShard) {
   if (state.cards) {
     const need = new Set(ids.map(cardShardOf).filter(n => !state.docMap['c' + n]));
-    await Promise.all([...need].map(async n => {
-      const j = await shardCached('search/cards/' + n + '.json', true);
-      state.docMap['c' + n] = true;
-      if (j) Object.assign(state.docMap, j);
-      if (onShard) { try { onShard(); } catch (e) {} }
-    }));
-    // لو شظية كروت ناقصة، نرجع للمسار القديم للسجلات اللي لسه مش موجودة
-    const miss = ids.filter(id => !state.docMap[id] && !state.docMap[String(id)]);
+    await Promise.all([...need].map(n => loadCardShard(n, onShard)));
+    // الشظايا اللي فشلت: محاولة تانية بعد ما الباقي خلص (الضغط على الشبكة كان سبب الفشل)
+    let miss = missingOf(ids);
+    if (miss.length) {
+      await Promise.all([...new Set(miss.map(cardShardOf).filter(n => !state.docMap['c' + n]))].map(n => loadCardShard(n, onShard)));
+      miss = missingOf(ids);
+    }
+    // لو لسه ناقص، نرجع للمسار القديم للسجلات دي بس
     if (miss.length) await legacyDocs(miss);
     return;
   }
@@ -91,11 +111,11 @@ async function ensureDocs(ids, onShard) {
 
 async function legacyDocs(ids) {
   const need = new Set(ids.map(docShardOf).filter(n => !state.docMap['s' + n]));
-  await Promise.all([...need].map(async n => {
-    const j = await shardCached('search/docs/' + n + '.json');
-    state.docMap['s' + n] = true;
-    if (j) Object.assign(state.docMap, j);
-  }));
+  await Promise.all([...need].map(loadDocShard));
+  const miss = missingOf(ids);
+  if (miss.length) {
+    await Promise.all([...new Set(miss.map(docShardOf).filter(n => !state.docMap['s' + n]))].map(loadDocShard));
+  }
 }
 
 let skTimer = null;
@@ -420,6 +440,12 @@ async function renderResults() {
   };
   const paintSoon = () => { clearTimeout(progT); progT = setTimeout(paintNow, 60); };
   await ensureDocs(slice.map(r => r.d), paintSoon);
+  // سد النقص: لو فيه سجلات لسه مش واصلة، محاولة إضافية قبل الرسم النهائي — الكروت لازم تطلع كاملة
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const missIds = missingOf(slice.map(r => r.d));
+    if (!missIds.length) break;
+    await ensureDocs(missIds, paintSoon);
+  }
   clearTimeout(progT);
   if (rseq !== state.rseq) return;   // رسم أحدث بدأ — ما نكتبش نتيجة قديمة
   renderGroups(state.q);
