@@ -55,12 +55,34 @@ export async function mount(base, head) {
   const b = document.getElementById('uniMore');
 
   const shard = await loadJSON('../data/uni1/' + shardOf(base) + '.json');
-  const first = shard && shard[base];
-  draw(box, first);
+  let first = (shard && shard[base]) || null;
+  let startPage = 2;
+  // مش كل الجامعات موجودة في شظايا data/uni1 (بعضها اتبنى في وقت مختلف).
+  // قبل ما نسيب الصفحة فاضية: نجرب ملفات الدفعات، وبعدها الشكل القديم.
+  if (!first || !first.length) {
+    const b2 = await loadJSON('../data/uni/' + base + '-2.json').catch(() => null);
+    if (Array.isArray(b2) && b2.length) { first = b2; startPage = 3; }
+  }
+  if (!first || !first.length) {
+    const rest = await loadJSON('../data/uni/' + base + '.json').catch(() => null);
+    if (rest && typeof rest === 'object') {
+      const k = Object.keys(rest).map(Number).filter(n => Array.isArray(rest[n]) && rest[n].length).sort((a, b) => a - b)[0];
+      if (k) { first = rest[k]; startPage = k + 1; }
+    }
+  }
+  const drawn = draw(box, first);
+  if (!drawn) {
+    // مفيش أي سجلات منشورة للجامعة دي — نقولها بصراحة ونودّي على البحث
+    const nm = (head && head.name) || '';
+    box.innerHTML = '<div class="rescount" style="grid-column:1/-1">سجلات الجامعة دي مش منشورة في ملفات الجامعة لحد دلوقتي — '
+      + '<a href="../theses.html?q=' + encodeURIComponent(nm) + '">ابحث عنها في الرسائل العلمية</a>.</div>';
+    const mb = document.getElementById('uniMore'); if (mb) mb.remove();
+    return;
+  }
 
   // باقي الصفحات: ملفات دفعات data/uni/<base>-2.json و -3.json … كل ملف ٢٠ سجل
   // (الملف الواحد القديم data/uni/<base>.json بقى احتياطي لو الدفعات مش منشورة)
-  let page = 2, done = false;
+  let page = startPage, done = false;
   if (b) {
     b.addEventListener('click', async function () {
       if (done) return;
