@@ -100,7 +100,9 @@ function render() {
   const nMatch = state.mode === 'latest' ? rows.length : (state.matchTotal != null ? state.matchTotal : rows.length);
   const jTotal = state.mode === 'latest' ? (state.journalTotal || 0) : 0;
   const jLabel = state.journalName ? '«' + esc(state.journalName) + '»' : ('سنة ' + esc(state.journalYear));
-  rcEl.innerHTML = (state.mode === 'latest'
+  rcEl.innerHTML = (state.mode === 'topic'
+    ? 'عرض ' + rows.length.toLocaleString('en-US') + ' مقالة من تصنيف ' + esc(state.topicLabel || '') + ' · إجمالي ' + (state.topicTotal || rows.length).toLocaleString('en-US') + ' مقالة'
+    : state.mode === 'latest'
     ? (jTotal
       ? 'عدد مقالات ' + jLabel + ': <b>' + jTotal.toLocaleString('en-US') + '</b> مقالة — المعروض ' + rows.length.toLocaleString('en-US')
       : rows.length.toLocaleString('en-US') + ' مقالة عشوائية من إجمالي ' + total.toLocaleString('en-US') + ' مقالة')
@@ -213,9 +215,16 @@ async function latest() {
   const tv0 = tpEl && tpEl.value;
   if (tv0) {
     // أكواد المقالات ٤ أرقام (0111…) — للكود الأعرض نجمع قوائم الأبناء بالبادئة
+    // ملف التصنيف بيرجع أحيانًا {count, rows, parts} مش مصفوفة — من غير التطبيع ده الفلتر كان بيفشل بصمت
+    const asArr = v => (Array.isArray(v) ? v : (v && Array.isArray(v.rows) ? v.rows : []));
     let L = [];
-    try { L = await loadJSON('data/isced/' + tv0 + '.json'); } catch (e) { L = []; }
-    if (!(L || []).some(r => r[0] === 'a') && tv0.length < 4) {
+    let topicTotal = 0;
+    try {
+      const raw = await loadJSON('data/isced/' + tv0 + '.json');
+      L = asArr(raw);
+      topicTotal = (raw && raw.count && (raw.count.a || raw.count.total)) || 0;
+    } catch (e) { L = []; }
+    if (!L.some(r => r[0] === 'a') && tv0.length < 4) {
       try {
         const taxDoc = await loadJSON('data/isced.json');
         const tax = (taxDoc && taxDoc.taxonomy) || {};
@@ -224,14 +233,18 @@ async function latest() {
         const seen = new Set(); const acc = [];
         for (const c of kids) {
           let arr = [];
-          try { arr = (await loadJSON('data/isced/' + c + '.json')) || []; } catch (e) { arr = []; }
+          try { arr = asArr(await loadJSON('data/isced/' + c + '.json')); } catch (e) { arr = []; }
           for (const r of arr) if (r[0] === 'a' && !seen.has(r[1])) { seen.add(r[1]); acc.push(r); }
         }
         if (acc.length) L = acc;
       } catch (e) { /* نكمل بالقائمة الأصلية */ }
     }
     state.refs = null; state.journalName = ''; state.journalYear = ''; state.journalTotal = 0;
-    state.rows = (L || []).filter(r => r[0] === 'a').map(r => ({ doi: r[1], title: r[2], authors: '', journal: r[3] || '', year: '', pdf: '', landing: '', issn: '', volume: '', issue: '', pages: '', citations: '' }));
+    const arts = L.filter(r => r[0] === 'a');
+    state.mode = 'topic';
+    state.topicTotal = topicTotal || arts.length;
+    state.topicLabel = (tpEl && tpEl.selectedIndex >= 0 && tpEl.options[tpEl.selectedIndex]) ? tpEl.options[tpEl.selectedIndex].text : tv0;
+    state.rows = arts.map(r => ({ doi: r[1], title: r[2], authors: '', journal: r[3] || '', year: '', pdf: '', landing: '', issn: '', volume: '', issue: '', pages: '', citations: '' }));
     state.page = PAGE; render(); return;
   }
   const mf = state.mf;
