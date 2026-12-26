@@ -451,6 +451,7 @@ function paintShown() {
   const info = state.shown;
   if (!rc || !list || !info || !info.total) return;
   const d = [...list.children].filter(e => e.classList && e.classList.contains('card')).length;
+  if (!d && info.target > 0) return;   // القائمة لسه بتترسم — مانكتبش «صفر» في النص
   const suffix = d < info.target
     ? ' — المعروض ' + d.toLocaleString('en-US') + ' من ' + info.target.toLocaleString('en-US')
     : (info.total > info.target ? ' — المعروض ' + info.target.toLocaleString('en-US') : '');
@@ -483,6 +484,7 @@ async function renderResults() {
     : 'لا نتائج لـ <span class="q">«' + esc(state.q.trim()) + '»</span>';
   // حتى لو الرسم اتقطع بعد كده، العدّاد يتصحح من الكروت اللي على الشاشة في الإطار اللي بعده
   requestAnimationFrame(() => { try { paintShown(); } catch (e) {} });
+  setTimeout(() => { try { paintShown(); } catch (e) {} }, 1500);
   const rtEl = $('#res-time');
   if (rtEl) rtEl.textContent = (ms / 1000).toFixed(2) + ' ث';
   window.__thesCounts = { q: state.q, total: rows.length,
