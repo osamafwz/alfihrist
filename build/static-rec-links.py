@@ -83,7 +83,7 @@ for rid, fam in FAM.items():
     by_fam.setdefault(fam, []).append(rid)
 for page, fam, label in SEC:
     ids = by_fam.get(fam, [])
-    items = [('../rec/' + FILES[rid], trim(TITLES.get(rid) or rid)) for rid in ids[:500]]
+    items = [('rec/' + FILES[rid], trim(TITLES.get(rid) or rid)) for rid in ids[:500]]
     more = '<p><a href="rec/index.html">فهرس كل السجلات ذات النسخة الثابتة</a></p>'
     blk = list_block('سجلات %s ولها نسخة ثابتة (%d)' % (label, len(ids)), items, more) if items else ''
     r = inject(os.path.join(ROOT, page), blk)
