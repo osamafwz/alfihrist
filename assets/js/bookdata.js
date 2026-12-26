@@ -93,10 +93,14 @@ async function resolveRow(ref, id) {
 window.__bookById = async id => {
   // فهرس المعرّفات مقسوم على ٢٥٦ شظية بـmd5 — بنجيب شظية السجل بس بدل ملف ٥٫٥ ميجا
   let ref = null;
-  try {
-    const b = await load('data/books/idmap/' + md5hex(id).slice(0, 2) + '.json');
-    ref = b && b[id];
-  } catch (e) { ref = null; }
+  const shardUrl = 'data/books/idmap/' + md5hex(id).slice(0, 2) + '.json';
+  // محاولتين للشظية الصغيرة قبل الرجوع لملف الفهرس الكامل (١٩ ميجا، بياخد ٧–٣٧ ثانية)
+  for (let attempt = 0; attempt < 2 && !ref; attempt++) {
+    try {
+      const b = await load(shardUrl + (attempt ? '?r=' + Date.now() : ''));
+      ref = b && b[id];
+    } catch (e) { ref = null; }
+  }
   if (!ref) {
     if (!idmap) idmap = await load('data/books/idmap.json');
     ref = idmap && idmap[id];
