@@ -207,7 +207,21 @@ async function runSearch(q) {
   }
   const ovPromise = mergeOverlays(ovJobs, buckets);
   const ovPending = Object.keys(ovJobs).length > 0;
-  const shardFailedBase = [...keys].some(k => !buckets[k]);
+  let shardFailedBase = [...keys].some(k => !buckets[k]);
+  // شظية واحدة ناقصة (404 أو خطأ شبكة) مش سبب لفشل البحث كله — كان بيطلع «تعذّر» أو صفر
+  // لمجرد إن متغيّر واحد زي «الصحه» شظيته مش موجودة. بنعيد المحاولة مرة للشظايا الناقصة،
+  // وبعدها نكمّل باللي وصل؛ الفشل الحقيقي = مفيش أي شظية اتلقت.
+  if (shardFailedBase) {
+    const miss = [...keys].filter(k => !buckets[k]);
+    await Promise.all(miss.map(async k => {
+      try {
+        const j = await loadJSON('search/idx/' + shardFile(k) + '.json?v=' + Date.now());
+        if (j) buckets[k] = j;
+      } catch (e) { /* نسيبها ناقصة */ }
+    }));
+    if (seq !== state.seq) return;
+    shardFailedBase = [...keys].every(k => !buckets[k]);
+  }
 
   let res = computeCand(plan, buckets, N);
   let ovOk = true;
