@@ -24,9 +24,18 @@ function pick(kind, d) {
 
 (async function () {
   const counts = {};
+  // المصدر الواحد للأرقام: data/stats.json. المانيفستات بقت احتياطي لو الملف مش موجود
+  // أو ناقص حقل — عشان ما يظهرش رقمين متعارضين على نفس الصفحة.
+  let stats = null;
+  try { stats = await loadJSON('data/stats.json'); } catch (e) { stats = null; }
   await Promise.all(Object.entries(SRC).map(async ([k, url]) => {
     try { counts[k] = pick(k, await loadJSON(url)); } catch { counts[k] = 0; }
   }));
+  if (stats) {
+    if (stats.total) counts.theses = Number(stats.total) || counts.theses;
+    if (stats.universities) counts.universities = Number(stats.universities);
+    if (stats.topics) counts.topics = Number(stats.topics);
+  }
 
   const hero = { 'books.html': 'books', 'theses.html': 'theses', 'articles.html': 'articles',
                  'magazines.html': 'magazines', 'patents.html': 'patents' };
@@ -41,8 +50,16 @@ function pick(kind, d) {
   // الإجمالي = رسائل + كتب + مقالات + براءات. المجلات وعاء والمقال جواه،
   // فلو دخلت في الجمع بتتحسب مرتين — وليها سطر لوحدها.
   const TOTAL_KEYS = ['theses', 'books', 'articles', 'patents'];
-  const total = TOTAL_KEYS.reduce((s, k) => s + (counts[k] || 0), 0);
+  // لو stats.json فيه الإجمالي الجاهز بنستخدمه، وإلا بنجمعه من العائلات (بدون المجلات)
+  const total = (stats && Number(stats.grand_total)) || TOTAL_KEYS.reduce((s, k) => s + (counts[k] || 0), 0);
   if (!total) return;
+
+  // أي عنصر معلّم بـ data-stats="<حقل>" بيتكتب من نفس الملف
+  document.querySelectorAll('[data-stats]').forEach(el => {
+    const k = el.getAttribute('data-stats');
+    const v = k === 'total' ? total : counts[k];
+    if (v) el.textContent = num(v);
+  });
 
   const nav = document.querySelector('.nav-count');
   if (nav) nav.textContent = num(total) + ' سجل';

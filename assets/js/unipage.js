@@ -58,18 +58,27 @@ export async function mount(base, head) {
   const first = shard && shard[base];
   draw(box, first);
 
-  // باقي الصفحات (لو موجودة) بتتحمّل عند الضغط على «المزيد»
-  let rest = null, keys = [], i = 0;
+  // باقي الصفحات: ملفات دفعات data/uni/<base>-2.json و -3.json … كل ملف ٢٠ سجل
+  // (الملف الواحد القديم data/uni/<base>.json بقى احتياطي لو الدفعات مش منشورة)
+  let page = 2, done = false;
   if (b) {
     b.addEventListener('click', async function () {
+      if (done) return;
       b.disabled = true; b.textContent = 'جارٍ التحميل…';
-      if (rest === null) {
-        rest = (await loadJSON('../data/uni/' + base + '.json')) || {};
-        keys = Object.keys(rest).filter(k => Number(k) > 1).sort((x, y) => Number(x) - Number(y));
+      let items = null;
+      try { items = await loadJSON('../data/uni/' + base + '-' + page + '.json'); } catch (e) { items = null; }
+      if (!Array.isArray(items) || !items.length) {
+        // احتياطي: الشكل القديم { '2': [...], '3': [...] }
+        try {
+          const rest = await loadJSON('../data/uni/' + base + '.json');
+          const keys = rest && typeof rest === 'object' ? Object.keys(rest).filter(k => Number(k) === page) : [];
+          items = keys.length ? rest[keys[0]] : null;
+        } catch (e) { items = null; }
       }
-      if (i >= keys.length) { b.remove(); return; }
-      draw(box, rest[keys[i++]]);
-      if (i >= keys.length) { b.remove(); return; }
+      if (!Array.isArray(items) || !items.length) { done = true; b.remove(); return; }
+      const n = draw(box, items);
+      page++;
+      if (!n) { done = true; b.remove(); return; }
       b.disabled = false; b.textContent = 'المزيد';
     });
     if (!head.m || !first || !first.length) b.remove();
