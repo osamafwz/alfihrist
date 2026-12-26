@@ -196,7 +196,8 @@ const HERO_STATS = [
   ['المجلات العلمية', MAG_TOTAL, 'magazines.html'],
 ];
 
-const GRAND_TOTAL = () => RECS.length + DIGITAL.length + ART_TOTAL + BOOKS_TOTAL + PATENTS_TOTAL + MAG_TOTAL;
+// المجلات مش سجلات: المجلة وعاء والمقال جواه — فمش بتتحسب في الإجمالي (قرار المستخدم ٢٦ ديسمبر)
+const GRAND_TOTAL = () => RECS.length + DIGITAL.length + ART_TOTAL + BOOKS_TOTAL + PATENTS_TOTAL;
 const PATENTS_TOTAL = (() => {
   try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'data/patents/manifest.json'), 'utf8')).count || 0; } catch { return 0; }
 })();
@@ -368,7 +369,7 @@ ${extra}
 <body>`;
 }
 const MARK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5v-12Z"/><path d="M8 7h8M8 11h6M8 15h4"/></svg>';
-const GRAND = () => RECS.length + DIGITAL.length + ART_TOTAL + BOOKS_TOTAL + PATENTS_TOTAL + MAG_TOTAL;
+const GRAND = () => RECS.length + DIGITAL.length + ART_TOTAL + BOOKS_TOTAL + PATENTS_TOTAL; // المجلات سطر لوحدها، مش في الإجمالي
 const REPO_COUNT = (() => { try { const n = new Set(RECS.map(r => r.source || r.provider).filter(Boolean)).size; return n || 21; } catch (e) { return 21; } })();
 const YEAR_RANGE = (() => { const y = YEARS.map(v => Number(String(v).replace(/[^0-9]/g, ''))).filter(n => Number.isFinite(n) && n > 1800 && n < 2100); return y.length ? `${Math.min(...y)}–${Math.max(...y)}` : ''; })();
 
