@@ -358,6 +358,7 @@ function buildShard(key, file) {
   // سقف postings لكل كلمة: الكلمة الشائعة كانت بتطلع شظية 6+ ميجا (10 ثواني تحميل وtimeout).
   // بنخزّن العدد الكلي في مفتاح '#' وأول CAP معرّف بس.
   const CAP = 200;
+  const over = [];
   for (const tok in obj) {
     const post = obj[tok];
     for (const d in post) post[d] = (post[d] | (BITS.get(+d) || 0)) >>> 0;
@@ -367,8 +368,24 @@ function buildShard(key, file) {
       const keep = {};
       for (let i = 0; i < CAP; i++) keep[ids[i]] = post[ids[i]];
       keep['#'] = ids.length;
+      over.push({ tok, rest: ids.slice(CAP).map(id => [id, post[id]]) });
       obj[tok] = keep;
     }
+  }
+  // الكلمة الشائعة: الباقي بيتكتب في شظايا إضافية (ov) — البحث لازم يغطي كل السجلات مش أول ٢٠٠ بس.
+  if (over.length) {
+    const base = shardFile(key);
+    let part = {}, bytes = 2;
+    const parts = [];
+    const flush = () => { if (Object.keys(part).length) { parts.push(part); part = {}; bytes = 2; } };
+    for (const { tok, rest } of over) {
+      if (bytes > 120000) flush();
+      const o = part[tok] || (part[tok] = {});
+      for (const [id, m] of rest) { o[id] = m; bytes += String(id).length + String(m).length + 6; }
+      (obj[tok].p || (obj[tok].p = [])).push(parts.length + 1);
+    }
+    flush();
+    parts.forEach((pt, i) => fs.writeFileSync(path.join(IDX_DIR, base + '_ov' + (i + 1) + '.json'), JSON.stringify(pt)));
   }
   writeShard(key, obj);
 }

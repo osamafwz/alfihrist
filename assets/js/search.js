@@ -169,8 +169,35 @@ async function runSearch(q) {
   const buckets = {};
   await Promise.all([...keys].map(async k => { buckets[k] = await loadJSON('search/idx/' + shardFile(k) + '.json'); }));
   if (seq !== state.seq) return;
+  // الكلمات الشائعة مقسومة: الشظية الأساسية فيها أول ٢٠٠ سجل والباقي في شظايا _ov.
+  // لازم نقراها كلها ونجمعها، وإلا البحث بيسيب سجلات موجودة.
+  const ovParts = {};
+  for (const k of keys) {
+    const b = buckets[k];
+    if (!b) continue;
+    const need = new Set();
+    for (const p of plan) for (const v of p.vs) {
+      const post = b[v];
+      if (post && post.p) for (const n of post.p) need.add(n);
+    }
+    if (!need.size) continue;
+    ovParts[k] = await Promise.all([...need].map(n => loadJSON('search/idx/' + shardFile(k) + '_ov' + n + '.json')));
+  }
+  if (seq !== state.seq) return;
+  for (const k in ovParts) {
+    const b = buckets[k];
+    for (const part of ovParts[k]) {
+      if (!part) continue;
+      for (const tok in part) {
+        const src = part[tok], dst = b[tok];
+        if (!dst) { b[tok] = src; continue; }
+        for (const d in src) dst[d] = src[d];
+      }
+    }
+  }
   // فشل تحميل ≠ صفر نتائج: لو شظية ما وصلتش، مينفعش نقول للزائر «لا توجد نتائج».
-  const shardFailed = [...keys].some(k => !buckets[k]);
+  const ovFailed = Object.keys(ovParts).some(k => ovParts[k].some(x => !x));
+  const shardFailed = [...keys].some(k => !buckets[k]) || ovFailed;
 
   const masks = new Map();
   const perToken = [];
