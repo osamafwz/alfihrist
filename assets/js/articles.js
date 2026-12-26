@@ -212,6 +212,9 @@ async function search(q, expanded) {
 }
 
 async function latest() {
+  // حارس تسلسل: لو فلتر أحدث بدأ، النداء القديم ما يكتبش نتيجته فوقه
+  // (كان ده سبب ظهور سجل من برّه الفلتر: نتيجة «كل المقالات» بتوصل بعد فلتر arXiv)
+  const seq = ++state.seq;
   const tv0 = tpEl && tpEl.value;
   if (tv0) {
     // أكواد المقالات ٤ أرقام (0111…) — للكود الأعرض نجمع قوائم الأبناء بالبادئة
@@ -239,6 +242,7 @@ async function latest() {
         if (acc.length) L = acc;
       } catch (e) { /* نكمل بالقائمة الأصلية */ }
     }
+    if (seq !== state.seq) return;
     state.refs = null; state.journalName = ''; state.journalYear = ''; state.journalTotal = 0;
     const arts = L.filter(r => r[0] === 'a');
     state.mode = 'topic';
@@ -263,7 +267,12 @@ async function latest() {
       inLanguage: 'ar',
       isPartOf: { '@type': 'WebSite', name: 'الفهرست', url: 'https://osamafwz.github.io/alfihrist/' }
     });
-    const recs = await records(refs.slice(0, PAGE));
+    if (seq !== state.seq) return;
+    // الكروت لازم تيجي من نفس نتيجة الفلتر: بنتحقق من المجلة/السنة على السجل نفسه،
+    // وبنكمّل من نفس الـrefs. لو مفيش بديل مطابق بيفضل العدد ناقص بصدق (١٩ من ٢٠).
+    state.refsUsed = 0;
+    const recs = await recordsStrict(PAGE);
+    if (seq !== state.seq) return;
     state.rows = await filterByTopic(recs); state.page = PAGE; render(); return;
   }
   state.refs = null; state.journalName = ''; state.journalYear = ''; state.journalTotal = 0;
@@ -271,8 +280,11 @@ async function latest() {
     doi: r[0], title: r[1], authors: r[2], journal: r[3], year: r[4],
     pdf: r[7] || '', landing: '', issn: '', volume: '', issue: '', pages: '', citations: ''
   }));
+  if (seq !== state.seq) return;
   state.pool = all; state.poolIdx = 0; state.shardNext = 0;
-  state.rows = await filterByTopic(all.slice(0, 20)); state.poolIdx = state.rows.length;
+  const first = await filterByTopic(all.slice(0, 20));
+  if (seq !== state.seq) return;
+  state.rows = first; state.poolIdx = state.rows.length;
   state.page = Math.max(PAGE, state.rows.length); render();
 }
 
@@ -368,6 +380,29 @@ async function topicCodeOf(doi) {
   return c ? String(c) : '';
 }
 
+// يجيب كروت من نفس نتيجة الفلتر بس — ولو السجل مش مطابق للمجلة/السنة يتشال
+// بدل ما نحط سجل من برّه الفلتر. العدد الناقص بيفضل ناقص بصدق.
+async function recordsStrict(want, exclude) {
+  const jv = state.journalName || '', yv = state.journalYear || '';
+  const refs = state.refs || [];
+  const out = [];
+  const skip = exclude instanceof Set ? exclude : new Set();
+  let guard = 0;
+  while (out.length < want && state.refsUsed < refs.length && guard++ < 40) {
+    const chunk = refs.slice(state.refsUsed, state.refsUsed + Math.max(want - out.length, 20));
+    state.refsUsed += chunk.length;
+    const recs = await records(chunk);
+    for (const r of recs) {
+      if (jv && norm(r.journal) !== norm(jv)) continue;
+      if (yv && String(r.year) !== String(yv)) continue;
+      if (skip.has(r.doi)) continue;
+      skip.add(r.doi); out.push(r);
+      if (out.length >= want) break;
+    }
+  }
+  return out;
+}
+
 async function filterByTopic(rows) {
   const t = tpEl && tpEl.value;
   if (!t) return rows;
@@ -427,8 +462,8 @@ if (moreEl) moreEl.addEventListener('click', async () => {
     return;
   }
   if (state.mode === 'latest' && state.refs && state.rows.length < state.refs.length) {
-    const from = state.rows.length;
-    const next = await records(state.refs.slice(from, from + PAGE));
+    const next = await recordsStrict(PAGE, new Set(state.rows.map(r => r.doi)));
+    if (!next.length) { state.browseDone = true; }
     state.rows = state.rows.concat(next);
     state.page += PAGE;
     render();
