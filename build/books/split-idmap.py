@@ -12,6 +12,10 @@ for k,v in d.items():
     b=hashlib.md5(k.encode('utf-8')).hexdigest()[:2]
     buckets[b][k]=v
 for name,b in buckets.items():
+    raw=json.dumps(b,ensure_ascii=False,separators=(',',':'))
+    # الواجهة بتطلب .json — فبنكتب الاثنين (الـgz للتوافق القديم)
+    with open(os.path.join(out,name+'.json'),'w',encoding='utf-8') as fh:
+        fh.write(raw)
     with gzip.open(os.path.join(out,name+'.json.gz'),'wt',encoding='utf-8') as fh:
-        json.dump(b,fh,ensure_ascii=False,separators=(',',':'))
+        fh.write(raw)
 print('buckets',len(buckets),'max entries',max(len(b) for b in buckets.values()),'min',min(len(b) for b in buckets.values()))

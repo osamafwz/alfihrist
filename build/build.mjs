@@ -1180,6 +1180,12 @@ console.log(JSON.stringify({
 try {
   fs.writeFileSync(path.join(ROOT, 'data', 'stats.json'), JSON.stringify({
     total: RECS.length,
+    grand_total: GRAND_TOTAL(),
+    theses: RECS.length,
+    books: BOOKS_TOTAL,
+    articles: ART_TOTAL,
+    patents: PATENTS_TOTAL,
+    magazines: MAG_TOTAL,
     languages: LANG_COUNT,
     universities: UNIS.length,
     topics: topics.length,

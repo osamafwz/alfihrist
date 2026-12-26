@@ -1,5 +1,11 @@
 {
- "total": 520887,
+ "total": 523847,
+ "grand_total": 1769462,
+ "theses": 523847,
+ "books": 580274,
+ "articles": 644843,
+ "patents": 20498,
+ "magazines": 10132,
  "languages": {
   "ar": 246935,
   "en": 124705,

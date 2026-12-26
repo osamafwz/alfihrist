@@ -27,11 +27,12 @@ export function renderHome(ctx) {
   const ledger = readJSON(path.join(ROOT, 'data/added-ledger.json'), {});
   const nav = readJSON(path.join(ROOT, 'build/partials/nav.json'), []);
 
-  const booksCount = Number(booksMf.count || 0);
-  const artCount = Number(artMf.count || 0);
-  const patCount = Number(patMf.count || 0);
-  const magCount = Array.isArray(journals) ? journals.length : 0;
-  const total = thesesCount + artCount + booksCount + patCount; // المجلات مش سجلات — سطر لوحدها
+  // مصدر واحد للأرقام: data/stats.json (يكتبه البناء)، والمانيفستات احتياطي فقط
+  const booksCount = Number(stats.books || booksMf.count || 0);
+  const artCount = Number(stats.articles || artMf.count || 0);
+  const patCount = Number(stats.patents || patMf.count || 0);
+  const magCount = Number(stats.magazines || (Array.isArray(journals) ? journals.length : 0));
+  const total = Number(stats.grand_total || (thesesCount + artCount + booksCount + patCount)); // المجلات مش سجلات
   const unisCount = Number(stats.universities || 0);
   const addedToday = Object.values(ledger).filter(d => d === BUILD_DATE).length;
 
