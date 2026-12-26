@@ -162,19 +162,11 @@ document.addEventListener('click', function (e) {
     function meta() {
       var m = document.querySelector('.meta');
       if (!m) return;
+      // الرقمان من نفس القائمة (بعد استبعاد «غير محددة») عشان ما يتعارضوش أبدًا
       var total = all.reduce(function (s, r) { return s + (Number(r[1]) || 0); }, 0);
-      m.innerHTML = '<span><b>' + num(all.length) + '</b> جامعة</span><span><b>' + num(total) + '</b> سجل مرتبط</span><span>مرتبة تنازليًا بعدد الرسائل</span>';
-      // لو stats.json وصل، أرقامه هي المرجع (مصدر واحد لكل الصفحات)
-      fetch('data/stats.json?t=' + Date.now(), { cache: 'no-store' })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (st) {
-          if (!st) return;
-          var u = Number(st.universities || 0), t = Number(st.total || 0);
-          m.innerHTML = '<span><b>' + num(u || all.length) + '</b> جامعة</span>'
-            + '<span><b>' + num(t || total) + '</b> سجل مرتبط</span>'
-            + '<span>مرتبة تنازليًا بعدد الرسائل</span>';
-        })
-        .catch(function () {});
+      m.innerHTML = '<span><b>' + num(all.length) + '</b> جامعة</span>'
+        + '<span><b>' + num(total) + '</b> سجل مرتبط</span>'
+        + '<span>مرتبة تنازليًا بعدد الرسائل</span>';
     }
 
     function intro() {
@@ -224,7 +216,14 @@ document.addEventListener('click', function (e) {
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (!Array.isArray(d) || !d.length) return;   // فشل: نسيب اللي في HTML زي ما هو
-        all = d.filter(function (x) { return Array.isArray(x) && x[0]; });
+        // «غير محددة» وأمثالها مش جامعة: سجلات من غير اسم جامعة — بتتشال من القائمة ويفضل مكانها في الموقع
+        var PLACEHOLDER = /^(غير محدده|غير محدود|غير معروفه?|مجهوله?|بدون|لا يوجد|فاضي|فارغ|—|–|-|n\/a|na|unknown|none|null|other|اخري?)$/;
+        all = d.filter(function (x) {
+          if (!Array.isArray(x) || !x[0]) return false;
+          var name = String(x[0]).trim();
+          if (name.length < 2) return false;
+          return !PLACEHOLDER.test(norm(name));
+        });
         view = all.slice();
         meta();
         intro();

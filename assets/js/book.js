@@ -43,7 +43,6 @@ async function main() {
     { t: 'lang', v: book.language }
   ]);
   var rid = document.getElementById('rid'); if (rid) rid.textContent = String(book.id || '');
-  var srcEl = document.getElementById('src'); if (srcEl && book.provider) srcEl.innerHTML = 'مصدر الملف: <b>' + esc(book.provider) + '</b>';
   $('rows').innerHTML = [
     row('المؤلف', book.author),
     row('الناشر', cleanPublisher(book.publisher)),
