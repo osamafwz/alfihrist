@@ -101,7 +101,7 @@ function render() {
   const jTotal = state.mode === 'latest' ? (state.journalTotal || 0) : 0;
   const jLabel = state.journalName ? '«' + esc(state.journalName) + '»' : ('سنة ' + esc(state.journalYear));
   rcEl.innerHTML = (state.mode === 'topic'
-    ? 'عرض ' + rows.length.toLocaleString('en-US') + ' مقالة من تصنيف ' + esc(state.topicLabel || '') + ' · إجمالي ' + (state.topicTotal || rows.length).toLocaleString('en-US') + ' مقالة'
+    ? 'عرض ' + shown.toLocaleString('en-US') + ' مقالة من تصنيف ' + esc(state.topicLabel || '') + ' · إجمالي ' + (state.topicTotal || rows.length).toLocaleString('en-US') + ' مقالة'
     : state.mode === 'latest'
     ? (jTotal
       ? 'عدد مقالات ' + jLabel + ': <b>' + jTotal.toLocaleString('en-US') + '</b> مقالة — المعروض ' + rows.length.toLocaleString('en-US')
