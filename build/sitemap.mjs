@@ -38,9 +38,16 @@ const bookIds = Object.keys(bookMap);
 const artDir = path.join(ROOT, 'data', 'art', 'meta');
 const dois = [];
 const journalNames = new Set();
-for (const f of fs.readdirSync(artDir).sort()) {
+// الشظايا موجودة مرتين (.json و.json.gz) — نقرا نسخة واحدة بس لكل شظية، وإلا كل مقال يتكرر مرتين
+const artFiles = (() => {
+  const names = fs.readdirSync(artDir);
+  const stems = new Set(names.filter(n => n.endsWith('.json')).map(n => n.slice(0, -5)));
+  return names.filter(n => n.endsWith('.json') || (n.endsWith('.json.gz') && !stems.has(n.slice(0, -8)))).sort();
+})();
+const seenDoi = new Set();
+for (const f of artFiles) {
   const arr = readJSON(path.join(artDir, f));
-  if (Array.isArray(arr)) for (const r of arr) if (r && r[0]) { dois.push(String(r[0])); if (r[3]) journalNames.add(String(r[3])); }
+  if (Array.isArray(arr)) for (const r of arr) if (r && r[0] && !seenDoi.has(String(r[0]))) { const d = String(r[0]); seenDoi.add(d); dois.push(d); if (r[3]) journalNames.add(String(r[3])); }
 }
 const artMf = readJSON(path.join(ROOT, 'data', 'art', 'manifest.json')) || {};
 const bookMf = readJSON(path.join(ROOT, 'data', 'books', 'manifest.json')) || {};

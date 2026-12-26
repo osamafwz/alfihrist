@@ -646,7 +646,7 @@ def main():
     t_cnt = Counter(); t_by = Counter(); t_samples = []
     dp = os.path.join(ROOT, 'data', 'digital-collections.json')
     digital_ids = {r['id'] for r in rd(dp)} if os.path.isfile(dp) else set()
-    for f in stems('data/rec'):
+    for f in ([] if os.environ.get('ISCED_SKIP_THESES') else stems('data/rec')):
         recs = rd(f)
         if not recs:
             continue
@@ -673,7 +673,7 @@ def main():
     out['counts']['theses'] = {'total': sum(t_cnt.values()), 'classified': sum(v for k, v in t_cnt.items() if k), 'by_code': dict(t_cnt)}
     # ---------- الكتب ----------
     b_cnt = Counter(); b_samples = []
-    for f in stems('data/books/meta'):
+    for f in ([] if os.environ.get('ISCED_SKIP_BOOKS') else stems('data/books/meta')):
         arr = rd(f)
         if not isinstance(arr, list):
             continue
@@ -690,7 +690,7 @@ def main():
     out['counts']['books'] = {'total': sum(b_cnt.values()), 'classified': sum(v for k, v in b_cnt.items() if k), 'by_code': dict(b_cnt)}
     # ---------- المقالات ----------
     a_cnt = Counter(); a_samples = []
-    _ART_STEMS = stems('data/art/meta')
+    _ART_STEMS = [] if os.environ.get('ISCED_SKIP_ARTS') else stems('data/art/meta')
     _A0 = int(os.environ.get('ISCED_ART_FROM', '0') or 0)
     _A1 = int(os.environ.get('ISCED_ART_TO', '0') or 0) or len(_ART_STEMS)
     for f in _ART_STEMS[_A0:_A1]:
@@ -715,6 +715,22 @@ def main():
                 a_samples.append({'type': 'article', 'id': r[0], 'title': (r[1] or '')[:70], 'code': code, 'field': fld, 'keyword': kw})
     out['counts']['articles'] = {'total': sum(a_cnt.values()), 'classified': sum(v for k, v in b_cnt.items() if k) and sum(v for k, v in a_cnt.items() if k), 'by_code': dict(a_cnt)}
     out['samples'] = t_samples[:12] + b_samples[:12] + a_samples[:12]
+    _MRG = os.environ.get('ISCED_MERGED_ROWS')
+    if _MRG:
+        _d = json.load(open(_MRG, encoding='utf-8'))
+        for _c, _rows in (_d.get('lists') or {}).items():
+            lists[_c] = _rows
+        PROV.update(_d.get('prov') or {})
+        for _kind, _key in (('t', 'theses'), ('b', 'books'), ('a', 'articles')):
+            _by = Counter()
+            for _c, _rows in lists.items():
+                _n = sum(1 for _r in _rows if _r[0] == _kind)
+                if _n:
+                    _by[_c] = _n
+            out['counts'][_key] = {'total': sum(_by.values()),
+                                   'classified': sum(v for k, v in _by.items() if k),
+                                   'by_code': dict(_by)}
+        out['samples'] = []
     # ---------- ملفات القوائم لكل كود ----------
     # كتابة في مجلد مؤقت ثم تبديل ذرّي: لو الجولة اتقتلت في النص، الملفات القديمة تفضل مكانها
     _OUT = os.environ.get('ISCED_OUT')
