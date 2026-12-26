@@ -791,6 +791,8 @@ if (UNI_START >= 0) for (let UI = UNI_START; UI < UNI_ARR.length; UI++) {
   const yrs = rows.map(r => Number(r.year)).filter(y => y > 1900).sort((a, b) => a - b);
   const span = yrs.length ? `${yrs[0]}–${yrs[yrs.length - 1]}` : '';
   const batches = Math.max(0, Math.ceil((rows.length - UNI_BATCH) / UNI_BATCH));
+  // الصفحة الأولى لكل جامعة كملف — uni1 بيتولّد منه (مش من HTML)
+  write(`data/uni/${fileBase}-1.json`, JSON.stringify(rows.slice(0, UNI_BATCH).map(uniTuple)));
   for (let b = 1; b <= batches; b++) {
     const items = rows.slice(UNI_BATCH + (b - 1) * UNI_BATCH, UNI_BATCH + b * UNI_BATCH).map(uniTuple);
     write(`data/uni/${fileBase}-${b + 1}.json`, JSON.stringify(items));
