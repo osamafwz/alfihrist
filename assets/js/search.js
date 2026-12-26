@@ -481,6 +481,8 @@ async function renderResults() {
     ? '<b>' + rows.length.toLocaleString('en-US') + '</b> نتيجة لـ <span class="q">«' + esc(state.q.trim()) + '»</span>'
       + (rows.length > slice.length ? ' — المعروض ' + slice.length.toLocaleString('en-US') : '')
     : 'لا نتائج لـ <span class="q">«' + esc(state.q.trim()) + '»</span>';
+  // حتى لو الرسم اتقطع بعد كده، العدّاد يتصحح من الكروت اللي على الشاشة في الإطار اللي بعده
+  requestAnimationFrame(() => { try { paintShown(); } catch (e) {} });
   const rtEl = $('#res-time');
   if (rtEl) rtEl.textContent = (ms / 1000).toFixed(2) + ' ث';
   window.__thesCounts = { q: state.q, total: rows.length,
