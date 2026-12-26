@@ -176,11 +176,20 @@ document.addEventListener('click', function (e) {
       p.textContent = p.textContent.replace(/[\d,]+(?=\s*جامعة)/, num(all.length));
     }
 
+    // صفحات الجامعات القديمة (uni/<base>.html) اتشالت من الموقع، فكل كارت كان بيودّي 404.
+    // الرابط الجديد: uni/index.html?b=<fileBase> — صفحة واحدة بتحمّل unipage.js
+    // وبترسم سجلات الجامعة من data/uni1 (نفس بيانات الصفحات القديمة).
+    function hrefOf(r) {
+      return 'uni/index.html?b=' + encodeURIComponent(r[2])
+        + '&n=' + encodeURIComponent(r[0])
+        + '&c=' + (Number(r[1]) || 0);
+    }
+
     function paint(reset) {
       if (reset) { grid.innerHTML = ''; shown = 0; }
       var slice = view.slice(shown, shown + PAGE);
       var html = slice.map(function (r) {
-        return '<a class="uni-card" href="uni/' + encodeURIComponent(r[2]) + '.html">'
+        return '<a class="uni-card" href="' + hrefOf(r) + '">'
           + '<span class="uni-name">' + esc(r[0]) + '</span>'
           + '<span class="uni-count">' + num(r[1]) + '</span></a>';
       }).join('');
