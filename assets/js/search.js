@@ -440,10 +440,11 @@ async function renderResults() {
   };
   const paintSoon = () => { clearTimeout(progT); progT = setTimeout(paintNow, 60); };
   await ensureDocs(slice.map(r => r.d), paintSoon);
-  // سد النقص: لو فيه سجلات لسه مش واصلة، محاولة إضافية قبل الرسم النهائي — الكروت لازم تطلع كاملة
-  for (let attempt = 0; attempt < 2; attempt++) {
+  // سد النقص: لو فيه سجلات لسه مش واصلة، محاولات إضافية قبل الرسم النهائي — الكروت لازم تطلع كاملة
+  for (let attempt = 0; attempt < 3; attempt++) {
     const missIds = missingOf(slice.map(r => r.d));
     if (!missIds.length) break;
+    if (attempt) await new Promise(r => setTimeout(r, 700));
     await ensureDocs(missIds, paintSoon);
   }
   clearTimeout(progT);
@@ -454,14 +455,37 @@ async function renderResults() {
   }
   renderFilters();
   const list = $('#res-list');
-  const html = slice.map(r => {
+  const cardsOut = [];
+  slice.forEach(r => {
     const rec = state.docMap[r.d];
-    if (!rec) return '';
-    return thesisCard(rec, wordsHighlight(rec[0], state.toks));
-  }).join('');
+    if (rec) cardsOut.push(thesisCard(rec, wordsHighlight(rec[0], state.toks)));
+  });
+  const rendered = cardsOut.length;
+  const html = cardsOut.join('');
+  // العدّاد لازم يقول الحقيقة: ممنوع يقول «المعروض ٢٠» وفيه ١٣ كارت على الشاشة
+  if (rcEl && rows.length) {
+    const shownTxt = rendered < slice.length
+      ? ' — المعروض ' + rendered.toLocaleString('en-US') + ' من ' + slice.length.toLocaleString('en-US')
+      : (rows.length > slice.length ? ' — المعروض ' + slice.length.toLocaleString('en-US') : '');
+    rcEl.innerHTML = '<b>' + rows.length.toLocaleString('en-US') + '</b> نتيجة لـ <span class="q">«' + esc(state.q.trim()) + '»</span>' + shownTxt;
+  }
   window.__thesList = { q: state.q.trim(), total: rows.length, rows: slice.map(r => { const rec = state.docMap[r.d]; return rec ? { k: 'theses', r: rec, t: rec[0], s: rec[3] || rec[1] || '', h: rec[7] } : null; }).filter(Boolean).slice(0, 24) };
   try { document.dispatchEvent(new CustomEvent('thes-list')); } catch (e) {}
   if (list) list.innerHTML = html || '<li class="res-empty"><strong>لا توجد نتائج مطابقة</strong><span>جرّب كلمة أوسع، أو اكتب المصطلح بالإنجليزية، أو أزل عوامل التصفية.</span></li>';
+  // لو لسه ناقص بعد كل المحاولات: نقول للمستخدم ونعطيه زرار إعادة محاولة
+  if (list && rendered < slice.length) {
+    const note = document.createElement('li');
+    note.className = 'res-empty';
+    note.innerHTML = '<strong>' + (slice.length - rendered) + ' سجل مش متاحين دلوقتي</strong>'
+      + '<span>ده نقص في تحميل الكروت مش في النتائج نفسها.</span>'
+      + '<button type="button" class="mb" id="res-retry">إعادة المحاولة</button>';
+    list.appendChild(note);
+    const rb = note.querySelector('#res-retry');
+    if (rb) rb.onclick = () => {
+      for (const k of Object.keys(state.docMap)) { if (k[0] === 'c' || k[0] === 's') delete state.docMap[k]; }
+      renderResults();
+    };
+  }
   let pg = $('#res-pager');
   if (pg && list) pg.innerHTML = '';
   const more = $('#res-more');
