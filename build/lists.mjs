@@ -209,9 +209,10 @@ ${defaults}
   const magAll = (Array.isArray(journalsAll) ? journalsAll : []).map(([name, n]) => [String(name), String(n)]);
   const MAG_BATCH = 20;
   // الصف بيتولد بنص ظاهر (نفس شكل كارت magazines.js) — الصفحة تبقى مقروءة قبل/بدون جافاسكريبت
+  const fmtN = v => { const k = Number(String(v == null ? '' : v).replace(/[^0-9]/g, '')); return Number.isFinite(k) && k ? k.toLocaleString('en-US') : String(v == null ? '' : v); };
   const magCard = (name, n) => `<div class="ctop"><h4 class="ct"><bdi class="mag-name">${esc(name)}</bdi></h4>`
     + `<div class="badges"><span class="b b-type">مجلة</span></div></div>`
-    + (n ? `<div class="cm"><span class="mag-count">${esc(n)} مقالة</span></div>` : '')
+    + (n ? `<div class="cm"><span class="mag-count">${esc(fmtN(n))} مقالة</span></div>` : '')
     + `<div class="cf"><span class="cs"></span><div class="ca"><a class="mb dl" href="articles.html?journal=${encodeURIComponent(name)}">عرض المقالات</a></div></div>`;
   const magRow = ([name, n]) => `<div class="mag-row card" data-ready="1" data-n="${esc(name)}" data-c="${esc(n)}">${magCard(name, n)}</div>`;
   const magRows = magAll.slice(0, MAG_BATCH).map(magRow).join('\n');
