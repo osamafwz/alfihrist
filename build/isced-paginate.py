@@ -24,6 +24,9 @@ def main():
         if isinstance(data, dict) and 'rows' in data and 'parts' in data and isinstance(data.get('parts'), dict):
             continue  # متقسّم بالشكل الجديد
         if isinstance(data, dict):
+            # خرائط id→كود (tmap/bmap/amap) وprov.json: مش قوائم سجلات — ما تتلمسش
+            continue
+        if isinstance(data, dict):
             rows = list(data.get('rows') or [])
             old_parts = data.get('parts')
             if isinstance(old_parts, int):
