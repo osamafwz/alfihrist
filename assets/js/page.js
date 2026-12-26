@@ -164,6 +164,17 @@ document.addEventListener('click', function (e) {
       if (!m) return;
       var total = all.reduce(function (s, r) { return s + (Number(r[1]) || 0); }, 0);
       m.innerHTML = '<span><b>' + num(all.length) + '</b> جامعة</span><span><b>' + num(total) + '</b> سجل مرتبط</span><span>مرتبة تنازليًا بعدد الرسائل</span>';
+      // لو stats.json وصل، أرقامه هي المرجع (مصدر واحد لكل الصفحات)
+      fetch('data/stats.json?t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (st) {
+          if (!st) return;
+          var u = Number(st.universities || 0), t = Number(st.total || 0);
+          m.innerHTML = '<span><b>' + num(u || all.length) + '</b> جامعة</span>'
+            + '<span><b>' + num(t || total) + '</b> سجل مرتبط</span>'
+            + '<span>مرتبة تنازليًا بعدد الرسائل</span>';
+        })
+        .catch(function () {});
     }
 
     function paint(reset) {
