@@ -502,21 +502,23 @@ async function renderResults() {
   });
   const rendered = cardsOut.length;
   const html = cardsOut.join('');
-  // العدّاد لازم يقول الحقيقة: ممنوع يقول «المعروض ٢٠» وفيه ١٣ كارت على الشاشة
-  if (rcEl && rows.length) {
-    const shownTxt = rendered < slice.length
-      ? ' — المعروض ' + rendered.toLocaleString('en-US') + ' من ' + slice.length.toLocaleString('en-US')
-      : (rows.length > slice.length ? ' — المعروض ' + slice.length.toLocaleString('en-US') : '');
-    rcEl.innerHTML = '<b>' + rows.length.toLocaleString('en-US') + '</b> نتيجة لـ <span class="q">«' + esc(state.q.trim()) + '»</span>' + shownTxt;
-  }
   window.__thesList = { q: state.q.trim(), total: rows.length, rows: slice.map(r => { const rec = state.docMap[r.d]; return rec ? { k: 'theses', r: rec, t: rec[0], s: rec[3] || rec[1] || '', h: rec[7] } : null; }).filter(Boolean).slice(0, 24) };
   try { document.dispatchEvent(new CustomEvent('thes-list')); } catch (e) {}
   if (list) list.innerHTML = html || '<li class="res-empty"><strong>لا توجد نتائج مطابقة</strong><span>جرّب كلمة أوسع، أو اكتب المصطلح بالإنجليزية، أو أزل عوامل التصفية.</span></li>';
+  // العدّاد بيتحسب من اللي اترسم فعلاً في الصفحة (DOM) مش من النية:
+  // ممنوع يقول «المعروض ٢٠» وفيه ١٩ كارت على الشاشة
+  const drawn = list ? list.querySelectorAll('article.card').length : rendered;
+  if (rcEl && rows.length) {
+    const shownTxt = drawn < slice.length
+      ? ' — المعروض ' + drawn.toLocaleString('en-US') + ' من ' + slice.length.toLocaleString('en-US')
+      : (rows.length > slice.length ? ' — المعروض ' + slice.length.toLocaleString('en-US') : '');
+    rcEl.innerHTML = '<b>' + rows.length.toLocaleString('en-US') + '</b> نتيجة لـ <span class="q">«' + esc(state.q.trim()) + '»</span>' + shownTxt;
+  }
   // لو لسه ناقص بعد كل المحاولات: نقول للمستخدم ونعطيه زرار إعادة محاولة
-  if (list && rendered < slice.length) {
+  if (list && drawn < slice.length) {
     const note = document.createElement('li');
     note.className = 'res-empty';
-    note.innerHTML = '<strong>' + (slice.length - rendered) + ' سجل مش متاحين دلوقتي</strong>'
+    note.innerHTML = '<strong>' + (slice.length - drawn) + ' سجل مش متاحين دلوقتي</strong>'
       + '<span>ده نقص في تحميل الكروت مش في النتائج نفسها.</span>'
       + '<button type="button" class="mb" id="res-retry">إعادة المحاولة</button>';
     list.appendChild(note);
