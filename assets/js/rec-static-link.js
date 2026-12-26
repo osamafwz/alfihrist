@@ -2,7 +2,7 @@
    1) في صفحة السجل التفاعلية: بانر رابط للنسخة الثابتة.
    2) في صفحات الأقسام والقوائم: رابط صغير جنب كل سجل ليه نسخة ثابتة — يخلي جوجل يوصلها بالزحف. */
 (function () {
-  var IDS = null, loading = false, cbs = [];
+  var IDS = null, FILES = {}, loading = false, cbs = [];
   function withIds(fn) {
     if (IDS) return fn(IDS);
     cbs.push(fn);
@@ -10,7 +10,7 @@
     loading = true;
     fetch('data/rec-static.json', { cache: 'force-cache' })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { IDS = (d && d.ids) ? d.ids : []; })
+      .then(function (d) { IDS = (d && d.ids) ? d.ids : []; FILES = (d && d.files) ? d.files : {}; })
       .catch(function () { IDS = []; })
       .then(function () { var l = cbs; cbs = []; l.forEach(function (f) { try { f(IDS); } catch (e) {} }); });
   }
@@ -22,7 +22,7 @@
   if (rid) {
     withIds(function (ids) {
       if (ids.indexOf(rid) === -1) return;
-      var url = 'rec/' + encodeURIComponent(rid) + '.html';
+      var url = 'rec/' + (FILES[rid] || (encodeURIComponent(rid) + '.html'));
       function show() {
         if (document.querySelector('.rec-static-note')) return;
         var box = document.createElement('p');
@@ -59,7 +59,7 @@
         if (a.nextElementSibling && a.nextElementSibling.className === 'rec-static-mini') continue;
         var mini = document.createElement('a');
         mini.className = 'rec-static-mini';
-        mini.href = 'rec/' + encodeURIComponent(id) + '.html';
+        mini.href = 'rec/' + (FILES[id] || (encodeURIComponent(id) + '.html'));
         mini.textContent = 'نسخة ثابتة';
         mini.style.cssText = 'margin-inline-start:6px;font-size:11px;padding:1px 6px;border:1px solid #e2d9c6;border-radius:8px;color:#8a6d2f;text-decoration:none;white-space:nowrap';
         a.parentNode.insertBefore(mini, a.nextSibling);

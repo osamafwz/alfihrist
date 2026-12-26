@@ -60,7 +60,7 @@ const staticPages = [
   ['contact.html', '0.5'],
 ].filter(([p]) => !p || fs.existsSync(path.join(ROOT, p)));
 const dirPages = [];
-for (const d of ['topic']) {
+for (const d of ['isced']) {
   const dir = path.join(ROOT, d);
   if (!fs.existsSync(dir)) continue;
   for (const f of fs.readdirSync(dir).sort()) if (f.endsWith('.html')) dirPages.push([`${d}/${f}`, '0.6']);

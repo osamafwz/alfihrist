@@ -14,6 +14,14 @@ const readGzJSON = p => { try { return JSON.parse(zlib.gunzipSync(fs.readFileSyn
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const trim = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length <= n ? s : s.slice(0, n).replace(/[\s،,.:;]+$/, '') + '…'; };
 const num = n => Number(n || 0).toLocaleString('en-US');
+const USED = new Set();
+const fname = id => {
+  let base = String(id).replace(/[/\\?#%&+]/g, '.').replace(/\s+/g, '_');
+  let f = base + '.html', i = 2;
+  while (USED.has(f)) f = `${base}-${i++}.html`;
+  USED.add(f);
+  return f;
+};
 const JUNK = /^(?:https?:\/\/|www\.)|^(?:للتحميل|اضغط|تحميل|غير\s*محدد|غير\s*معروف|بدون\s*عنوان|untitled|document|pdf|file|download|click\s*here)$/i;
 const goodTitle = t => {
   const s = String(t || '').trim();
@@ -33,8 +41,19 @@ const ASSET_V = (() => {
   return h.digest('hex').slice(0, 10);
 })();
 
-const HEADER = fs.readFileSync(path.join(ROOT, 'build/partials/header.html'), 'utf8').trim();
-const FOOTER = fs.readFileSync(path.join(ROOT, 'build/partials/footer.html'), 'utf8').trim();
+const NAV = JSON.parse(fs.readFileSync(path.join(ROOT, 'build/partials/nav.json'), 'utf8'));
+const SHARE = fs.readFileSync(path.join(ROOT, 'build/partials/share.html'), 'utf8').trim();
+const STATS = readJSON(path.join(ROOT, 'data/stats.json')) || {};
+const COUNT = Number(STATS.grand_total || readJSON(path.join(ROOT, 'data/grand_total.json'))?.total || STATS.total || 0).toLocaleString('en-US');
+const UPDATED = String(STATS.updated || STATS.built || new Date().toISOString().slice(0, 10)).slice(0, 10);
+const REL = '../';
+const navLinks = NAV.map(([h, l, cls, sh]) => `<a href="${REL}${h}"${cls ? ` class="${cls}"` : ''}>${sh ? `<span class="lbl-long">${l}</span><span class="lbl-short">${sh}</span>` : l}</a>`).join('<span class="nav-sep" aria-hidden="true"></span>');
+const HEADER = fs.readFileSync(path.join(ROOT, 'build/partials/header.html'), 'utf8').trim()
+  .replace(/\{\{REL\}\}/g, REL).replace('{{NAV}}', navLinks);
+const FOOTER = fs.readFileSync(path.join(ROOT, 'build/partials/footer.html'), 'utf8').trim()
+  .replace('{{SHARE}}', SHARE).replace(/\{\{REL\}\}/g, REL)
+  .replace('{{NAV}}', NAV.map(([h, l]) => `<a href="${REL}${h}">${h === 'books.html' ? 'الكتب' : l}</a>`).join(''))
+  .replace('{{TOTAL}}', COUNT).replace('{{DATE}}', UPDATED);
 
 function head({ title, desc, canonical, jsonld }) {
   return `<!doctype html>
@@ -61,19 +80,24 @@ function head({ title, desc, canonical, jsonld }) {
 <script type="application/ld+json">${jsonld}</script>
 </head>
 <body>
-${HEADER.replace(/href="(?!https?:|#|mailto:)/g, 'href="../').replace(/src="(?!https?:)/g, 'src="../')}
+${HEADER}
 <main class="wrap">
+${'__CRUMB__'}
 <article class="rec">
 <h1 class="rec-title">__TITLE__</h1>
 __BODY__
 </article>
 </main>
-${FOOTER.replace(/href="(?!https?:|#|mailto:)/g, 'href="../').replace(/src="(?!https?:)/g, 'src="../')}
+${FOOTER}
 </body>
 </html>`;
 }
 
-function page({ id, title, desc, family, fields, pdf, sourceUrl, interactive, jsonld, siblings }) {
+const SECTION = { 'كتاب': ['books.html', 'الكتب والمخطوطات'], 'رسالة جامعية': ['theses.html', 'الرسائل العلمية'], 'مقال علمي': ['articles.html', 'المقالات العلمية'], 'براءة اختراع': ['patents.html', 'براءات الاختراع'] };
+
+function page({ id, file, title, desc, family, fields, pdf, sourceUrl, interactive, jsonld, siblings }) {
+  const [secFile, secLabel] = SECTION[family] || ['index.html', 'الرئيسية'];
+  const crumb = `<nav class="crumbs" aria-label="مسار التصفح"><a href="../index.html">الرئيسية</a> › <a href="../${secFile}">${secLabel}</a> › <span>${esc(trim(title, 70))}</span></nav>`;
   const rows = fields.filter(([, v]) => v).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
   const body = `
 <div class="rec-meta">
@@ -82,10 +106,15 @@ ${sourceUrl ? `<a class="btn bg" href="${esc(sourceUrl)}" rel="nofollow noopener
 <a class="btn bg" href="../${interactive}">صفحة السجل التفاعلية</a>
 </div>
 <table class="rec-table">${rows}</table>
-<p class="rec-note">سجل ${esc(family)} في الفهرست · الرابط الدائم: <a href="${BASE}/rec/${encodeURIComponent(id)}.html">${BASE}/rec/${encodeURIComponent(id)}.html</a> · <a href="index.html">فهرس النسخ الثابتة</a></p>
-${siblings && siblings.length ? `<section class="rec-rel"><h2>سجلات ذات صلة</h2><ul>${siblings.map(([sid, st]) => `<li><a href="${encodeURIComponent(sid)}.html">${esc(trim(st, 90))}</a></li>`).join('')}</ul></section>` : ''}`;
-  const html = head({ title, desc, canonical: `${BASE}/rec/${encodeURIComponent(id)}.html`, jsonld })
-    .replace('__TITLE__', esc(title)).replace('__BODY__', body);
+<p class="rec-note">سجل ${esc(family)} في الفهرست · الرابط الدائم: <a href="${BASE}/rec/${file}">${BASE}/rec/${file}</a> · <a href="index.html">فهرس النسخ الثابتة</a></p>
+${siblings && siblings.length ? `<section class="rec-rel"><h2>سجلات ذات صلة</h2><ul>${siblings.map(([sid, st, sfile]) => `<li><a href="${sfile}">${esc(trim(st, 90))}</a></li>`).join('')}</ul></section>` : ''}`;
+  const crumbLd = JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'الرئيسية', item: `${BASE}/index.html` },
+    { '@type': 'ListItem', position: 2, name: secLabel, item: `${BASE}/${secFile}` },
+    { '@type': 'ListItem', position: 3, name: trim(title, 110), item: `${BASE}/rec/${file}` },
+  ] });
+  const html = head({ title, desc, canonical: `${BASE}/rec/${file}`, jsonld }).replace('</head>', `<script type="application/ld+json">${crumbLd}</script>\n</head>`)
+    .replace('__CRUMB__', crumb).replace('__TITLE__', esc(title)).replace('__BODY__', body);
   return html;
 }
 
@@ -199,6 +228,10 @@ const picks = [];
 }
 
 // ── الكتابة ────────────────────────────────────────────────────
+// أسماء الملفات: بلا «/» (GitHub Pages بيرجع 404 على %2F) — نقطة بدل الشرطة
+for (const p of picks) p.file = fname(p.id);
+const FILE_OF = new Map(picks.map(p => [p.id, p.file]));
+
 // تجميع الأشقاء: نفس الجامعة/المجلة/الناشر — روابط داخلية بتخلّي جوجل يوصل للصفحات بالزحف
 {
   const groups = new Map();
@@ -206,12 +239,12 @@ const picks = [];
     const g = p.groupKey || '';
     if (!g) continue;
     if (!groups.has(g)) groups.set(g, []);
-    groups.get(g).push([p.id, p.title]);
+    groups.get(g).push([p.id, p.title, p.file]);
   }
   for (const p of picks) {
     const g = p.groupKey || '';
     const list = (groups.get(g) || []).filter(([sid]) => sid !== p.id).slice(0, 8);
-    p.siblings = list.length ? list : (p.fallbackSiblings || []);
+    p.siblings = list.length ? list : [];
   }
 }
 
@@ -219,12 +252,13 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 let bytes = 0;
 const urls = [];
+const FILES = {};
 for (const p of picks) {
   const html = page(p);
-  const file = path.join(OUT, encodeURIComponent(p.id) + '.html');
-  fs.writeFileSync(file, html);
+  fs.writeFileSync(path.join(OUT, p.file), html);
   bytes += Buffer.byteLength(html);
-  urls.push(`${BASE}/rec/${encodeURIComponent(p.id)}.html`);
+  urls.push(`${BASE}/rec/${p.file}`);
+  FILES[p.id] = p.file;
 }
 
 // ── فهرس الصفحات الثابتة (hub) + ملف بيانات للواجهة ────────────────────────────
@@ -235,7 +269,8 @@ const hubFile = i => (i === 0 ? 'index.html' : `index-${i + 1}.html`);
 const hubNav = hubs.map((_, i) => `<a href="${hubFile(i)}"${i === 0 ? ' class="on"' : ''}>${i + 1}</a>`).join(' ');
 hubs.forEach((chunk, i) => {
   const title = `فهرس السجلات ذات النسخة الثابتة — صفحة ${i + 1} من ${hubs.length}`;
-  const items = chunk.map(p => `<li><a href="${encodeURIComponent(p.id)}.html">${esc(trim(p.title, 110))}</a> <span class="hub-fam">${esc(p.family)}</span></li>`).join('\n');
+  const items = chunk.map(p => `<li><a href="${p.file}">${esc(trim(p.title, 110))}</a> <span class="hub-fam">${esc(p.family)}</span></li>`).join('\n');
+  const hubLd = JSON.stringify({ '@context': 'https://schema.org', '@type': 'CollectionPage', name: title, url: `${BASE}/rec/${hubFile(i)}`, isPartOf: { '@type': 'WebSite', name: 'الفهرست', url: BASE }, mainEntity: { '@type': 'ItemList', numberOfItems: chunk.length, itemListElement: chunk.slice(0, 100).map((p, k) => ({ '@type': 'ListItem', position: k + 1, url: `${BASE}/rec/${p.file}`, name: trim(p.title, 110) })) } });
   const html = `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -244,7 +279,9 @@ hubs.forEach((chunk, i) => {
 <title>${esc(title)}</title>
 <meta name="description" content="فهرس ${num(picks.length)} سجل من الفهرست لهم نسخ ثابتة قابلة للفهرسة — صفحة ${i + 1}.">
 <link rel="canonical" href="${BASE}/rec/${hubFile(i)}">
-<link rel="stylesheet" href="${BASE}/assets/css/style.css?v=${ASSET_V}">
+<link rel="stylesheet" href="../assets/css/theme.css?v=${ASSET_V}">
+<link rel="stylesheet" href="../assets/css/site.css?v=${ASSET_V}">
+<script type="application/ld+json">${hubLd}</script>
 <style>.hub-list{columns:2;column-gap:2rem;list-style:none;padding:0;font-size:14px;line-height:1.9}@media(max-width:700px){.hub-list{columns:1}}.hub-list li{break-inside:avoid}.hub-fam{color:#8a7a5c;font-size:12px}.on{font-weight:700;text-decoration:none}</style>
 </head>
 <body>
@@ -271,6 +308,7 @@ const recStatic = {
   pattern: '<id>.html (URL-encoded id)',
   byFamily: picks.reduce((a, p) => (a[p.family] = (a[p.family] || 0) + 1, a), {}),
   ids: picks.map(p => p.id),
+  files: FILES,
 };
 const jsonOut = JSON.stringify(recStatic);
 fs.writeFileSync(path.join(ROOT, 'data/rec-static.json'), jsonOut);

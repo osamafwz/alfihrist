@@ -5,7 +5,7 @@ import os, sys
 ROOT = '/downloads/alfihrist2'
 TAG = '<script src="assets/js/rec-static-link.js" defer></script>\n'
 SKIP_DIRS = {'rec', 'node_modules', '.git', 'build', 'assets', 'data', 'search'}
-EXTRA = ['uni/index.html']
+EXTRA = ['uni/index.html'] + ['isced/' + f for f in sorted(os.listdir(os.path.join(ROOT, 'isced')))] if os.path.isdir(os.path.join(ROOT, 'isced')) else ['uni/index.html']
 
 def patch(path):
     try:
