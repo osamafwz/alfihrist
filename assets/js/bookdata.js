@@ -32,9 +32,64 @@ export function fileLabel(b, pdfText) {
 }
 
 const load = loadJSON;
-const toObj = a => { const o = {}; FIELDS.forEach((f, i) => { o[f] = a[i] === undefined ? '' : a[i]; }); return o; };
+
+// نفس حماية صفحة الكتب: عنوان تالف من المصدر («للتحميل اضغط هنا»…) بنحاول نستخرجه من اسم ملف الـPDF
+const JUNK_TITLE = /^(للتحميل\s*اضغط\s*هنا|اضغط\s*هنا|تحميل|تحميل\s*الملف|غير\s*محدد|غير\s*معروف|بدون\s*عنوان|untitled|document|document\s*\d*|pdf|file|download|click\s*here)$/i;
+const isJunkTitle = t => !String(t == null ? '' : t).trim() || JUNK_TITLE.test(String(t).trim());
+function titleFromUrl(u) {
+  if (!u) return '';
+  let s = String(u).split(/[?#]/)[0];
+  s = s.substring(s.lastIndexOf('/') + 1);
+  try { s = decodeURIComponent(s); } catch (e) {}
+  s = s.replace(/\.(pdf|txt|docx?|zip|rar)$/i, '').replace(/[_+]+/g, ' ').trim();
+  if (!s || s.length < 3 || /^[\d\s._-]+$/.test(s) || isJunkTitle(s)) return '';
+  return s;
+}
+const fixTitle = o => {
+  if (isJunkTitle(o.title)) {
+    const alt = titleFromUrl(o.pdfLo) || titleFromUrl(o.pdfHi) || titleFromUrl(o.handle);
+    if (alt) o.title = alt;
+  }
+  return o;
+};
+
+const toObj = a => { const o = {}; FIELDS.forEach((f, i) => { o[f] = a[i] === undefined ? '' : a[i]; }); return fixTitle(o); };
 
 let idmap = null;
+
+// فهرس المعرّفات (idmap) بيخزّن «شظية:فهرس»، والفهرس ده بيبقى قديم بعد أي إعادة بناء للشظايا،
+// فالصفحة كانت بتعرض سجل تاني خالص (مثال حقيقي: gov-eae1c17b6e2c طلّع سجل Damascus).
+// قبل عرض أي سجل بنتأكد إن معرّفه هو المطلوب، وإلا بندوّر عليه جوّه الشظية نفسها.
+async function rowByIdInShard(shard, id) {
+  const urls = ['data/books/meta/' + shard + '.json', 'data/books/meta/' + shard + '.json.gz'];
+  for (const u of urls) {
+    let txt = null;
+    try {
+      const r = await fetch(u);
+      if (!r || !r.ok) continue;
+      if (u.slice(-3) === '.gz') {
+        if (typeof DecompressionStream === 'undefined' || !r.body) continue;
+        txt = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
+      } else txt = await r.text();
+    } catch (e) { continue; }
+    let arr = null;
+    try { arr = JSON.parse(txt); } catch (e) { arr = null; }
+    if (!Array.isArray(arr)) continue;
+    const hit = arr.find(x => Array.isArray(x) && String(x[0]) === String(id));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+async function resolveRow(ref, id) {
+  const parts = String(ref || '').split(':');
+  const shard = parts[0], idx = Number(parts[1]);
+  const d = await load('data/books/meta/' + shard + '.json');
+  let row = d && d[idx];
+  if (row && String(row[0]) !== String(id)) row = await rowByIdInShard(shard, id);
+  return row || null;
+}
+
 window.__bookById = async id => {
   // فهرس المعرّفات مقسوم على ٢٥٦ شظية بـmd5 — بنجيب شظية السجل بس بدل ملف ٥٫٥ ميجا
   let ref = null;
@@ -47,9 +102,7 @@ window.__bookById = async id => {
     ref = idmap && idmap[id];
   }
   if (!ref) return null;
-  const [shard, idx] = ref.split(':');
-  const d = await load('data/books/meta/' + shard + '.json');
-  const row = d && d[Number(idx)];
+  const row = await resolveRow(ref, id);
   return row ? toObj(row) : null;
 };
 
@@ -58,9 +111,7 @@ window.__bookByIdFresh = async id => {
     const fresh = await load('data/books/idmap.json', Date.now());
     const ref = fresh && fresh[id];
     if (!ref) return null;
-    const [shard, idx] = ref.split(':');
-    const d = await load('data/books/meta/' + shard + '.json', Date.now());
-    const row = d && d[Number(idx)];
+    const row = await resolveRow(ref, id);
     return row ? toObj(row) : null;
   } catch (e) { return null; }
 };
