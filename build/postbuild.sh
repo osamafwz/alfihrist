@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# بعد كل build: اضغط ملفات البيانات اللي المتصفح بيحمّلها (المتصفح بيفكها بـ DecompressionStream).
+set -e
+cd "$(dirname "$0")/.."
+# حماية: ملفات .json اللي محتواها مضغوط أصلًا تتحوّل لـ.json.gz بدل ما تتضغط تاني (ضغط مزدوج = المتصفح ما يقدرش يفكها)
+find data/art/meta data/art/ix data/art/abs data/art/f data/abs data/rec data/sim \
+     data/isced data/books/work data/books/meta data/books/ix data/patents/meta data/patents/ix search/idx search/docs \
+     -type f -name '*.json' -print0 2>/dev/null | while IFS= read -r -d '' f; do
+  if [ "$(head -c 2 "$f" | od -An -tx1 | tr -d ' \n')" = "1f8b" ]; then mv -f "$f" "$f.gz"; fi
+done
+find data/art/meta data/art/ix data/art/abs data/art/f data/abs data/rec data/sim \
+     data/picks.json data/isced data/books/work data/books/meta data/books/ix data/patents/meta data/patents/ix search/idx search/docs \
+     -type f -name '*.json' ! -name 'manifest.json' -print0 2>/dev/null \
+  | xargs -0 -r -P 4 -n 50 gzip -6 -f
+[ -f data/books/idmap.json ] && gzip -6 -f data/books/idmap.json
+[ -f data/patents/idmap.json ] && gzip -6 -f data/patents/idmap.json
+python3 build/stamp-assets.py
+python3 build/stamp-mag-jsonld.py
+python3 build/stamp-beacon.py
+node build/sitemap.mjs
+echo "postbuild: data compressed"

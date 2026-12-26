@@ -1,0 +1,115 @@
+// sitemap index + child sitemaps per section (≤50,000 URLs each).
+// يقرأ نفس ملفات البيانات التي يقرأها الموقع، فلا رقم ولا رابط يُؤلَّف.
+import fs from 'fs';
+import path from 'path';
+import zlib from 'zlib';
+
+const ROOT = process.cwd();
+const BASE = 'https://osamafwz.github.io/alfihrist';
+const MAX = 50000;
+const TODAY = new Date().toISOString().slice(0, 10);
+
+function readJSON(p) {
+  if (p.endsWith('.gz')) {
+    if (fs.existsSync(p)) return JSON.parse(zlib.gunzipSync(fs.readFileSync(p)).toString('utf8'));
+    return null;
+  }
+  if (fs.existsSync(p + '.gz')) return JSON.parse(zlib.gunzipSync(fs.readFileSync(p + '.gz')).toString('utf8'));
+  if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8'));
+  return null;
+}
+const xmlEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const q = v => encodeURIComponent(v);
+
+/* ---------- collect ---------- */
+// الرسائل العلمية: مفاتيح شرائح data/rec = معرّفات السجلات
+const recDir = path.join(ROOT, 'data', 'rec');
+const thesisIds = [];
+for (const f of fs.readdirSync(recDir).sort()) {
+  const j = readJSON(path.join(recDir, f));
+  if (j) thesisIds.push(...Object.keys(j));
+}
+
+// الكتب: مفاتيح idmap
+const bookMap = readJSON(path.join(ROOT, 'data', 'books', 'idmap.json')) || {};
+const bookIds = Object.keys(bookMap);
+
+// المقالات: العمود الأول في شرائح الميتا = الـDOI
+const artDir = path.join(ROOT, 'data', 'art', 'meta');
+const dois = [];
+const journalNames = new Set();
+for (const f of fs.readdirSync(artDir).sort()) {
+  const arr = readJSON(path.join(artDir, f));
+  if (Array.isArray(arr)) for (const r of arr) if (r && r[0]) { dois.push(String(r[0])); if (r[3]) journalNames.add(String(r[3])); }
+}
+const artMf = readJSON(path.join(ROOT, 'data', 'art', 'manifest.json')) || {};
+const bookMf = readJSON(path.join(ROOT, 'data', 'books', 'manifest.json')) || {};
+
+// صفحات ثابتة + أقسام
+const staticPages = [
+  ['', '1.0'], ['theses.html', '0.9'], ['articles.html', '0.9'], ['books.html', '0.9'],
+  ['magazines.html', '0.9'], ['patents.html', '0.8'], ['topics.html', '0.9'],
+  ['universities.html', '0.9'], ['topics-articles.html', '0.7'], ['about.html', '0.5'],
+  ['contact.html', '0.5'],
+].filter(([p]) => !p || fs.existsSync(path.join(ROOT, p)));
+const dirPages = [];
+for (const d of ['topic', 'uni']) {
+  const dir = path.join(ROOT, d);
+  if (!fs.existsSync(dir)) continue;
+  for (const f of fs.readdirSync(dir).sort()) if (f.endsWith('.html')) dirPages.push([`${d}/${f}`, '0.6']);
+}
+
+/* ---------- write ---------- */
+for (const f of fs.readdirSync(ROOT)) {
+  if (/^sitemap-.*\.xml$/.test(f)) fs.rmSync(path.join(ROOT, f));
+}
+
+const children = [];
+function writeSet(prefix, entries, lastmod, priority) {
+  const total = entries.length;
+  const files = Math.max(1, Math.ceil(total / MAX));
+  for (let i = 0; i < files; i++) {
+    const slice = entries.slice(i * MAX, (i + 1) * MAX);
+    const name = files === 1 ? `${prefix}.xml` : `${prefix}-${i + 1}.xml`;
+    let out = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
+    for (const e of slice) {
+      const loc = typeof e === 'string' ? e : e[0];
+      const pr = typeof e === 'string' ? priority : (e[1] || priority);
+      out += `<url><loc>${xmlEsc(loc)}</loc><lastmod>${lastmod}</lastmod><priority>${pr}</priority></url>\n`;
+    }
+    out += '</urlset>\n';
+    fs.writeFileSync(path.join(ROOT, name), out);
+    children.push([name, slice.length]);
+  }
+  return { prefix, total, files };
+}
+
+const pagesEntries = staticPages.map(([p, pr]) => [p ? `${BASE}/${encodeURI(p)}` : `${BASE}/`, pr])
+  .concat(dirPages.map(([p, pr]) => [`${BASE}/${encodeURI(p)}`, pr]));
+const thesisEntries = thesisIds.map(id => `${BASE}/thesis.html?id=${q(id)}`);
+const articleEntries = dois.map(d => `${BASE}/article.html?doi=${q(d)}`);
+const bookEntries = bookIds.map(id => `${BASE}/book.html?id=${q(id)}`);
+const journalEntries = [...journalNames].sort().map(name => `${BASE}/articles.html?journal=${q(name)}`);
+
+const s1 = writeSet('sitemap-pages', pagesEntries, TODAY, '0.6');
+const s2 = writeSet('sitemap-theses', thesisEntries, TODAY, '0.7');
+const s3 = writeSet('sitemap-articles', articleEntries, artMf.updated || TODAY, '0.6');
+const s4 = writeSet('sitemap-books', bookEntries, bookMf.updated || TODAY, '0.7');
+const s5 = writeSet('sitemap-journals', journalEntries, artMf.updated || TODAY, '0.5');
+
+let idx = '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
+for (const [name, n] of children) {
+  const lastmod = name.startsWith('sitemap-theses') ? TODAY
+    : name.startsWith('sitemap-articles') || name.startsWith('sitemap-journals') ? (artMf.updated || TODAY)
+      : name.startsWith('sitemap-books') ? (bookMf.updated || TODAY) : TODAY;
+  idx += `<sitemap><loc>${BASE}/${name}</loc><lastmod>${lastmod}</lastmod></sitemap>\n`;
+}
+idx += '</sitemapindex>\n';
+fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), idx);
+
+console.log(JSON.stringify({
+  sitemapFiles: children.length,
+  total: children.reduce((a, b) => a + b[1], 0),
+  pages: s1, theses: s2, articles: s3, books: s4, journals: s5,
+  files: children,
+}, null, 1));
