@@ -25,6 +25,12 @@ if [ -d data/books/meta ]; then
   python3 build/books/split-idmap.py
 fi
 
+python3 build/inject-rec-link.py
+# مزامنة مانيفست البحث مع المنشور على موقع البيانات (العميل بيقرا من هناك)
+python3 build/sync-main-manifest.py
+# فحص: مانيفست البحث في الريبو الرئيسي لازم يطابق المنشور
+python3 build/check-main-manifest.py || echo "WARN: search/manifest.json في الريبو الرئيسي مش مطابق للمنشور"
+
 # صفحات السجلات الثابتة (جوجل) - لازم قبل sitemap
 node build/records-static.mjs
 node build/sitemap.mjs

@@ -73,7 +73,7 @@ ${FOOTER.replace(/href="(?!https?:|#|mailto:)/g, 'href="../').replace(/src="(?!h
 </html>`;
 }
 
-function page({ id, title, desc, family, fields, pdf, sourceUrl, interactive, jsonld }) {
+function page({ id, title, desc, family, fields, pdf, sourceUrl, interactive, jsonld, siblings }) {
   const rows = fields.filter(([, v]) => v).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
   const body = `
 <div class="rec-meta">
@@ -82,7 +82,8 @@ ${sourceUrl ? `<a class="btn bg" href="${esc(sourceUrl)}" rel="nofollow noopener
 <a class="btn bg" href="../${interactive}">صفحة السجل التفاعلية</a>
 </div>
 <table class="rec-table">${rows}</table>
-<p class="rec-note">سجل ${esc(family)} في الفهرست · الرابط الدائم: <a href="${BASE}/rec/${encodeURIComponent(id)}.html">${BASE}/rec/${encodeURIComponent(id)}.html</a></p>`;
+<p class="rec-note">سجل ${esc(family)} في الفهرست · الرابط الدائم: <a href="${BASE}/rec/${encodeURIComponent(id)}.html">${BASE}/rec/${encodeURIComponent(id)}.html</a> · <a href="index.html">فهرس النسخ الثابتة</a></p>
+${siblings && siblings.length ? `<section class="rec-rel"><h2>سجلات ذات صلة</h2><ul>${siblings.map(([sid, st]) => `<li><a href="${encodeURIComponent(sid)}.html">${esc(trim(st, 90))}</a></li>`).join('')}</ul></section>` : ''}`;
   const html = head({ title, desc, canonical: `${BASE}/rec/${encodeURIComponent(id)}.html`, jsonld })
     .replace('__TITLE__', esc(title)).replace('__BODY__', body);
   return html;
@@ -110,7 +111,7 @@ const picks = [];
   for (const { r } of rows.slice(0, PER.books)) {
     const id = r[0], title = r[1] || '', author = r[2] || '', publisher = r[3] || '', date = r[5] || '', lang = r[6] || '', pages = r[7] || '', subject = r[8] || '', provider = r[12] || '', pdf = r[10] || '';
     picks.push({
-      family: 'كتاب', id, title: trim(title, 120) || 'كتاب',
+      family: 'كتاب', id, groupKey: 'b:' + String(author || publisher || provider).trim(), title: trim(title, 120) || 'كتاب',
       desc: trim(`${title}${author ? ' — ' + author : ''}${publisher ? ' · ' + publisher : ''}${date ? ' · ' + date : ''} · ${provider} · الفهرست`, 300),
       fields: [['المؤلف', author], ['الناشر', publisher], ['السنة', date], ['اللغة', lang], ['الصفحات', pages], ['الموضوع', subject], ['المصدر', provider], ['عدد النسخ المجمّعة', r[15] ? String(r[15].length) : '']],
       pdf, sourceUrl: pdf || '', interactive: `book.html?id=${encodeURIComponent(id)}`,
@@ -139,7 +140,7 @@ const picks = [];
     byUni.set(uni, n + 1);
     const title = r[0] || '', author = r[2] || '', year = r[6] || '', degree = r[7] || '', lang = r[8] || '', topic = r[12] || '', source = r[13] || '', pdf = r[15] || '';
     picks.push({
-      family: 'رسالة جامعية', id, title: trim(title, 120) || 'رسالة',
+      family: 'رسالة جامعية', id, groupKey: 't:' + String(uni).trim(), title: trim(title, 120) || 'رسالة',
       desc: trim(`${title}${author ? ' — ' + author : ''}${uni ? ' · ' + uni : ''}${year ? ' · ' + year : ''} · الفهرست`, 300),
       fields: [['الباحث', author], ['الجامعة', uni], ['الكلية/القسم', r[4] || ''], ['السنة', year], ['الدرجة', degree], ['اللغة', lang], ['الموضوع', topic], ['المصدر', source]],
       pdf, sourceUrl: r[14] || pdf, interactive: `thesis.html?id=${encodeURIComponent(id)}`,
@@ -164,7 +165,7 @@ const picks = [];
   for (const { r } of rows.slice(0, PER.articles)) {
     const id = r[0], title = r[1] || '', authors = r[2] || '', journal = r[3] || '', year = r[8] || '', lang = r[9] || '', pdf = r[10] || '';
     picks.push({
-      family: 'مقال علمي', id, title: trim(title, 120) || 'مقال',
+      family: 'مقال علمي', id, groupKey: 'a:' + String(journal).trim(), title: trim(title, 120) || 'مقال',
       desc: trim(`${title}${authors ? ' — ' + authors : ''}${journal ? ' · ' + journal : ''}${year ? ' · ' + year : ''} · الفهرست`, 300),
       fields: [['المؤلفون', authors], ['المجلة', journal], ['ISSN', r[4] || ''], ['المجلد/العدد', [r[5], r[6]].filter(Boolean).join(' / ')], ['الصفحات', r[7] || ''], ['السنة', year], ['اللغة', lang]],
       pdf, sourceUrl: r[11] || pdf, interactive: `article.html?id=${encodeURIComponent(id)}`,
@@ -188,7 +189,7 @@ const picks = [];
   for (const { r } of rows.slice(0, PER.patents)) {
     const id = r[0], title = r[1] || '', inv = r[2] || '', applicant = r[3] || '', pub = r[4] || '', lang = r[8] || '', abs = r[9] || '', url = r[10] || '', source = r[12] || '', country = r[13] || '';
     picks.push({
-      family: 'براءة اختراع', id, title: trim(title, 120) || 'براءة',
+      family: 'براءة اختراع', id, groupKey: 'p:' + String(applicant || country).trim(), title: trim(title, 120) || 'براءة',
       desc: trim(`${title}${inv ? ' — ' + inv : ''}${applicant ? ' · ' + applicant : ''}${pub ? ' · ' + pub : ''} · ${source} · الفهرست`, 300),
       fields: [['المخترعون', inv], ['مقدّم الطلب', applicant], ['تاريخ النشر', pub], ['الدولة', country], ['اللغة', lang], ['الملخص', trim(abs, 400)], ['المصدر', source]],
       pdf: '', sourceUrl: url, interactive: `patent.html?id=${encodeURIComponent(id)}`,
@@ -198,6 +199,22 @@ const picks = [];
 }
 
 // ── الكتابة ────────────────────────────────────────────────────
+// تجميع الأشقاء: نفس الجامعة/المجلة/الناشر — روابط داخلية بتخلّي جوجل يوصل للصفحات بالزحف
+{
+  const groups = new Map();
+  for (const p of picks) {
+    const g = p.groupKey || '';
+    if (!g) continue;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push([p.id, p.title]);
+  }
+  for (const p of picks) {
+    const g = p.groupKey || '';
+    const list = (groups.get(g) || []).filter(([sid]) => sid !== p.id).slice(0, 8);
+    p.siblings = list.length ? list : (p.fallbackSiblings || []);
+  }
+}
+
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 let bytes = 0;
@@ -209,10 +226,60 @@ for (const p of picks) {
   bytes += Buffer.byteLength(html);
   urls.push(`${BASE}/rec/${encodeURIComponent(p.id)}.html`);
 }
+
+// ── فهرس الصفحات الثابتة (hub) + ملف بيانات للواجهة ────────────────────────────
+const HUB_SIZE = 1000;
+const hubs = [];
+for (let i = 0; i < picks.length; i += HUB_SIZE) hubs.push(picks.slice(i, i + HUB_SIZE));
+const hubFile = i => (i === 0 ? 'index.html' : `index-${i + 1}.html`);
+const hubNav = hubs.map((_, i) => `<a href="${hubFile(i)}"${i === 0 ? ' class="on"' : ''}>${i + 1}</a>`).join(' ');
+hubs.forEach((chunk, i) => {
+  const title = `فهرس السجلات ذات النسخة الثابتة — صفحة ${i + 1} من ${hubs.length}`;
+  const items = chunk.map(p => `<li><a href="${encodeURIComponent(p.id)}.html">${esc(trim(p.title, 110))}</a> <span class="hub-fam">${esc(p.family)}</span></li>`).join('\n');
+  const html = `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="فهرس ${num(picks.length)} سجل من الفهرست لهم نسخ ثابتة قابلة للفهرسة — صفحة ${i + 1}.">
+<link rel="canonical" href="${BASE}/rec/${hubFile(i)}">
+<link rel="stylesheet" href="${BASE}/assets/css/style.css?v=${ASSET_V}">
+<style>.hub-list{columns:2;column-gap:2rem;list-style:none;padding:0;font-size:14px;line-height:1.9}@media(max-width:700px){.hub-list{columns:1}}.hub-list li{break-inside:avoid}.hub-fam{color:#8a7a5c;font-size:12px}.on{font-weight:700;text-decoration:none}</style>
+</head>
+<body>
+${HEADER}
+<main class="wrap">
+<h1>${esc(title)}</h1>
+<p>${num(picks.length)} سجل بمراجع دائمة. الصفحات: ${hubNav} · <a href="${BASE}/rec/index.html">الفهرس</a></p>
+<ul class="hub-list">
+${items}
+</ul>
+<p>الصفحات: ${hubNav}</p>
+</main>
+${FOOTER}
+</body>
+</html>`;
+  fs.writeFileSync(path.join(OUT, hubFile(i)), html);
+  urls.push(`${BASE}/rec/${hubFile(i)}`);
+});
+
+// ملف بيانات للواجهة التفاعلية: هل للسجل نسخة ثابتة؟
+const recStatic = {
+  count: picks.length,
+  base: `${BASE}/rec/`,
+  pattern: '<id>.html (URL-encoded id)',
+  byFamily: picks.reduce((a, p) => (a[p.family] = (a[p.family] || 0) + 1, a), {}),
+  ids: picks.map(p => p.id),
+};
+const jsonOut = JSON.stringify(recStatic);
+fs.writeFileSync(path.join(ROOT, 'data/rec-static.json'), jsonOut);
+fs.writeFileSync(path.join(ROOT, 'data/rec-static.json.gz'), zlib.gzipSync(Buffer.from(jsonOut), { level: 9 }));
+
 // خريطة موقع منفصلة للسجلات
 const sm = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${u}</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>`).join('\n')}\n</urlset>\n`;
 fs.writeFileSync(path.join(ROOT, 'sitemap-records-1.xml'), sm);
 
 const byFam = {};
 for (const p of picks) byFam[p.family] = (byFam[p.family] || 0) + 1;
-console.log(JSON.stringify({ pages: picks.length, byFamily: byFam, mb: +(bytes / 1048576).toFixed(1), avgKB: +(bytes / picks.length / 1024).toFixed(1) }, null, 1));
+console.log(JSON.stringify({ pages: picks.length, hubs: hubs.length, byFamily: byFam, mb: +(bytes / 1048576).toFixed(1), avgKB: +(bytes / picks.length / 1024).toFixed(1) }, null, 1));
