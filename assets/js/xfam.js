@@ -26,6 +26,9 @@ async function splitFor(url) {
   try {
     const m = await loadJSON(url);
     sp = (m && Array.isArray(m.split)) ? m.split : [];
+    // الأطول أولًا: keyFor بيرجّع أول قاعدة بتطابق، وsplit المقالات مرتّب بالأقصر أولًا
+    // (زي ["مص",3] قبل ["مصر",4]) فكان «مصرية» بتتقرا بمفتاح ٣ حروف وترجع صفر.
+    sp = sp.slice().sort((a, b) => String(b[0]).length - String(a[0]).length);
   } catch (e) { sp = []; }
   SPLITS.set(url, sp);
   return sp;
