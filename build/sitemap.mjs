@@ -96,6 +96,23 @@ const pagesEntries = staticPages.map(([p, pr]) => [p ? `${BASE}/${encodeURI(p)}`
 const thesisEntries = thesisIds.map(id => `${BASE}/thesis.html?id=${q(id)}`);
 const articleEntries = dois.map(d => `${BASE}/article.html?doi=${q(d)}`);
 const bookEntries = bookIds.map(id => `${BASE}/book.html?id=${q(id)}`);
+// البراءات: الملف JSONL (سطر لكل سجل) — أول حقل هو المعرّف
+const patentIds = (() => {
+  const dir = path.join(ROOT, 'data', 'master', 'patents');
+  const ids = [];
+  if (!fs.existsSync(dir)) return ids;
+  for (const f of fs.readdirSync(dir).sort()) {
+    if (!/\.jsonl(\.gz)?$/.test(f)) continue;
+    let raw = fs.readFileSync(path.join(dir, f));
+    if (f.endsWith('.gz')) { try { raw = zlib.gunzipSync(raw); } catch { continue; } }
+    for (const line of raw.toString('utf8').split('\n')) {
+      if (!line.trim()) continue;
+      try { const r = JSON.parse(line); const id = Array.isArray(r) ? r[0] : (r && r.id); if (id) ids.push(String(id)); } catch {}
+    }
+  }
+  return ids;
+})();
+const patentEntries = patentIds.map(id => `${BASE}/patent.html?id=${q(id)}`);
 const journalEntries = [...journalNames].sort().map(name => `${BASE}/articles.html?journal=${q(name)}`);
 
 const s1 = writeSet('sitemap-pages', pagesEntries, TODAY, '0.6');
@@ -103,6 +120,7 @@ const s2 = writeSet('sitemap-theses', thesisEntries, TODAY, '0.7');
 const s3 = writeSet('sitemap-articles', articleEntries, artMf.updated || TODAY, '0.6');
 const s4 = writeSet('sitemap-books', bookEntries, bookMf.updated || TODAY, '0.7');
 const s5 = writeSet('sitemap-journals', journalEntries, artMf.updated || TODAY, '0.5');
+const s6 = writeSet('sitemap-patents', patentEntries, TODAY, '0.6');
 
 let idx = '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
 for (const [name, n] of children) {
