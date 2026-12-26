@@ -289,7 +289,11 @@ async function init() {
   state.mf = await manifest();
   if (!state.mf) { rcEl.textContent = 'تعذر تحميل بيانات المقالات.'; return; }
   state.split = state.mf.split || [];
-  const years = Object.entries(state.mf.years || {}).filter(([y]) => y).sort((a, b) => b[0].localeCompare(a[0]));
+  // قائمة السنوات: أرقام صحيحة ١٩٠١–٢٠٢٦ بس. المانيفست فيه قيم مشوّهة
+  // («2520»، «211-»، «202-»، «200-»، «-000»، «10-0») وكانت بتظهر للمستخدم في القائمة.
+  const years = Object.entries(state.mf.years || {})
+    .filter(([y]) => /^\d{4}$/.test(String(y)) && +y >= 1901 && +y <= 2026)
+    .sort((a, b) => Number(b[0]) - Number(a[0]));
   for (const [y, c] of years) {
     const o = document.createElement('option'); o.value = y; o.textContent = y + ' (' + c.toLocaleString('en-US') + ')';
     yrEl.appendChild(o);
