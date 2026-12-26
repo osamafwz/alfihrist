@@ -1,9 +1,9 @@
 import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=1998a98153';
-import { loadJSON, loadJSONQuick } from './gz.js';
+import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js';
 import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=1998a98153';
 import { thesisCard } from './rcard.js?v=1998a98153';
 
-window.__SEARCH_BUILD = 'shown-count-3';
+window.__SEARCH_BUILD = 'shown-count-4';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cache = new Map();
@@ -233,8 +233,12 @@ async function runSearch(q) {
   }
   const masks = res.masks;
   const cand = res.cand;
-  const shardFailed = shardFailedBase || (ovPending && !ovOk);
+  // أي شظية مطلوبة ما وصلتش: الصفر بعدها مش «مفيش نتائج» — دي مشكلة تحميل.
+  const anyShardMissing = [...keys].some(k => !buckets[k]);
+  const shardFailed = shardFailedBase || (ovPending && !ovOk) || anyShardMissing;
   if (!cand.size) {
+    // الصفر هنا سببه فشل تحميل جزء من الفهرس: نقول «تعذّر البحث» بصراحة
+    if (shardFailed) { renderLoadFail(); return; }
     // الرئيسية: مطابقة تامة ١٠٠٪ — مفيش بادئة ولا «أي كلمة» ولا أي توسيع
     if (document.body.classList.contains('home')) {
       // صفر في الرسائل مش صفر في الفهرست: السرد الموحّد لازم يفضل يدوّر في باقي العائلات
@@ -250,7 +254,6 @@ async function runSearch(q) {
       if (window.FHLOAD) window.FHLOAD.end(); else { const lb0 = $('#loadbar'); if (lb0) lb0.classList.remove('on'); }
       return;
     }
-    if (shardFailed) { renderLoadFail(); return; }
     // مطابقة تامة: كل الكلمات بس — مفيش بادئة ولا «أي كلمة»
     renderEmpty();
     return;
@@ -753,10 +756,16 @@ function boot() {
     });
   });
 
+  // المانيفست الصح فيه keys وsplit. النسخة المضغوطة على موقع البيانات كانت ٦٨ بايت بس
+  // (من غير split) فكل كلمة عربية بتبدأ بـ«ال» كانت بتدور في الشظية الغلط وترجع صفر نتائج.
+  const manifestOk = m => !!(m && m.docShards && Array.isArray(m.keys) && m.keys.length && Array.isArray(m.split));
   MANIFEST_READY = (async () => {
     let m = await loadJSON('search/manifest.json');
+    if (m && !manifestOk(m)) m = null;
     // أثناء النشر المانيفست بيرجع 404/503 لحظي: محاولة تانية قبل ما نستسلم
-    if (!m) { await new Promise(r => setTimeout(r, 1200)); m = await loadJSON('search/manifest.json', 'r' + Date.now()); }
+    if (!m) { await new Promise(r => setTimeout(r, 1200)); m = await loadJSON('search/manifest.json', 'r' + Date.now()); if (m && !manifestOk(m)) m = null; }
+    // لسه ناقص: نجيب الملف العادي (من غير .gz) قبل ما نعلن الفشل
+    if (!m) { const p = await loadJSONPlain('search/manifest.json', Date.now()); if (manifestOk(p)) m = p; }
     return m;
   })().then(m => {
     state.manifest = m;
