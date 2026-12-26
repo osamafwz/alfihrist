@@ -294,9 +294,23 @@ async function init() {
   const years = Object.entries(state.mf.years || {})
     .filter(([y]) => /^\d{4}$/.test(String(y)) && +y >= 1901 && +y <= 2026)
     .sort((a, b) => Number(b[0]) - Number(a[0]));
-  for (const [y, c] of years) {
-    const o = document.createElement('option'); o.value = y; o.textContent = y + ' (' + c.toLocaleString('en-US') + ')';
+  for (const [y] of years) {
+    // نص الخيار = السنة بس. الرقم اللي كان جنبها (103,896) كان بيتقري كأنه قيمة السنة
+    const o = document.createElement('option'); o.value = y; o.textContent = y;
     yrEl.appendChild(o);
+  }
+  // البلوك التعريفي فوق الصفحة بيتكتب من المانيفست، مش من أرقام مكتوبة في HTML
+  // (كان 641,057 مقالة / 40,852 مجلة / 1013–2520)
+  const metaEl = document.querySelector('.phead .meta') || document.querySelector('.meta');
+  if (metaEl) {
+    const ys = years.map(([y]) => Number(y)).filter(Boolean);
+    const rng = ys.length ? Math.min.apply(null, ys) + '–' + Math.max.apply(null, ys) : '';
+    const jcount = Number(state.mf.journalCount || 0) || (Array.isArray(state.mf.journals) ? state.mf.journals.length : 0);
+    const nm = n => Number(n || 0).toLocaleString('en-US');
+    metaEl.innerHTML = '<span><b>' + nm(state.mf.count) + '</b> مقالة</span>'
+      + (jcount ? '<span><b>' + nm(jcount) + '</b> مجلة</span>' : '')
+      + '<span><b>' + nm(state.mf.withPdf) + '</b> برابط PDF</span>'
+      + (rng ? '<span><b>' + rng + '</b> سنة</span>' : '');
   }
   if (jsEl && jsEl.options[0]) jsEl.options[0].textContent = 'كل المجلات (' + (state.mf.journalCount || 0).toLocaleString('en-US') + ')';
   // journals ممكن تيجي قائمة أزواج [اسم، عدد]، وممكن تيجي رقمًا في بعض نسخ المانيفست.

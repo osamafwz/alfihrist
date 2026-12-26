@@ -8,7 +8,7 @@ const PLAIN_TIMEOUT = 9000;
 const TOTAL_DEADLINE = 10000;   // سقف كلي للطلب الصغير
 // شظايا البحث الكبيرة (مثال حقيقي: 6.3MB = 10.4 ثانية) لازم مهلة أوسع،
 // وإلا الطلب بيتقتل ويرجع «صفر نتائج» بدل النتائج.
-const BIG_PATH = /(^|\/)idx\/|\/search\/|cards\//;
+const BIG_PATH = /(^|\/)idx\/|\/search\/|cards\/|data\/art\/f\//;   // ملفات الفلاتر (سنة/مجلة) بتبقى ميجا+
 const TOTAL_DEADLINE_BIG = 45000;
 
 function withTimeout(p, ms, onTimeout) {

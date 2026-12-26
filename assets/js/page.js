@@ -177,6 +177,13 @@ document.addEventListener('click', function (e) {
         .catch(function () {});
     }
 
+    function intro() {
+      // الفقرة التعريفية فيها الرقم القديم مكتوب في HTML (2,308 جامعة) — بنكتبه من القائمة
+      var p = document.querySelector('.phead p');
+      if (!p) return;
+      p.textContent = p.textContent.replace(/[\d,]+(?=\s*جامعة)/, num(all.length));
+    }
+
     function paint(reset) {
       if (reset) { grid.innerHTML = ''; shown = 0; }
       var slice = view.slice(shown, shown + PAGE);
@@ -220,6 +227,7 @@ document.addEventListener('click', function (e) {
         all = d.filter(function (x) { return Array.isArray(x) && x[0]; });
         view = all.slice();
         meta();
+        intro();
         paint(true);
         if (qEl) {
           var t = null;
