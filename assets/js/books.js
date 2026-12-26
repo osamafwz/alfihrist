@@ -30,10 +30,31 @@ const FIELDS = ['id', 'title', 'author', 'publisher', 'place', 'date', 'language
 const cache = new Map();
 const state = { mf: null, split: [], rows: [], page: PAGE, mode: 'latest', seq: 0, facet: null, q: '', hlToks: [], relax: '' };
 
+// عناوين تالفة من المصدر («للتحميل اضغط هنا»، «غير محدد»…): بنحاول نستخرج عنوان حقيقي
+// من اسم ملف الـPDF، ولو مش ممكن السجل يفضل موجود لكن ما يظهرش في التصفح العشوائي.
+const JUNK_TITLE = /^(للتحميل\s*اضغط\s*هنا|اضغط\s*هنا|تحميل|تحميل\s*الملف|غير\s*محدد|غير\s*معروف|بدون\s*عنوان|untitled|document|document\s*\d*|pdf|file|download|click\s*here)$/i;
+function isJunkTitle(t) { return !String(t == null ? '' : t).trim() || JUNK_TITLE.test(String(t).trim()); }
+function titleFromUrl(u) {
+  if (!u) return '';
+  let s = String(u).split(/[?#]/)[0];
+  s = s.substring(s.lastIndexOf('/') + 1);
+  try { s = decodeURIComponent(s); } catch (e) {}
+  s = s.replace(/\.(pdf|txt|docx?|zip|rar)$/i, '').replace(/[_+]+/g, ' ').trim();
+  if (!s || s.length < 3 || /^[\d\s._-]+$/.test(s) || isJunkTitle(s)) return '';
+  return s;
+}
+function fixTitle(o) {
+  if (isJunkTitle(o.title)) {
+    const alt = titleFromUrl(o.pdfLo) || titleFromUrl(o.pdfHi) || titleFromUrl(o.handle);
+    if (alt) o.title = alt;
+  }
+  return o;
+}
+
 function toObj(a) {
   const o = {};
   FIELDS.forEach((f, i) => { o[f] = a[i] === undefined ? '' : a[i]; });
-  return o;
+  return fixTitle(o);
 }
 
 
@@ -339,10 +360,13 @@ async function latest() {
   const pv = $('provider').value, lv = $('lang').value;
   // «المزيد»: نحتفظ بمخزون كامل (مانيفست + شاردات) ونعرض ٢٠ في المرة
   const latestArr = arrOf(state.mf.latest);
-  const all = shuffled(latestArr, latestArr.length).map(r => ({
+  const allRaw = shuffled(latestArr, latestArr.length).map(r => ({
     id: r[0], title: r[1], author: r[2], date: r[3] || '', language: r[4] || '',
     pages: r[5] || '', hasPdf: r[6] || 0, provider: r[7] || '', shard: r[8]
   }));
+  // التصفح العشوائي ما يعرضش سجلات عنوانها تالف (لو كلهم كده نعرضهم عشان الصفحة ما تفضاش)
+  const cleanPool = allRaw.filter(r => !isJunkTitle(r.title));
+  const all = cleanPool.length ? cleanPool : allRaw;
   state.pool = (pv || lv) ? all.filter(r => (!pv || r.provider === pv) && (!lv || r.language === lv)) : all;
   state.poolIdx = 0; state.shardNext = 0;
   let rows = state.pool.slice(0, 20); state.poolIdx = rows.length;
