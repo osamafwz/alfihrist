@@ -167,24 +167,6 @@ async function searchCore(q, expanded) {
   for (const p of plan) for (const v of p.vs) keys.add(keyFor(v, state.split));
   const buckets = await ensureShards(keys);
   if (seq !== state.seq) return;
-  // حماية من فهرس مقطوع/بصيغة قديمة: الشظية السليمة مفاتيحها كلمات كاملة (٣ حروف وأكتر).
-  // لو كل الشظايا المطلوبة مفاتيحها ٢ حرف أو أقل، يبقى ده مش «مفيش نتائج» — ده فهرس ناقص،
-  // وقولها للمستخدم بصراحة بدل «لا توجد نتائج» وهي غلط.
-  if (keys.size) {
-    const broken = [...keys].every(k => {
-      const b = buckets[k];
-      if (!b) return true;
-      const ks = Object.keys(b);
-      return !ks.length || ks.every(x => [...x].length <= 2);
-    });
-    if (broken) {
-      if (rcEl) rcEl.innerHTML = 'بحث المقالات متعطّل دلوقتي — فهرس البحث بيتبني من جديد. '
-        + '<a href="" onclick="location.reload();return false;">أعد المحاولة بعد شوية</a>.';
-      if (listEl) listEl.innerHTML = '';
-      if (window.FHLOAD) window.FHLOAD.end();
-      return;
-    }
-  }
   const cand = new Map();
   const perToken = [];
   for (const p of plan) {
@@ -343,6 +325,15 @@ async function init() {
   state.statN = k => (state.stats && Number(state.stats[k])) || 0;
   if (!state.mf) { rcEl.textContent = 'تعذر تحميل بيانات المقالات.'; return; }
   state.split = state.mf.split || [];
+  // الفهرس الجديد للمقالات (data/art/ix) هو اللي فيه قواعد split: الكلمة اللي بتبدأ
+  // بمفتاح مقسوم بتتقرا من شظية ٣ حروف. من غير القواعد دي كل الكلمات بتتقرا بمفتاح
+  // حرفين والشظية مش فيها الكلمة → صفر نتائج كاذب.
+  if (!state.split.length) {
+    try {
+      const mIx = await loadJSON('data/art/ix/manifest.json');
+      if (mIx && Array.isArray(mIx.split) && mIx.split.length) state.split = mIx.split;
+    } catch (e) {}
+  }
   // قائمة السنوات: أرقام صحيحة ١٩٠١–٢٠٢٦ بس. المانيفست فيه قيم مشوّهة
   // («2520»، «211-»، «202-»، «200-»، «-000»، «10-0») وكانت بتظهر للمستخدم في القائمة.
   const years = Object.entries(state.mf.years || {})
