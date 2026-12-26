@@ -35,6 +35,40 @@ const load = loadJSON;
 const toObj = a => { const o = {}; FIELDS.forEach((f, i) => { o[f] = a[i] === undefined ? '' : a[i]; }); return o; };
 
 let idmap = null;
+
+// فهرس المعرّفات (idmap) بيخزّن «شظية:فهرس»، والفهرس ده بيبقى قديم بعد أي إعادة بناء للشظايا،
+// فالصفحة كانت بتعرض سجل تاني خالص (مثال حقيقي: gov-eae1c17b6e2c طلّع سجل Damascus).
+// قبل عرض أي سجل بنتأكد إن معرّفه هو المطلوب، وإلا بندوّر عليه جوّه الشظية نفسها.
+async function rowByIdInShard(shard, id) {
+  const urls = ['data/books/meta/' + shard + '.json', 'data/books/meta/' + shard + '.json.gz'];
+  for (const u of urls) {
+    let txt = null;
+    try {
+      const r = await fetch(u);
+      if (!r || !r.ok) continue;
+      if (u.slice(-3) === '.gz') {
+        if (typeof DecompressionStream === 'undefined' || !r.body) continue;
+        txt = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
+      } else txt = await r.text();
+    } catch (e) { continue; }
+    let arr = null;
+    try { arr = JSON.parse(txt); } catch (e) { arr = null; }
+    if (!Array.isArray(arr)) continue;
+    const hit = arr.find(x => Array.isArray(x) && String(x[0]) === String(id));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+async function resolveRow(ref, id) {
+  const parts = String(ref || '').split(':');
+  const shard = parts[0], idx = Number(parts[1]);
+  const d = await load('data/books/meta/' + shard + '.json');
+  let row = d && d[idx];
+  if (row && String(row[0]) !== String(id)) row = await rowByIdInShard(shard, id);
+  return row || null;
+}
+
 window.__bookById = async id => {
   // فهرس المعرّفات مقسوم على ٢٥٦ شظية بـmd5 — بنجيب شظية السجل بس بدل ملف ٥٫٥ ميجا
   let ref = null;
@@ -47,9 +81,7 @@ window.__bookById = async id => {
     ref = idmap && idmap[id];
   }
   if (!ref) return null;
-  const [shard, idx] = ref.split(':');
-  const d = await load('data/books/meta/' + shard + '.json');
-  const row = d && d[Number(idx)];
+  const row = await resolveRow(ref, id);
   return row ? toObj(row) : null;
 };
 
@@ -58,9 +90,7 @@ window.__bookByIdFresh = async id => {
     const fresh = await load('data/books/idmap.json', Date.now());
     const ref = fresh && fresh[id];
     if (!ref) return null;
-    const [shard, idx] = ref.split(':');
-    const d = await load('data/books/meta/' + shard + '.json', Date.now());
-    const row = d && d[Number(idx)];
+    const row = await resolveRow(ref, id);
     return row ? toObj(row) : null;
   } catch (e) { return null; }
 };
