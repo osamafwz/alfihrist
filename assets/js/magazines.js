@@ -102,6 +102,14 @@ async function init() {
   ALL = data;
   ready = true;
   VIEW = ALL.slice();
+  // البلوك التعريفي فوق الصفحة فيه أرقام مكتوبة في HTML (2,113 / 41,192) وبتتناقض مع القائمة الحقيقية.
+  // بنكتبه من نفس مصدر العدّاد، عشان ما يفضلش رقم قديم على الصفحة.
+  const meta = document.querySelector('.meta');
+  if (meta) {
+    meta.innerHTML = '<span><b>' + nf(ALL.length) + '</b> مجلة في الفهرس</span>'
+      + '<span><b>بحث</b> بالاسم بضغطة</span>'
+      + '<span><b>' + nf(ALL.filter(([, c]) => c > 0).length) + '</b> مجلة لها مقالات مفهرسة</span>';
+  }
   // لو الصفحة فيها صفوف جاهزة من الخادم، بنستبدلها بالقائمة الحقيقية
   ml.innerHTML = '';
   shown = 0;
