@@ -32,7 +32,28 @@ export function fileLabel(b, pdfText) {
 }
 
 const load = loadJSON;
-const toObj = a => { const o = {}; FIELDS.forEach((f, i) => { o[f] = a[i] === undefined ? '' : a[i]; }); return o; };
+
+// نفس حماية صفحة الكتب: عنوان تالف من المصدر («للتحميل اضغط هنا»…) بنحاول نستخرجه من اسم ملف الـPDF
+const JUNK_TITLE = /^(للتحميل\s*اضغط\s*هنا|اضغط\s*هنا|تحميل|تحميل\s*الملف|غير\s*محدد|غير\s*معروف|بدون\s*عنوان|untitled|document|document\s*\d*|pdf|file|download|click\s*here)$/i;
+const isJunkTitle = t => !String(t == null ? '' : t).trim() || JUNK_TITLE.test(String(t).trim());
+function titleFromUrl(u) {
+  if (!u) return '';
+  let s = String(u).split(/[?#]/)[0];
+  s = s.substring(s.lastIndexOf('/') + 1);
+  try { s = decodeURIComponent(s); } catch (e) {}
+  s = s.replace(/\.(pdf|txt|docx?|zip|rar)$/i, '').replace(/[_+]+/g, ' ').trim();
+  if (!s || s.length < 3 || /^[\d\s._-]+$/.test(s) || isJunkTitle(s)) return '';
+  return s;
+}
+const fixTitle = o => {
+  if (isJunkTitle(o.title)) {
+    const alt = titleFromUrl(o.pdfLo) || titleFromUrl(o.pdfHi) || titleFromUrl(o.handle);
+    if (alt) o.title = alt;
+  }
+  return o;
+};
+
+const toObj = a => { const o = {}; FIELDS.forEach((f, i) => { o[f] = a[i] === undefined ? '' : a[i]; }); return fixTitle(o); };
 
 let idmap = null;
 
