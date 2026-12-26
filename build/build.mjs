@@ -1037,7 +1037,7 @@ const STAGE_ROOT = path.join(ROOT, 'search.staging');
 const STAGE = path.join(STAGE_ROOT, 'search');   // عشان cards-index.py يلاقي docs وmanifest في نفس الشكل
 fs.rmSync(STAGE_ROOT, { recursive: true, force: true });   // الـstaging بس — المنشور زي ما هو
 
-const sdOut = execFileSync(process.execPath, [path.join(ROOT, 'build/search-index.mjs'), '--out', 'search.staging/search'],
+const sdOut = execFileSync(process.execPath, [path.join(ROOT, 'build/search-index.mjs'), '--out', 'search.staging/search', '--manifest'],
   { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024 });
 const sdLine = String(sdOut).split('\n').find(l => l.startsWith('##SEARCH-INDEX## '));
 if (!sdLine) { console.error('فشل بناء فهرس البحث — مفيش ملخص من search-index.mjs'); process.exit(1); }

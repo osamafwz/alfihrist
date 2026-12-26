@@ -461,7 +461,8 @@ if (flag('--manifest')) {
     count: i, built: new Date().toISOString().slice(0, 10), docShards: DOC_SHARDS,
     keys: summary.keys, split: summary.split,
     topics: topics.map(t => ({ name: t.name, slug: t.slug, count: t.count })),
-    unis: UNIS.map(([name, count]) => [name, count, encodeURI(UNI_META.get(name).url)]),
+    // «غير محددة» مش جامعة — مش بتتحسب في عدد الجامعات المنشور
+    unis: UNIS.filter(([name]) => name && name !== 'غير محددة').map(([name, count]) => [name, count, encodeURI((UNI_META.get(name) || {}).url || '')]),
     years: [...years].sort((a, b) => b - a),
     stats: { tokens: summary.tokens, indexBytes: summary.indexBytes, docBytes: summary.docBytes, maxShard: summary.maxShard, maxKey: summary.maxKey },
   };
