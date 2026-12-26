@@ -1,6 +1,7 @@
 {
-  "name": "الفهرست — فهرس الرسائل الجامعية العربية",
+  "name": "الفهرست — بوابتك الرقمية إلى كنوز المعرفة العربية",
   "short_name": "الفهرست",
+  "description": "بوابتك الرقمية إلى كنوز المعرفة العربية",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./index.html",
@@ -9,7 +10,17 @@
   "background_color": "#F7F3EA",
   "theme_color": "#17392D",
   "icons": [
-    { "src": "assets/pwa/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "assets/pwa/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    {
+      "src": "assets/pwa/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/pwa/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
   ]
 }
