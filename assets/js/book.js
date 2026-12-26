@@ -15,9 +15,18 @@ async function main() {
   const r0 = document.getElementById('rows');
   if (r0 && !r0.children.length) r0.innerHTML = '<div class="bk-row"><dt>الحالة</dt><dd>جارٍ تحميل بيانات الكتاب…</dd></div>';
   if (!id) { $('title').textContent = 'لم يُحدَّد كتاب'; return; }
-  let book = await window.__bookById(id);
+  // سقف زمني للبحث: الفهرس الكامل ١٩ ميجا، ولو التحميل علّق كانت الصفحة تفضل على «…» للأبد.
+  const withLimit = (pr, ms) => Promise.race([pr, new Promise(r => setTimeout(() => r('__timeout__'), ms))]);
+  let book = await withLimit(Promise.resolve(window.__bookById(id)), 9000);
   // لو السجل مش موجود في النسخة المكاشة، جرّب نسخة جديدة من الفهارس قبل ما نقول «غير موجود»
-  if (!book && window.__bookByIdFresh) { try { book = await window.__bookByIdFresh(id); } catch (e) {} }
+  if (!book && window.__bookByIdFresh) { try { book = await withLimit(Promise.resolve(window.__bookByIdFresh(id)), 9000); } catch (e) {} }
+  if (book === '__timeout__') {
+    $('title').textContent = 'تعذّر تحميل السجل';
+    $('who').textContent = '';
+    $('rows').innerHTML = '<div class="bk-row"><dt>ملاحظة</dt><dd>التحميل أخد وقت أطول من المتوقع (غالبًا أثناء تحديث الموقع). '
+      + '<a href="" onclick="location.reload();return false;">إعادة المحاولة</a></dd></div>';
+    return;
+  }
   if (!book) {
     $('title').textContent = 'الكتاب غير موجود';
     $('who').textContent = '';
