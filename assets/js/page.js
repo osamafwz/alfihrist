@@ -156,6 +156,9 @@ document.addEventListener('click', function (e) {
     var qEl = document.getElementById('q');
 
     function num(n) { return Number(n || 0).toLocaleString('en-US'); }
+    // إجمالي الجامعات من data/stats.json (المصدر الواحد). القائمة فيها سطرين تالفين («ج» و«U»)
+    // فبتدي 3,453؛ الرقم المعتمد 3,455 وبييجي من stats.universities.
+    function totalNum() { var t = window.__uniTotalTxt && window.__uniTotalTxt(); return t || num(all.length); }
     function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
     function norm(v) { return String(v || '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim(); }
 
@@ -164,7 +167,7 @@ document.addEventListener('click', function (e) {
       if (!m) return;
       // الرقمان من نفس القائمة (بعد استبعاد «غير محددة») عشان ما يتعارضوش أبدًا
       var total = all.reduce(function (s, r) { return s + (Number(r[1]) || 0); }, 0);
-      m.innerHTML = '<span><b>' + num(all.length) + '</b> جامعة</span>'
+      m.innerHTML = '<span><b>' + totalNum() + '</b> جامعة</span>'
         + '<span><b>' + num(total) + '</b> سجل مرتبط</span>'
         + '<span>مرتبة تنازليًا بعدد الرسائل</span>';
     }
@@ -212,7 +215,7 @@ document.addEventListener('click', function (e) {
       var q = qEl ? qEl.value.trim() : '';
       rc.innerHTML = q
         ? '<b>' + num(view.length) + '</b> جامعة مطابقة لـ «' + esc(q) + '»'
-        : '<b>' + num(view.length) + '</b> جامعة في الفهرس — المعروض ' + num(shown);
+        : '<b>' + totalNum() + '</b> جامعة في الفهرس — المعروض ' + num(shown);
     }
 
     function filter() {
@@ -291,6 +294,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     .catch(function () { return null; });
 
   function fmt(n) { return Number(n).toLocaleString('en-US'); }
+  window.__uniTotalTxt = function () { return count ? fmt(count) : null; };
 
   window.__applyUniCount = function () {
     if (!count || !document.body) return;
