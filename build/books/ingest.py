@@ -35,7 +35,8 @@ def shard_of(i):
 
 def rec(b):
     sizes = b.get('pdf_sizes') or []
-    return [clean(b.get('id')), clean(b.get('title'), 600), clean(b.get('author'), 400),
+    # كشيدة U+0640 ممنوعة في أي عنوان يدخل الماستر
+    return [clean(b.get('id')), clean(b.get('title'), 600).replace('\u0640', ''), clean(b.get('author'), 400).replace('\u0640', ''),
             clean(b.get('publisher'), 300), clean(b.get('place'), 120), clean(b.get('date'), 40),
             clean(b.get('language'), 40), clean(b.get('pages'), 20), clean(b.get('subject'), 500),
             clean(b.get('handle')), clean(b.get('pdf_lo')), clean(b.get('pdf_hi')),
