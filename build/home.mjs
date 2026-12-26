@@ -31,7 +31,7 @@ export function renderHome(ctx) {
   const artCount = Number(artMf.count || 0);
   const patCount = Number(patMf.count || 0);
   const magCount = Array.isArray(journals) ? journals.length : 0;
-  const total = thesesCount + artCount + booksCount + patCount + magCount;
+  const total = thesesCount + artCount + booksCount + patCount; // المجلات مش سجلات — سطر لوحدها
   const unisCount = Number(stats.universities || 0);
   const addedToday = Object.values(ledger).filter(d => d === BUILD_DATE).length;
 
