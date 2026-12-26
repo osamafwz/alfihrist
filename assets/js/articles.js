@@ -167,6 +167,24 @@ async function searchCore(q, expanded) {
   for (const p of plan) for (const v of p.vs) keys.add(keyFor(v, state.split));
   const buckets = await ensureShards(keys);
   if (seq !== state.seq) return;
+  // حماية من فهرس مقطوع/بصيغة قديمة: الشظية السليمة مفاتيحها كلمات كاملة (٣ حروف وأكتر).
+  // لو كل الشظايا المطلوبة مفاتيحها ٢ حرف أو أقل، يبقى ده مش «مفيش نتائج» — ده فهرس ناقص،
+  // وقولها للمستخدم بصراحة بدل «لا توجد نتائج» وهي غلط.
+  if (keys.size) {
+    const broken = [...keys].every(k => {
+      const b = buckets[k];
+      if (!b) return true;
+      const ks = Object.keys(b);
+      return !ks.length || ks.every(x => [...x].length <= 2);
+    });
+    if (broken) {
+      if (rcEl) rcEl.innerHTML = 'بحث المقالات متعطّل دلوقتي — فهرس البحث بيتبني من جديد. '
+        + '<a href="" onclick="location.reload();return false;">أعد المحاولة بعد شوية</a>.';
+      if (listEl) listEl.innerHTML = '';
+      if (window.FHLOAD) window.FHLOAD.end();
+      return;
+    }
+  }
   const cand = new Map();
   const perToken = [];
   for (const p of plan) {
