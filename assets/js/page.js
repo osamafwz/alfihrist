@@ -176,11 +176,41 @@ document.addEventListener('click', function (e) {
       p.textContent = p.textContent.replace(/[\d,]+(?=\s*جامعة)/, num(all.length));
     }
 
+    // صفحات الجامعات القديمة (uni/<base>.html) اتشالت من الموقع، فكل كارت كان بيودّي 404.
+    // الرابط الجديد: بحث الرسائل العلمية مفلتر على الجامعة (theses.html?uni=<id>)،
+    // والـid هو ترتيب الجامعة في قائمة `unis` بمانيفست البحث.
+    var uniIds = null, uniIdsReq = null;
+    function loadUniIds() {
+      if (uniIdsReq) return uniIdsReq;
+      var urls = ['https://osamafwz.github.io/alfihrist-data/search/manifest.json', 'search/manifest.json'];
+      uniIds = new Map();
+      uniIdsReq = urls.reduce(function (p, u) {
+        return p.then(function (ok) {
+          if (ok) return true;
+          return fetch(u + '?t=' + Date.now(), { cache: 'no-store' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+              var list = (d && d.unis) || [];
+              list.forEach(function (row, i) { if (row && row[0]) uniIds.set(norm(row[0]), i); });
+              return uniIds.size > 0;
+            })
+            .catch(function () { return false; });
+        });
+      }, Promise.resolve(false)).then(function () { return uniIds; });
+      return uniIdsReq;
+    }
+
+    function hrefOf(r) {
+      var id = uniIds ? uniIds.get(norm(r[0])) : undefined;
+      if (id === undefined || id === null) return 'theses.html?q=' + encodeURIComponent(r[0]);
+      return 'theses.html?uni=' + id;
+    }
+
     function paint(reset) {
       if (reset) { grid.innerHTML = ''; shown = 0; }
       var slice = view.slice(shown, shown + PAGE);
       var html = slice.map(function (r) {
-        return '<a class="uni-card" href="uni/' + encodeURIComponent(r[2]) + '.html">'
+        return '<a class="uni-card" href="' + hrefOf(r) + '">'
           + '<span class="uni-name">' + esc(r[0]) + '</span>'
           + '<span class="uni-count">' + num(r[1]) + '</span></a>';
       }).join('');
@@ -228,6 +258,8 @@ document.addEventListener('click', function (e) {
         meta();
         intro();
         paint(true);
+        // الروابط تتحوّل لمسار البحث بعد ما قائمة الجامعات توصل (الرسم الأول بيفضل شغال بالـfallback)
+        loadUniIds().then(function () { if (all.length) paint(true); }).catch(function () {});
         if (qEl) {
           var t = null;
           qEl.addEventListener('input', function () { clearTimeout(t); t = setTimeout(filter, 160); });
