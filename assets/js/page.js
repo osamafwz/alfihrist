@@ -237,6 +237,7 @@ document.addEventListener('click', function (e) {
         meta();
         intro();
         paint(true);
+        if (window.__uniStats) window.__uniStats.then(function () { if (window.__applyUniCount) window.__applyUniCount(); });
         if (qEl) {
           var t = null;
           qEl.addEventListener('input', function () { clearTimeout(t); t = setTimeout(filter, 160); });
@@ -277,4 +278,45 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
       nodes.forEach(function (node) { node.nodeValue = node.nodeValue.replace(/[\d,]+(?=\s*جامعة)/g, txt); });
     })
     .catch(function () {});
+})();
+
+// عدد الجامعات: المصدر الواحد هو data/stats.json (universities).
+// الرقم مطبوع في HTML من الباني (3,456)، وعدّاد دليل الجامعات بيحسب من القائمة (3,453 لأن فيها سطرين تالفين «ج» و«U»).
+// فبنكتب الرقم من stats.json في كل ظهور ظاهر: سطر الرئيسية، بلوكات الإحصاءات، عدّاد الدليل، والتذييل.
+(function () {
+  var count = null;
+  window.__uniStats = fetch('data/stats.json', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (s) { var u = s && Number(s.universities); if (u) count = u; return count; })
+    .catch(function () { return null; });
+
+  function fmt(n) { return Number(n).toLocaleString('en-US'); }
+
+  window.__applyUniCount = function () {
+    if (!count || !document.body) return;
+    var t = fmt(count);
+    // بلوكات الإحصاءات: الرقم في <b> والكلمة في <span> منفصلة
+    document.querySelectorAll('.fb-s').forEach(function (el) {
+      var l = el.querySelector('span'), b = el.querySelector('b');
+      if (l && b && /^\s*جامعة\s*$/.test(l.textContent)) b.textContent = t;
+    });
+    // عدّاد دليل الجامعات: <span><b>3,453</b> جامعة</span>
+    document.querySelectorAll('.meta span').forEach(function (s) {
+      var b = s.querySelector('b');
+      if (b && /جامعة/.test(s.textContent)) b.textContent = t;
+    });
+    // أي نص فيه «<رقم> جامعة»: سطر الرئيسية، التذييل، فقرات «عن الفهرست»، مقدمة الدليل
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        var p = n.parentNode && n.parentNode.nodeName;
+        if (p === 'SCRIPT' || p === 'STYLE') return NodeFilter.FILTER_REJECT;
+        return /[\d,]+(?=\s*جامعة)/.test(n.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    var nodes = [], n;
+    while ((n = w.nextNode())) nodes.push(n);
+    nodes.forEach(function (node) { node.nodeValue = node.nodeValue.replace(/[\d,]+(?=\s*جامعة)/g, t); });
+  };
+
+  window.__uniStats.then(function () { window.__applyUniCount(); });
 })();
