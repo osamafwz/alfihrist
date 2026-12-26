@@ -1,5 +1,5 @@
 // صفحة تفاصيل كتاب واحد: book.html?id=...
-import { esc, nf, cleanTitle, cleanPublisher, cleanDate, fileLabel } from './bookdata.js?v=937e7bcb67';
+import { esc, nf, cleanTitle, cleanPublisher, cleanDate, fileLabel } from './bookdata.js?v=20261226c';
 import { setJsonLd, peopleList, langCode } from './jsonld.js';
 import { srcChip } from './srcbox.js';
 
@@ -89,6 +89,21 @@ async function main() {
 
   if (book.handle && !isShamela) btns.push('<a class="ab-badge mint" href="' + esc(book.handle) + '" target="_blank" rel="noopener">صفحة الكتاب في المكتبة</a>');
   $('dl').innerHTML = btns.join('') + srcChip(book.provider);
+
+  // نسخ أخرى متاحة: نفس الكتاب عند مصادر تانية (من بيانات الدمج) — تحت زر التحميل مباشرة
+  const copies = (book.copies || []).filter(c => c && c.url);
+  if (copies.length) {
+    const box = document.createElement('div');
+    box.className = 'rec-src';
+    box.style.marginTop = '10px';
+    box.innerHTML = '<b>نسخ أخرى متاحة:</b> ' + copies.map(function (c) {
+      const label = c.title || c.src || 'نسخة';
+      return '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(label) + '</a>'
+        + (c.src ? ' <span style="opacity:.7">(' + esc(c.src) + ')</span>' : '');
+    }).join(' · ');
+    const dl = $('dl');
+    if (dl) dl.insertAdjacentElement('afterend', box);
+  }
 
   const mk = document.getElementById('mkpdf');
   if (mk && isShamela) mk.hidden = true;

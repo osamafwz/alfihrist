@@ -53,7 +53,18 @@ const fixTitle = o => {
   return o;
 };
 
-const toObj = a => { const o = {}; FIELDS.forEach((f, i) => { o[f] = a[i] === undefined ? '' : a[i]; }); return fixTitle(o); };
+const toObj = a => {
+  const o = {};
+  FIELDS.forEach((f, i) => { o[f] = a[i] === undefined ? '' : a[i]; });
+  // حقول زيادة بعد الـ15: ممكن يكون فيه موضوع (نص) و/أو «نسخ» (مصفوفة [مصدر، رابط، عنوان])
+  const extra = a.slice(15);
+  o.topic = typeof extra[0] === 'string' ? extra[0] : '';
+  const cp = extra.find(x => Array.isArray(x) && x.length && Array.isArray(x[0]));
+  o.copies = cp ? cp
+    .filter(c => Array.isArray(c) && c[1])
+    .map(c => ({ src: String(c[0] || ''), url: String(c[1] || ''), title: String(c[2] || '') })) : [];
+  return fixTitle(o);
+};
 
 let idmap = null;
 
