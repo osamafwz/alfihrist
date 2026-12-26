@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="theme-color" content="#F7F3EA">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>جامعة · الفهرست</title>
+<meta name="robots" content="noindex,follow">
+<link rel="icon" href="../assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../assets/favicon-16.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/plex-ar-400.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/kufi-ar.woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/theme.css?v=31eeec2163">
+<link rel="stylesheet" href="../assets/css/site.css?v=31eeec2163">
+</head>
+<body>
+<main id="uniApp"><div class="wrap"><p class="rescount">جارٍ تحميل الجامعة…</p></div></main>
+<script src="../assets/js/site.js?v=31eeec2163" defer></script>
+<script type="module">
+import { mount } from '../assets/js/unipage.js';
+const p = new URLSearchParams(location.search);
+const base = (p.get('b') || '').trim();
+const name = (p.get('n') || '').trim();
+const cnt = Number(p.get('c') || 0);
+const app = document.getElementById('uniApp');
+if (!base) {
+  app.innerHTML = '<div class="wrap"><p class="rescount">جامعة غير معروفة — <a href="../universities.html">ارجع لقائمة الجامعات</a>.</p></div>';
+} else {
+  const title = name || 'جامعة';
+  document.title = title + ' · الفهرست';
+  const meta = [cnt ? Number(cnt).toLocaleString('en-US') + ' سجل في الفهرس' : 'سجلات الجامعة', 'مرتبة تنازليًا'];
+  mount(base, { name: title, lead: '', meta: meta, m: cnt || 1 }).catch(function () {
+    app.innerHTML = '<div class="wrap"><p class="rescount">تعذّر تحميل سجلات الجامعة دلوقتي — <a href="../universities.html">ارجع لقائمة الجامعات</a>.</p></div>';
+  });
+}
+</script>
+</body>
+</html>
