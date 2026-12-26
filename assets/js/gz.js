@@ -63,8 +63,18 @@ function candidates(url) {
   return [url];
 }
 
+// ملفات معروفة إنها مش منشورة مضغوطة: نطلبها عادية من الأول بدل ما نضرب 404 كل مرة
+const PLAIN_ONLY = /(^|\/)data\/books\/ix\/manifest\.json$|(^|\/)data\/isced\.json$/;
+const NO_GZ = new Set();   // مسارات رجّعت 404 مضغوط في نفس الجلسة
+
 async function attemptOnce(url, bust) {
   for (const base of candidates(url)) {
+      if (PLAIN_ONLY.test(base) || NO_GZ.has(base)) {
+        try {
+          const plain0 = await fetchBytes(base + (bust ? '?v=' + bust : ''), PLAIN_TIMEOUT);
+          if (plain0) return JSON.parse(await plain0.text());
+        } catch (e) { /* نكمل للطريق العادي */ }
+      }
       let gzMissing = false;
       let gzSlow = false;   // طلب .gz علّق: منستناش إعادة، نروح للعادي فورًا
       try {
@@ -76,6 +86,7 @@ async function attemptOnce(url, bust) {
           if (txt != null) return JSON.parse(txt);
         } else if (gzRes && (gzRes.status === 404 || gzRes.status === 410)) {
           gzMissing = true;   // المضغوط مش موجود — منستناش إعادة، نروح للعادي فورًا
+          NO_GZ.add(base);
         }
       } catch (e) { /* نكمل */ }
       // إعادة محاولة واحدة بعد مهلة قصيرة: أثناء نشر الصفحات بيرجع 404/503 لحظي،
