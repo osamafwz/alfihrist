@@ -17,5 +17,13 @@ find data/art/meta data/art/ix data/art/abs data/art/f data/abs data/rec data/si
 python3 build/stamp-assets.py
 python3 build/stamp-mag-jsonld.py
 python3 build/stamp-beacon.py
+
+# كتب: خريطة المعرّفات لازم تتولد من الشرائح نفسها في كل بناء، وإلا صفحة السجل تفتح كتاب غلط
+if [ -d data/books/meta ]; then
+  python3 build/books/idmap.py
+  gzip -6 -f data/books/idmap.json 2>/dev/null || true
+  python3 build/books/split-idmap.py
+fi
+
 node build/sitemap.mjs
 echo "postbuild: data compressed"
