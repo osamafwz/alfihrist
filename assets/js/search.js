@@ -191,8 +191,9 @@ async function runSearch(q) {
   await Promise.all([...keys].map(async k => { buckets[k] = await loadJSON('search/idx/' + shardFile(k) + '.json'); }));
   if (seq !== state.seq) return;
   // الكلمات الشائعة مقسومة: الشظية الأساسية فيها أول ٢٠٠ سجل والباقي في شظايا _ov.
-  // لازم نقراها كلها ونجمعها، وإلا البحث بيسيب سجلات موجودة.
-  const ovParts = {};
+  // الشظايا دي بتبقى عشرات وبتاخد دقايق على كلمة واسعة، فمش بنستناها قبل أول رسم:
+  // بنرسم أول ٢٠ من الأساسي فورًا، والباقي بيتجمّع في الخلفية ويصحّح العدّاد.
+  const ovJobs = {};
   for (const k of keys) {
     const b = buckets[k];
     if (!b) continue;
@@ -201,71 +202,23 @@ async function runSearch(q) {
       const post = b[v];
       if (post && post.p) for (const n of post.p) need.add(n);
     }
-    if (!need.size) continue;
-    ovParts[k] = await Promise.all([...need].map(n => loadJSON('search/idx/' + shardFile(k) + '_ov' + n + '.json')));
+    if (need.size) ovJobs[k] = [...need];
   }
-  if (seq !== state.seq) return;
-  for (const k in ovParts) {
-    const b = buckets[k];
-    for (const part of ovParts[k]) {
-      if (!part) continue;
-      for (const tok in part) {
-        const src = part[tok], dst = b[tok];
-        if (!dst) { b[tok] = src; continue; }
-        for (const d in src) dst[d] = src[d];
-      }
-    }
-  }
-  // فشل تحميل ≠ صفر نتائج: لو شظية ما وصلتش، مينفعش نقول للزائر «لا توجد نتائج».
-  const ovFailed = Object.keys(ovParts).some(k => ovParts[k].some(x => !x));
-  const shardFailed = [...keys].some(k => !buckets[k]) || ovFailed;
+  const ovPromise = mergeOverlays(ovJobs, buckets);
+  const ovPending = Object.keys(ovJobs).length > 0;
+  const shardFailedBase = [...keys].some(k => !buckets[k]);
 
-  const masks = new Map();
-  const perToken = [];
-  for (const p of plan) {
-    const hits = new Map();
-    const seenTok = new Set();
-    p.vs.forEach((v, vi) => {
-      const k = keyFor(v, state.split);
-      const b = buckets[k];
-      if (!b) return;
-      const list = [];
-      if (b[v]) list.push([v, b[v]]);
-      for (const [tk, post] of list) {
-        if (seenTok.has(tk)) continue;
-        seenTok.add(tk);
-        const df = (+post['#'] || 0) || (Object.keys(post).length - (post['#'] ? 1 : 0)) || 1;
-        const idf = Math.log(1 + N / df);
-        for (const d in post) {
-          if (d === '#') continue;
-          const m = post[d];
-          const s = idf * maskWeight(m);
-          if (s > (hits.get(d) || 0)) hits.set(d, s);
-          masks.set(d, (masks.get(d) || 0) | m);
-        }
-      }
-    });
-    perToken.push(hits);
+  let res = computeCand(plan, buckets, N);
+  let ovOk = true;
+  // نتائج قليلة (أو مفيش): هنا نستنى الشظايا الإضافية لأننا محتاجينها فعلاً
+  if (res.cand.size < state.per && ovPending) {
+    ovOk = await ovPromise;
+    if (seq !== state.seq) return;
+    res = computeCand(plan, buckets, N);
   }
-  let cand = new Map();
-  if (perToken.length === 1) {
-    perToken[0].forEach((s, d) => cand.set(d, { score: s, hit: 1 }));
-  } else if (state.mode === 'any') {
-    perToken.forEach((m, i) => m.forEach((s, d) => {
-      const cur = cand.get(d) || { score: 0, hit: 0 };
-      cand.set(d, { score: cur.score + s * (i === 0 ? 1 : 0.75), hit: cur.hit + 1 });
-    }));
-  } else {
-    perToken[0].forEach((s, d) => {
-      let total = s, hit = 1;
-      for (let i = 1; i < perToken.length; i++) {
-        const v = perToken[i].get(d);
-        if (v == null) { hit = -999; break; }
-        total += v; hit++;
-      }
-      if (hit > 0) cand.set(d, { score: total, hit });
-    });
-  }
+  const masks = res.masks;
+  const cand = res.cand;
+  const shardFailed = shardFailedBase || (ovPending && !ovOk);
   if (!cand.size) {
     // الرئيسية: مطابقة تامة ١٠٠٪ — مفيش بادئة ولا «أي كلمة» ولا أي توسيع
     if (document.body.classList.contains('home')) {
@@ -299,6 +252,91 @@ async function runSearch(q) {
   await applyPhraseBoost();
   buildFacets();
   await renderResults();
+  // الشظايا الإضافية بتوصل بعد أول رسم: نصحّح العدّاد والنتايج لما تخلص (لو المستخدم لسه على الصفحة الأولى)
+  if (ovPending && res.cand.size >= state.per) {
+    ovPromise.then(async () => {
+      if (seq !== state.seq || state.page !== 1) return;
+      const r2 = computeCand(plan, buckets, N);
+      if (!r2.cand.size || r2.cand.size <= cand.size) return;
+      state.masks = r2.masks;
+      state.cand = [...r2.cand.entries()]
+        .map(([d, meta]) => ({ d, score: meta.score, m: r2.masks.get(d) || 0 }))
+        .filter(c => (c.m & FIELD) !== 32);
+      await renderResults();
+    }).catch(() => {});
+  }
+}
+
+// تحميل شظايا الكلمات الشائعة (_ov) ودمجها في الشظايا الأساسية.
+// بترجّع true لو كله وصل، false لو فيه جزء فشل.
+async function mergeOverlays(jobs, buckets) {
+  const keys = Object.keys(jobs);
+  if (!keys.length) return true;
+  let ok = true;
+  await Promise.all(keys.map(async k => {
+    const parts = await Promise.all(jobs[k].map(n => loadJSON('search/idx/' + shardFile(k) + '_ov' + n + '.json')));
+    const b = buckets[k];
+    if (!b) return;
+    parts.forEach(part => {
+      if (!part) { ok = false; return; }
+      for (const tok in part) {
+        const src = part[tok], dst = b[tok];
+        if (!dst) { b[tok] = src; continue; }
+        for (const d in src) dst[d] = src[d];
+      }
+    });
+  }));
+  return ok;
+}
+
+// حساب المرشّحين من الشظايا المحمّلة (بتتنادى أكتر من مرة: قبل الرسم وبعد وصول الشظايا الإضافية)
+function computeCand(plan, buckets, N) {
+  const masks = new Map();
+  const perToken = [];
+  for (const p of plan) {
+    const hits = new Map();
+    const seenTok = new Set();
+    p.vs.forEach(v => {
+      const k = keyFor(v, state.split);
+      const b = buckets[k];
+      if (!b) return;
+      if (b[v]) {
+        const post = b[v];
+        if (seenTok.has(v)) return;
+        seenTok.add(v);
+        const df = (+post['#'] || 0) || (Object.keys(post).length - (post['#'] ? 1 : 0)) || 1;
+        const idf = Math.log(1 + N / df);
+        for (const d in post) {
+          if (d === '#') continue;
+          const m = post[d];
+          const s = idf * maskWeight(m);
+          if (s > (hits.get(d) || 0)) hits.set(d, s);
+          masks.set(d, (masks.get(d) || 0) | m);
+        }
+      }
+    });
+    perToken.push(hits);
+  }
+  const cand = new Map();
+  if (perToken.length === 1) {
+    perToken[0].forEach((s, d) => cand.set(d, { score: s, hit: 1 }));
+  } else if (state.mode === 'any') {
+    perToken.forEach((m, i) => m.forEach((s, d) => {
+      const cur = cand.get(d) || { score: 0, hit: 0 };
+      cand.set(d, { score: cur.score + s * (i === 0 ? 1 : 0.75), hit: cur.hit + 1 });
+    }));
+  } else {
+    perToken[0].forEach((s, d) => {
+      let total = s, hit = 1;
+      for (let i = 1; i < perToken.length; i++) {
+        const v = perToken[i].get(d);
+        if (v == null) { hit = -999; break; }
+        total += v; hit++;
+      }
+      if (hit > 0) cand.set(d, { score: total, hit });
+    });
+  }
+  return { cand, masks };
 }
 
 async function applyPhraseBoost() {
