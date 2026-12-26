@@ -324,14 +324,14 @@ async function init() {
   try { state.stats = await loadJSON('data/stats.json'); } catch (e) { state.stats = null; }
   state.statN = k => (state.stats && Number(state.stats[k])) || 0;
   if (!state.mf) { rcEl.textContent = 'تعذر تحميل بيانات المقالات.'; return; }
-  state.split = state.mf.split || [];
+  state.split = (state.mf.split || []).slice().sort((a, b) => String(b[0]).length - String(a[0]).length);
   // الفهرس الجديد للمقالات (data/art/ix) هو اللي فيه قواعد split: الكلمة اللي بتبدأ
   // بمفتاح مقسوم بتتقرا من شظية ٣ حروف. من غير القواعد دي كل الكلمات بتتقرا بمفتاح
   // حرفين والشظية مش فيها الكلمة → صفر نتائج كاذب.
   if (!state.split.length) {
     try {
       const mIx = await loadJSON('data/art/ix/manifest.json');
-      if (mIx && Array.isArray(mIx.split) && mIx.split.length) state.split = mIx.split;
+      if (mIx && Array.isArray(mIx.split) && mIx.split.length) state.split = mIx.split.slice().sort((a, b) => String(b[0]).length - String(a[0]).length);
     } catch (e) {}
   }
   // قائمة السنوات: أرقام صحيحة ١٩٠١–٢٠٢٦ بس. المانيفست فيه قيم مشوّهة
