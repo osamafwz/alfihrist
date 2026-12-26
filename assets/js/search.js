@@ -550,6 +550,15 @@ async function renderResults() {
   // بعد كل التعديلات المتأخرة على القائمة: نكتب العدّاد من الواقع، ثم نعيده مرة تانية بعد إطار
   syncShown();
   requestAnimationFrame(() => { if (rseq === state.rseq) syncShown(); });
+  // أي تعديل متأخر على القائمة (رسم تدريجي أو تحديث خلفي) بيعيد كتابة العدّاد من الواقع
+  const lObs = $('#res-list');
+  if (lObs && typeof MutationObserver !== 'undefined') {
+    if (!window.__resObs) {
+      window.__resObs = new MutationObserver(() => { try { if (window.__resSync) window.__resSync(); } catch (e) {} });
+      window.__resObs.observe(lObs, { childList: true });
+    }
+    window.__resSync = syncShown;
+  }
 }
 
 function renderHomeZero() {
