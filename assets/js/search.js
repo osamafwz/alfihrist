@@ -3,6 +3,7 @@ import { loadJSON, loadJSONQuick } from './gz.js';
 import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=1998a98153';
 import { thesisCard } from './rcard.js?v=1998a98153';
 
+window.__SEARCH_BUILD = 'shown-count-3';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cache = new Map();
@@ -441,6 +442,28 @@ function pagerHTML(cur, total) {
   return '<nav class="pager" aria-label="ترقيم الصفحات">' + out.join('') + '</nav>';
 }
 
+// عدّاد «المعروض» بيتحسب من الكروت الموجودة في الصفحة فعلاً.
+// ليه دالة مستقلة؟ لأن أي رسم جديد بيكتب العدّاد في أوله، ولو اتقطع في النص
+// (رسم أحدث بدأ) كان العدّاد بيفضل رقم من غير كروت. الدالة دي بتتصحّح من الواقع دايمًا.
+function paintShown() {
+  const rc = document.getElementById('res-count');
+  const list = document.getElementById('res-list');
+  const info = state.shown;
+  if (!rc || !list || !info || !info.total) return;
+  const d = [...list.children].filter(e => e.classList && e.classList.contains('card')).length;
+  const suffix = d < info.target
+    ? ' — المعروض ' + d.toLocaleString('en-US') + ' من ' + info.target.toLocaleString('en-US')
+    : (info.total > info.target ? ' — المعروض ' + info.target.toLocaleString('en-US') : '');
+  rc.innerHTML = '<b>' + info.total.toLocaleString('en-US') + '</b> نتيجة لـ <span class="q">«' + esc(info.q) + '»</span>' + suffix;
+}
+
+function watchResList() {
+  const list = document.getElementById('res-list');
+  if (!list || typeof MutationObserver === 'undefined' || list.__watched) return;
+  list.__watched = true;
+  new MutationObserver(() => { try { paintShown(); } catch (e) {} }).observe(list, { childList: true });
+}
+
 async function renderResults() {
   // حارس تسلسل: لو رسم أحدث بدأ، الرسم القديم ما يكتبش فوقه
   const rseq = (state.rseq = (state.rseq || 0) + 1);
@@ -453,6 +476,7 @@ async function renderResults() {
   // العدّاد والمؤقت بيتكتبوا فورًا قبل أي انتظار — الفلترة تبان لحظية
   const ms = Math.max(1, Math.round(performance.now() - state.t0));
   const rcEl = $('#res-count');
+  state.shown = { total: rows.length, target: slice.length, q: state.q.trim() };
   if (rcEl) rcEl.innerHTML = rows.length
     ? '<b>' + rows.length.toLocaleString('en-US') + '</b> نتيجة لـ <span class="q">«' + esc(state.q.trim()) + '»</span>'
       + (rows.length > slice.length ? ' — المعروض ' + slice.length.toLocaleString('en-US') : '')
@@ -507,7 +531,7 @@ async function renderResults() {
     display = out.slice(0, slice.length);   // سقف الصفحة: ٢٠ بالظبط
   }
   clearTimeout(progT);
-  if (rseq !== state.rseq) return;   // رسم أحدث بدأ — ما نكتبش نتيجة قديمة
+  if (rseq !== state.rseq) { paintShown(); return; }   // رسم أحدث بدأ — ما نكتبش نتيجة قديمة
   renderGroups(state.q);
   if (document.body.classList.contains('home') && state.q.trim()) {
     try { await renderTypeBar(state.q, 'all'); } catch (e) {}
@@ -529,14 +553,8 @@ async function renderResults() {
   // العدّاد بيتحسب من الكروت المرسومة فعلاً (DOM) — بيتنادى في آخر الدالة وبعد أي تعديل متأخر
   // بنعدّ كل عنصر مباشر في القائمة عليه كلاس card — سواء <article> أو أي غلاف تاني
   const drawn = () => (list ? [...list.children].filter(e => e.classList && e.classList.contains('card')).length : rendered);
-  const syncShown = () => {
-    if (!rcEl || !rows.length) return;
-    const d = drawn();
-    const shownTxt = d < display.length
-      ? ' — المعروض ' + d.toLocaleString('en-US') + ' من ' + display.length.toLocaleString('en-US')
-      : (rows.length > display.length ? ' — المعروض ' + display.length.toLocaleString('en-US') : '');
-    rcEl.innerHTML = '<b>' + rows.length.toLocaleString('en-US') + '</b> نتيجة لـ <span class="q">«' + esc(state.q.trim()) + '»</span>' + shownTxt;
-  };
+  state.shown = { total: rows.length, target: display.length, q: state.q.trim() };
+  const syncShown = paintShown;
   // لو لسه ناقص بعد كل المحاولات: نقول للمستخدم ونعطيه زرار إعادة محاولة
   if (list && drawn() < display.length) {
     const note = document.createElement('li');
@@ -571,15 +589,7 @@ async function renderResults() {
   // بعد كل التعديلات المتأخرة على القائمة: نكتب العدّاد من الواقع، ثم نعيده مرة تانية بعد إطار
   syncShown();
   requestAnimationFrame(() => { if (rseq === state.rseq) syncShown(); });
-  // أي تعديل متأخر على القائمة (رسم تدريجي أو تحديث خلفي) بيعيد كتابة العدّاد من الواقع
-  const lObs = $('#res-list');
-  if (lObs && typeof MutationObserver !== 'undefined') {
-    if (!window.__resObs) {
-      window.__resObs = new MutationObserver(() => { try { if (window.__resSync) window.__resSync(); } catch (e) {} });
-      window.__resObs.observe(lObs, { childList: true });
-    }
-    window.__resSync = syncShown;
-  }
+  watchResList();
 }
 
 function renderHomeZero() {
