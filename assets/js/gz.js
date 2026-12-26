@@ -108,6 +108,18 @@ async function attemptOnce(url, bust) {
   return null;
 }
 
+// بعض الملفات المضغوطة على الموقع بتطلع نسخة قديمة/ناقصة (manifest البحث: ٦٨ بايت بس).
+// لما نكتشف إن المضغوط ناقص، بنجيب الملف العادي مباشرة من غير ما نعدّي على .gz تاني.
+export async function loadJSONPlain(url, bust) {
+  for (const base of candidates(url)) {
+    try {
+      const res = await fetchBytes(base + (bust ? '?v=' + bust : ''), PLAIN_TIMEOUT);
+      if (res) return JSON.parse(await res.text());
+    } catch (e) { /* نكمل */ }
+  }
+  return null;
+}
+
 export function loadJSON(url, bust) {
   // المفتاح = المسار بس. الـbust بيروح في اسم الطلب عشان المتصفح ما يستخدمش كاش قديم،
   // لكن الكاش بتاعنا بيفضل واحد لكل مسار — من غير كده كل زيارة بتنزّل 12 ميجا من جديد.
