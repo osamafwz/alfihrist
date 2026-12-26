@@ -79,7 +79,8 @@ function applyFilter() {
 
 async function loadAll() {
   // الملف الكامل على موقع البيانات، والنسخة المحلية احتياطي
-  const urls = ['data/art/journals.json', 'https://osamafwz.github.io/alfihrist-data/data/art/journals.json'];
+  // المصدر الرسمي هو موقع البيانات (بيتحدّث مع الباني)، والنسخة المحلية احتياطي
+  const urls = ['https://osamafwz.github.io/alfihrist-data/data/art/journals.json', 'data/art/journals.json'];
   for (const u of urls) {
     let d = null;
     try { d = await loadJSON(u); } catch (e) { d = null; }
