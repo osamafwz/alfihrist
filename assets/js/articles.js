@@ -111,12 +111,27 @@ function render() {
   moreEl.style.display = (moreRefs || rows.length > shown || (state.mode === 'latest' && !state.browseDone)) ? 'block' : 'none';
 }
 
+// كاش شظايا البحث على مستوى الصفحة: قبل كده كل بحث كان بيعيد تنزيل نفس الشظايا،
+// وشظية «ال» لوحدها ~6 ميجا مضغوطة — فالبحث التاني كان بياخد نفس الـ20 ثانية.
+const SHARDS = new Map();
 async function ensureShards(keys) {
+  const need = [...keys].filter(k => !SHARDS.has(k));
+  await Promise.all(need.map(async k => {
+    try { SHARDS.set(k, await loadJSON(BASE + 'ix/' + shardFile(k) + '.json')); }
+    catch (e) { /* ما نcacheش الفشل — محاولة تانية في بحث لاحق */ }
+  }));
   const out = {};
-  const need = [...keys].filter(k => !(k in out));
-  const loaded = await Promise.all(need.map(k => loadJSON(BASE + 'ix/' + shardFile(k) + '.json')));
-  need.forEach((k, i) => { out[k] = loaded[i]; });
+  for (const k of keys) if (SHARDS.has(k)) out[k] = SHARDS.get(k);
   return out;
+}
+
+// سقف زمني صريح: لو البحث عدّى ١٥ ثانية من غير نتيجة، نقول للمستخدم بصراحة بدل سكوت
+function slowNote() {
+  const list = document.getElementById('list');
+  if (list && list.querySelector('.card')) return;   // النتائج ظهرت خلاص
+  if (!rcEl) return;
+  rcEl.innerHTML = 'البحث بياخد وقت أطول من المعتاد — بنحمّل فهرس البحث. '
+    + 'جرّب كلمة أضيق، أو <a href="" onclick="location.reload();return false;">أعد المحاولة</a>.';
 }
 
 function titleFirstRows(rows, q) {
@@ -132,6 +147,12 @@ function titleFirstRows(rows, q) {
 }
 
 async function search(q, expanded) {
+  const seq0 = state.seq + 1;
+  const slow = setTimeout(() => { if (state.seq === seq0) slowNote(); }, 15000);
+  try { await searchCore(q, expanded); } finally { clearTimeout(slow); }
+}
+
+async function searchCore(q, expanded) {
   const seq = ++state.seq;
   if (!expanded) { state.facet = null; state.q = q; }
   const toks = tokenize(q);
@@ -477,4 +498,12 @@ if (resetEl) resetEl.addEventListener('click', () => {
   state.page = PAGE; latest();
 });
 
-if (!new URLSearchParams(location.search).get('isced')) init();
+// تسخين شظية «ال» (أكتر شظية بتتطلب) بعد ما الصفحة تخلص — أول بحث يبقى أسرع
+function warmShard() {
+  try {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => { ensureShards(['ال']); }, { timeout: 4000 });
+    else setTimeout(() => { ensureShards(['ال']); }, 2500);
+  } catch (e) {}
+}
+
+if (!new URLSearchParams(location.search).get('isced')) init().then(warmShard, warmShard);
