@@ -25,5 +25,7 @@ if [ -d data/books/meta ]; then
   python3 build/books/split-idmap.py
 fi
 
+# صفحات السجلات الثابتة (جوجل) - لازم قبل sitemap
+node build/records-static.mjs
 node build/sitemap.mjs
 echo "postbuild: data compressed"
