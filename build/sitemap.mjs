@@ -68,7 +68,7 @@ for (const d of ['topic']) {
 
 /* ---------- write ---------- */
 for (const f of fs.readdirSync(ROOT)) {
-  if (/^sitemap-.*\.xml$/.test(f)) fs.rmSync(path.join(ROOT, f));
+  if (/^sitemap-.*\.xml$/.test(f) && !/^sitemap-records/.test(f)) fs.rmSync(path.join(ROOT, f));
 }
 
 const children = [];
@@ -128,6 +128,14 @@ const s3 = writeSet('sitemap-articles', articleEntries, artMf.updated || TODAY, 
 const s4 = writeSet('sitemap-books', bookEntries, bookMf.updated || TODAY, '0.7');
 const s5 = writeSet('sitemap-journals', journalEntries, artMf.updated || TODAY, '0.5');
 const s6 = writeSet('sitemap-patents', patentEntries, TODAY, '0.6');
+// خريطة صفحات السجلات الثابتة (بتتولد في build/records-static.mjs)
+try {
+  const rp = path.join(ROOT, 'sitemap-records-1.xml');
+  if (fs.existsSync(rp)) {
+    const n = (fs.readFileSync(rp, 'utf8').match(/<url>/g) || []).length;
+    if (n) children.push(['sitemap-records-1.xml', n]);
+  }
+} catch (e) { console.error('records sitemap: ' + e.message); }
 
 let idx = '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
 for (const [name, n] of children) {

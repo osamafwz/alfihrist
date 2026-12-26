@@ -1,0 +1,210 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import crypto from 'node:crypto';
+
+// صفحات HTML ثابتة لأهم ٥٠٠٠ سجل — لجوجل (بدون JS). نفس شكل الموقع ونفس CSS.
+const ROOT = '/downloads/alfihrist2';
+const BASE = 'https://osamafwz.github.io/alfihrist';
+const OUT = path.join(ROOT, 'rec');
+const PER = { books: 2000, theses: 1500, articles: 1200, patents: 300 };
+
+const readJSON = p => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
+const readGzJSON = p => { try { return JSON.parse(zlib.gunzipSync(fs.readFileSync(p)).toString('utf8')); } catch { return null; } };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const trim = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length <= n ? s : s.slice(0, n).replace(/[\s،,.:;]+$/, '') + '…'; };
+const num = n => Number(n || 0).toLocaleString('en-US');
+
+const ASSET_V = (() => {
+  const files = [];
+  for (const d of ['assets/css', 'assets/js']) {
+    try { for (const f of fs.readdirSync(path.join(ROOT, d)).sort()) if (/\.(css|js)$/.test(f)) files.push(path.join(d, f)); } catch {}
+  }
+  const h = crypto.createHash('sha1');
+  for (const f of files) h.update(Buffer.from(fs.readFileSync(path.join(ROOT, f)).toString('utf8').replace(/\?v=[0-9a-z]+/g, ''), 'utf8'));
+  return h.digest('hex').slice(0, 10);
+})();
+
+const HEADER = fs.readFileSync(path.join(ROOT, 'build/partials/header.html'), 'utf8').trim();
+const FOOTER = fs.readFileSync(path.join(ROOT, 'build/partials/footer.html'), 'utf8').trim();
+
+function head({ title, desc, canonical, jsonld }) {
+  return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${esc(canonical)}">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="الفهرست">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${esc(canonical)}">
+<meta property="og:locale" content="ar_AR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(desc)}">
+<link rel="icon" href="../assets/favicon.ico" sizes="any">
+<link rel="stylesheet" href="../assets/css/theme.css?v=${ASSET_V}">
+<link rel="stylesheet" href="../assets/css/site.css?v=${ASSET_V}">
+<script type="application/ld+json">${jsonld}</script>
+</head>
+<body>
+${HEADER.replace(/href="(?!https?:|#|mailto:)/g, 'href="../').replace(/src="(?!https?:)/g, 'src="../')}
+<main class="wrap">
+<article class="rec">
+<h1 class="rec-title">__TITLE__</h1>
+__BODY__
+</article>
+</main>
+${FOOTER.replace(/href="(?!https?:|#|mailto:)/g, 'href="../').replace(/src="(?!https?:)/g, 'src="../')}
+</body>
+</html>`;
+}
+
+function page({ id, title, desc, family, fields, pdf, sourceUrl, interactive, jsonld }) {
+  const rows = fields.filter(([, v]) => v).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
+  const body = `
+<div class="rec-meta">
+${pdf ? `<a class="btn bp" href="${esc(pdf)}" rel="nofollow noopener" target="_blank">تحميل الملف</a>` : ''}
+${sourceUrl ? `<a class="btn bg" href="${esc(sourceUrl)}" rel="nofollow noopener" target="_blank">المصدر الأصلي</a>` : ''}
+<a class="btn bg" href="../${interactive}">صفحة السجل التفاعلية</a>
+</div>
+<table class="rec-table">${rows}</table>
+<p class="rec-note">سجل ${esc(family)} في الفهرست · الرابط الدائم: <a href="${BASE}/rec/${encodeURIComponent(id)}.html">${BASE}/rec/${encodeURIComponent(id)}.html</a></p>`;
+  const html = head({ title, desc, canonical: `${BASE}/rec/${encodeURIComponent(id)}.html`, jsonld })
+    .replace('__TITLE__', esc(title)).replace('__BODY__', body);
+  return html;
+}
+
+// ── اختيار السجلات ─────────────────────────────────────────────
+const picks = [];
+
+// كتب: الأكثر نسخًا (سجل واحد يجمع نسخه) ثم الأكمل بيانات ثم اللي ليه ملف
+{
+  const rows = [];
+  for (const f of fs.readdirSync(path.join(ROOT, 'data/books/meta'))) {
+    if (!f.endsWith('.json')) continue;
+    const d = readJSON(path.join(ROOT, 'data/books/meta', f)) || [];
+    for (const r of d) {
+      const copies = Array.isArray(r[15]) ? r[15].length : 0;
+      const pdf = r[10] || '';
+      const title = String(r[1] || '');
+      if (!pdf || !r[2] || title.length < 12) continue;   // عنوان حقيقي + مؤلف + ملف
+      const score = copies * 10 + (pdf ? 5 : 0) + (r[2] ? 2 : 0) + (r[3] ? 1 : 0) + (r[5] ? 1 : 0) + (title.length > 30 ? 2 : 0);
+      rows.push({ r, score, copies });
+    }
+  }
+  rows.sort((a, b) => b.score - a.score || String(a.r[0]).localeCompare(String(b.r[0])));
+  for (const { r } of rows.slice(0, PER.books)) {
+    const id = r[0], title = r[1] || '', author = r[2] || '', publisher = r[3] || '', date = r[5] || '', lang = r[6] || '', pages = r[7] || '', subject = r[8] || '', provider = r[12] || '', pdf = r[10] || '';
+    picks.push({
+      family: 'كتاب', id, title: trim(title, 120) || 'كتاب',
+      desc: trim(`${title}${author ? ' — ' + author : ''}${publisher ? ' · ' + publisher : ''}${date ? ' · ' + date : ''} · ${provider} · الفهرست`, 300),
+      fields: [['المؤلف', author], ['الناشر', publisher], ['السنة', date], ['اللغة', lang], ['الصفحات', pages], ['الموضوع', subject], ['المصدر', provider], ['عدد النسخ المجمّعة', r[15] ? String(r[15].length) : '']],
+      pdf, sourceUrl: pdf || '', interactive: `book.html?id=${encodeURIComponent(id)}`,
+      jsonld: JSON.stringify({ '@context': 'https://schema.org', '@type': 'Book', name: title, author: author ? { '@type': 'Person', name: author } : undefined, publisher, datePublished: date, inLanguage: lang, numberOfPages: pages || undefined, url: `${BASE}/rec/${encodeURIComponent(id)}.html`, isPartOf: { '@type': 'WebSite', name: 'الفهرست', url: BASE } })
+    });
+  }
+}
+
+// رسائل: لها ملف + مؤلف + جامعة + سنة، مع سقف ٣٠ لكل جامعة عشان التوزيع
+{
+  const rows = [];
+  const byUni = new Map();
+  for (const f of fs.readdirSync(path.join(ROOT, 'data/rec'))) {
+    if (!f.endsWith('.json')) continue;
+    const d = readJSON(path.join(ROOT, 'data/rec', f)) || {};
+    for (const [id, r] of Object.entries(d)) {
+      if (!r[15] || !r[2] || !r[5] || !r[6]) continue;
+      rows.push({ id, r, score: (r[14] ? 2 : 0) + (r[2] ? 2 : 0) + (r[5] ? 1 : 0) + (r[6] ? 1 : 0) + (r[10] ? 1 : 0) });
+    }
+  }
+  rows.sort((a, b) => b.score - a.score || String(a.id).localeCompare(String(b.id)));
+  for (const { id, r } of rows) {
+    const uni = r[5] || '';
+    const n = byUni.get(uni) || 0;
+    if (n >= 30) continue;
+    byUni.set(uni, n + 1);
+    const title = r[0] || '', author = r[2] || '', year = r[6] || '', degree = r[7] || '', lang = r[8] || '', topic = r[12] || '', source = r[13] || '', pdf = r[15] || '';
+    picks.push({
+      family: 'رسالة جامعية', id, title: trim(title, 120) || 'رسالة',
+      desc: trim(`${title}${author ? ' — ' + author : ''}${uni ? ' · ' + uni : ''}${year ? ' · ' + year : ''} · الفهرست`, 300),
+      fields: [['الباحث', author], ['الجامعة', uni], ['الكلية/القسم', r[4] || ''], ['السنة', year], ['الدرجة', degree], ['اللغة', lang], ['الموضوع', topic], ['المصدر', source]],
+      pdf, sourceUrl: r[14] || pdf, interactive: `thesis.html?id=${encodeURIComponent(id)}`,
+      jsonld: JSON.stringify({ '@context': 'https://schema.org', '@type': 'Thesis', name: title, author: author ? { '@type': 'Person', name: author } : undefined, inSupportOf: degree || undefined, datePublished: year, inLanguage: lang, url: `${BASE}/rec/${encodeURIComponent(id)}.html`, publisher: uni ? { '@type': 'Organization', name: uni } : undefined })
+    });
+    if (picks.filter(p => p.family === 'رسالة جامعية').length >= PER.theses) break;
+  }
+}
+
+// مقالات: ملف + مؤلف + مجلة + سنة
+{
+  const rows = [];
+  for (const f of fs.readdirSync(path.join(ROOT, 'data/art/meta'))) {
+    if (!f.endsWith('.json')) continue;
+    const d = readJSON(path.join(ROOT, 'data/art/meta', f)) || [];
+    for (const r of d) {
+      if (!r[10] || !r[2] || !r[3] || !r[8] || String(r[1] || '').length < 12) continue;
+      rows.push({ r, score: (r[14] ? 1 : 0) + (r[2] ? 2 : 0) + (r[3] ? 1 : 0) + (r[8] ? 1 : 0) + (r[4] ? 1 : 0) });
+    }
+  }
+  rows.sort((a, b) => b.score - a.score || String(a.r[0]).localeCompare(String(b.r[0])));
+  for (const { r } of rows.slice(0, PER.articles)) {
+    const id = r[0], title = r[1] || '', authors = r[2] || '', journal = r[3] || '', year = r[8] || '', lang = r[9] || '', pdf = r[10] || '';
+    picks.push({
+      family: 'مقال علمي', id, title: trim(title, 120) || 'مقال',
+      desc: trim(`${title}${authors ? ' — ' + authors : ''}${journal ? ' · ' + journal : ''}${year ? ' · ' + year : ''} · الفهرست`, 300),
+      fields: [['المؤلفون', authors], ['المجلة', journal], ['ISSN', r[4] || ''], ['المجلد/العدد', [r[5], r[6]].filter(Boolean).join(' / ')], ['الصفحات', r[7] || ''], ['السنة', year], ['اللغة', lang]],
+      pdf, sourceUrl: r[11] || pdf, interactive: `article.html?id=${encodeURIComponent(id)}`,
+      jsonld: JSON.stringify({ '@context': 'https://schema.org', '@type': 'ScholarlyArticle', name: title, author: authors ? authors.split(/[;,،]/).map(x => ({ '@type': 'Person', name: x.trim() })).filter(x => x.name) : undefined, isPartOf: journal ? { '@type': 'Periodical', name: journal } : undefined, datePublished: year, inLanguage: lang, url: `${BASE}/rec/${encodeURIComponent(id)}.html` })
+    });
+  }
+}
+
+// براءات
+{
+  const rows = [];
+  for (const f of fs.readdirSync(path.join(ROOT, 'data/patents/meta'))) {
+    if (!f.endsWith('.json.gz')) continue;
+    const d = readGzJSON(path.join(ROOT, 'data/patents/meta', f)) || [];
+    for (const r of d) {
+      if (!r[1] || !r[8]) continue;
+      rows.push({ r, score: (r[9] ? 3 : 0) + (r[2] ? 2 : 0) + (r[3] ? 1 : 0) + (r[4] ? 1 : 0) });
+    }
+  }
+  rows.sort((a, b) => b.score - a.score || String(a.r[0]).localeCompare(String(b.r[0])));
+  for (const { r } of rows.slice(0, PER.patents)) {
+    const id = r[0], title = r[1] || '', inv = r[2] || '', applicant = r[3] || '', pub = r[4] || '', lang = r[8] || '', abs = r[9] || '', url = r[10] || '', source = r[12] || '', country = r[13] || '';
+    picks.push({
+      family: 'براءة اختراع', id, title: trim(title, 120) || 'براءة',
+      desc: trim(`${title}${inv ? ' — ' + inv : ''}${applicant ? ' · ' + applicant : ''}${pub ? ' · ' + pub : ''} · ${source} · الفهرست`, 300),
+      fields: [['المخترعون', inv], ['مقدّم الطلب', applicant], ['تاريخ النشر', pub], ['الدولة', country], ['اللغة', lang], ['الملخص', trim(abs, 400)], ['المصدر', source]],
+      pdf: '', sourceUrl: url, interactive: `patent.html?id=${encodeURIComponent(id)}`,
+      jsonld: JSON.stringify({ '@context': 'https://schema.org', '@type': 'Patent', name: title, inventor: inv ? inv.split(/[;,،]/).map(x => ({ '@type': 'Person', name: x.trim() })).filter(x => x.name) : undefined, datePublished: pub, url: `${BASE}/rec/${encodeURIComponent(id)}.html`, identifier: id })
+    });
+  }
+}
+
+// ── الكتابة ────────────────────────────────────────────────────
+fs.rmSync(OUT, { recursive: true, force: true });
+fs.mkdirSync(OUT, { recursive: true });
+let bytes = 0;
+const urls = [];
+for (const p of picks) {
+  const html = page(p);
+  const file = path.join(OUT, encodeURIComponent(p.id) + '.html');
+  fs.writeFileSync(file, html);
+  bytes += Buffer.byteLength(html);
+  urls.push(`${BASE}/rec/${encodeURIComponent(p.id)}.html`);
+}
+// خريطة موقع منفصلة للسجلات
+const sm = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${u}</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>`).join('\n')}\n</urlset>\n`;
+fs.writeFileSync(path.join(ROOT, 'sitemap-records-1.xml'), sm);
+
+const byFam = {};
+for (const p of picks) byFam[p.family] = (byFam[p.family] || 0) + 1;
+console.log(JSON.stringify({ pages: picks.length, byFamily: byFam, mb: +(bytes / 1048576).toFixed(1), avgKB: +(bytes / picks.length / 1024).toFixed(1) }, null, 1));
