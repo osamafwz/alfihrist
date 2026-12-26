@@ -27,8 +27,9 @@ if KIND not in ('theses', 'books', 'articles'):
 
 PARTS = os.path.join(ROOT, 'data', 'isced.parts')
 os.makedirs(PARTS, exist_ok=True)
-rows_f = open(os.path.join(PARTS, KIND + '.rows.jsonl'), 'w', encoding='utf-8')
-prov_f = open(os.path.join(PARTS, KIND + '.prov.jsonl'), 'w', encoding='utf-8')
+_mode = 'a' if os.environ.get('ISCED_APPEND') == '1' else 'w'
+rows_f = open(os.path.join(PARTS, KIND + '.rows.jsonl'), _mode, encoding='utf-8')
+prov_f = open(os.path.join(PARTS, KIND + '.prov.jsonl'), _mode, encoding='utf-8')
 
 
 def emit(code, row):
@@ -110,7 +111,12 @@ elif KIND == 'books':
 
 else:
     a_cnt = Counter(); a_samples = []
-    for f in stems('data/art/meta'):
+    _sh = stems('data/art/meta')
+    _from = int(os.environ.get('ISCED_SHARD_FROM', '0') or 0)
+    _to = int(os.environ.get('ISCED_SHARD_TO', '0') or 0)
+    if _to > 0:
+        _sh = _sh[_from:_to]
+    for f in _sh:
         arr = rd(f)
         if not isinstance(arr, list):
             continue

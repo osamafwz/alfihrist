@@ -1,9 +1,9 @@
 {
- "total": 525194,
- "grand_total": 1858792,
- "theses": 525194,
- "books": 666332,
- "articles": 646768,
+ "total": 476779,
+ "grand_total": 1689715,
+ "theses": 476779,
+ "books": 565288,
+ "articles": 627150,
  "patents": 20498,
  "magazines": 10132,
  "languages": {
@@ -11,7 +11,7 @@
   "en": 124705,
   "other": 149247
  },
- "universities": 3493,
+ "universities": 3455,
  "topics": 15,
  "updated": "2026-12-26"
 }

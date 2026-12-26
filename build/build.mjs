@@ -74,7 +74,37 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // فهرس بحث الكتب لازم يتزامن مع books.jsonl في كل بناء — خطوة إجبارية.
 // (المصدر الوحيد للحقيقة هو الماستر؛ الفهرس القديم بيفضل يشاور على مواضع قديمة لو اتجاهل.)
 try {
-  execFileSync('python3', [path.join(ROOT, 'build', 'books', 'index-from-meta.py')], { stdio: 'inherit' });
+  // إعادة بناء فهرس الكتب مطلوبة بس لما ميتا الكتب تتغيّر: لو الميتا أقدم من مانيفست الفهرس
+  // يبقى الفهرس متزامن بالفعل (نفس المدخلات = نفس المخرجات)، وبنوفّر إعادة بناء ٦٦٦ ألف سجل كل بناء.
+  const bkMetaDir = path.join(ROOT, 'data', 'books', 'meta');
+  const bkIxDir = path.join(ROOT, 'data', 'books', 'ix');
+  const newestMeta = (() => {
+    try {
+      const fs2 = fs;
+      let mx = 0;
+      for (const f of fs2.readdirSync(bkMetaDir)) {
+        if (!f.endsWith('.json')) continue;
+        const t = fs2.statSync(path.join(bkMetaDir, f)).mtimeMs;
+        if (t > mx) mx = t;
+      }
+      return mx;
+    } catch { return Infinity; }
+  })();
+  const ixTime = (() => {
+    try {
+      let mx = 0;
+      for (const f of fs.readdirSync(bkIxDir)) {
+        const t = fs.statSync(path.join(bkIxDir, f)).mtimeMs;
+        if (t > mx) mx = t;
+      }
+      return mx;
+    } catch { return 0; }
+  })();
+  if (process.env.BOOKS_IX_FORCE === '1' || !(ixTime > 0) || newestMeta > ixTime) {
+    execFileSync('python3', [path.join(ROOT, 'build', 'books', 'index-from-meta.py')], { stdio: 'inherit' });
+  } else {
+    console.log('books ix: ميتا الكتب أقدم من الفهرس — متزامن، تخطي إعادة البناء');
+  }
 } catch (e) {
   console.error('فشل بناء فهرس الكتب — البناء اتوقف: ' + e.message);
   process.exit(1);
@@ -202,6 +232,7 @@ const PATENTS_TOTAL = (() => {
   try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'data/patents/manifest.json'), 'utf8')).count || 0; } catch { return 0; }
 })();
 try { fs.writeFileSync(path.join(ROOT, 'data', 'grand_total.json'), JSON.stringify({ total: GRAND_TOTAL() })); } catch {}
+mem('hero-done');
 let DEAD_LINKS = new Set();
 try { DEAD_LINKS = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'dead-links.json'), 'utf8')).ids || []); } catch {}
 
@@ -457,6 +488,7 @@ const recordCard = (r, rel = '') => `<article class="card">
 </article>`;
 
 /* ---------- record shards + redirect stubs + single thesis page ---------- */
+mem('deadlinks-done');
 const REC_DIR = path.join(ROOT, 'data', 'rec'), REC_TMP = REC_DIR + '.tmp';
 fs.rmSync(REC_TMP, { recursive: true, force: true });
 fs.mkdirSync(REC_TMP, { recursive: true });
@@ -482,6 +514,7 @@ fs.renameSync(REC_TMP, REC_DIR);
 } else { thesisCount = RECS.length; }
 if (process.env.EXIT_AFTER === 'rec') { console.log('EXIT_AFTER=rec uptime=' + process.uptime().toFixed(1)); process.exit(0); }
 
+mem('rec-done');
 /* ---------- ISCED: بعد كتابة data/rec الجديدة (ترتيب: rec → isced → صفحات) ---------- */
 function runIsced(){
 if (!process.env.ISCED_SKIP) {
