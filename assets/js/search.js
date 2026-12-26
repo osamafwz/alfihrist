@@ -496,7 +496,9 @@ async function renderResults() {
   const cardsOut = [];
   slice.forEach(r => {
     const rec = state.docMap[r.d];
-    if (rec) cardsOut.push(thesisCard(rec, wordsHighlight(rec[0], state.toks)));
+    if (!rec) return;
+    const h = thesisCard(rec, wordsHighlight(rec[0], state.toks));
+    if (h) cardsOut.push(h);   // كارت فاضي (سجل ناقص) مايتحسبش ضمن المعروض
   });
   const rendered = cardsOut.length;
   const html = cardsOut.join('');
