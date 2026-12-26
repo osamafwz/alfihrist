@@ -144,3 +144,80 @@ document.addEventListener('click', function (e) {
   window.addEventListener('appinstalled', function () { deferred = null; if (btn) btn.classList.remove('on'); });
   window.addEventListener('resize', sync);
 })();
+
+  // ===== قائمة الجامعات =====
+  // الصفحة كانت بتترندر من HTML بعدد قديم (2,308). بنقرا الفهرس الكامل
+  // data/uni/index.json ([الاسم، عدد الرسائل، fileBase، المدى]) ونعرضه مع بحث و«المزيد».
+  function uniList() {
+    var grid = document.querySelector('.uni-grid');
+    if (!grid) return;
+    var PAGE = 200;
+    var all = [], view = [], shown = 0, moreBtn = null;
+    var qEl = document.getElementById('q');
+
+    function num(n) { return Number(n || 0).toLocaleString('en-US'); }
+    function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+    function norm(v) { return String(v || '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim(); }
+
+    function meta() {
+      var m = document.querySelector('.meta');
+      if (!m) return;
+      var total = all.reduce(function (s, r) { return s + (Number(r[1]) || 0); }, 0);
+      m.innerHTML = '<span><b>' + num(all.length) + '</b> جامعة</span><span><b>' + num(total) + '</b> سجل مرتبط</span><span>مرتبة تنازليًا بعدد الرسائل</span>';
+    }
+
+    function paint(reset) {
+      if (reset) { grid.innerHTML = ''; shown = 0; }
+      var slice = view.slice(shown, shown + PAGE);
+      var html = slice.map(function (r) {
+        return '<a class="uni-card" href="uni/' + encodeURIComponent(r[2]) + '.html">'
+          + '<span class="uni-name">' + esc(r[0]) + '</span>'
+          + '<span class="uni-count">' + num(r[1]) + '</span></a>';
+      }).join('');
+      grid.insertAdjacentHTML('beforeend', html);
+      shown += slice.length;
+      if (!moreBtn) {
+        moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'btn bg';
+        moreBtn.style.margin = '18px auto 0';
+        moreBtn.style.display = 'block';
+        grid.parentNode.insertBefore(moreBtn, grid.nextSibling);
+        moreBtn.addEventListener('click', function () { paint(false); });
+      }
+      var left = view.length - shown;
+      moreBtn.style.display = left > 0 ? 'block' : 'none';
+      moreBtn.textContent = left > 0 ? 'المزيد (باقي ' + num(left) + ')' : 'المزيد';
+      var rc = document.getElementById('uni-count-line');
+      if (!rc) { rc = document.createElement('div'); rc.id = 'uni-count-line'; rc.className = 'rescount'; grid.parentNode.insertBefore(rc, grid); }
+      var q = qEl ? qEl.value.trim() : '';
+      rc.innerHTML = q
+        ? '<b>' + num(view.length) + '</b> جامعة مطابقة لـ «' + esc(q) + '»'
+        : '<b>' + num(view.length) + '</b> جامعة في الفهرس — المعروض ' + num(shown);
+    }
+
+    function filter() {
+      var q = norm(qEl ? qEl.value : '');
+      view = q ? all.filter(function (r) { return norm(r[0]).indexOf(q) >= 0; }) : all.slice();
+      paint(true);
+    }
+
+    fetch('data/uni/index.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!Array.isArray(d) || !d.length) return;   // فشل: نسيب اللي في HTML زي ما هو
+        all = d.filter(function (x) { return Array.isArray(x) && x[0]; });
+        view = all.slice();
+        meta();
+        paint(true);
+        if (qEl) {
+          var t = null;
+          qEl.addEventListener('input', function () { clearTimeout(t); t = setTimeout(filter, 160); });
+          var f = qEl.closest('form');
+          if (f) f.addEventListener('submit', function (e) { e.preventDefault(); filter(); });
+        }
+      })
+      .catch(function () {});
+  }
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', uniList); else uniList();
