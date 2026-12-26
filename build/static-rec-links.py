@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+# روابط rec/ داخل HTML المنشور (مش جافاسكريبت): صفحات isced + صفحات الأقسام + صفحة السجل التفاعلية.
+import json, os, re, sys, gzip, html
+
+ROOT = '/downloads/alfihrist2'
+MARK = '<!-- rec-static-links -->'
+END = '<!-- /rec-static-links -->'
+
+def read_json(p):
+    try:
+        raw = open(p, 'rb').read()
+        if raw[:2] == b'\x1f\x8b':
+            raw = gzip.decompress(raw)
+        return json.loads(raw.decode('utf-8'))
+    except Exception:
+        return None
+
+rec = read_json(os.path.join(ROOT, 'data/rec-static.json')) or {}
+FILES = rec.get('files') or {}
+FAM = read_json(os.path.join(ROOT, 'data/rec-static-fam.json')) or {}
+TITLES = read_json(os.path.join(ROOT, 'data/rec-static-titles.json')) or {}
+print('static pages: %d · families: %d' % (len(FILES), len(FAM)))
+
+def esc(s):
+    return html.escape(str(s or ''), quote=True)
+
+def trim(s, n=110):
+    s = re.sub(r'\s+', ' ', str(s or '')).strip()
+    return s if len(s) <= n else s[:n].rstrip(' ،,.:;') + '…'
+
+def inject(path, block, anchor='</main>'):
+    s = open(path, encoding='utf-8').read()
+    s = re.sub(re.escape(MARK) + r'.*?' + re.escape(END), '', s, flags=re.S)
+    if not block:
+        open(path, 'w', encoding='utf-8').write(s)
+        return 0
+    i = s.rfind(anchor)
+    if i < 0:
+        return -1
+    s = s[:i] + block + '\n' + s[i:]
+    open(path, 'w', encoding='utf-8').write(s)
+    return 1
+
+def list_block(title, items, more=''):
+    lis = ''.join('<li><a href="%s">%s</a></li>' % (h, t) for h, t in items)
+    return '%s\n<section class="rec-static-list"><h2>%s</h2><ul>%s</ul>%s</section>\n%s' % (MARK, esc(title), lis, more, END)
+
+# ── 1) صفحات isced ────────────────────────────────────────────────
+isced_dir = os.path.join(ROOT, 'isced')
+tot_links = 0
+pages_hit = 0
+for f in sorted(os.listdir(isced_dir)):
+    if not f.endswith('.html'):
+        continue
+    code = f[:-5]
+    data = read_json(os.path.join(ROOT, 'data/isced', code + '.json'))
+    rows = (data or {}).get('rows') or []
+    items = []
+    for r in rows:
+        if not isinstance(r, list) or len(r) < 3:
+            continue
+        rid = str(r[1])
+        fname = FILES.get(rid)
+        if not fname:
+            continue
+        items.append(('../rec/' + fname, trim(r[2])))
+        if len(items) >= 80:
+            break
+    more = '<p><a href="../rec/index.html">فهرس كل السجلات ذات النسخة الثابتة (5,000)</a></p>'
+    title = 'سجلات هذا المجال ولها نسخة ثابتة' if items else 'سجلات لها نسخة ثابتة'
+    blk = list_block(title, items, more)
+    r = inject(os.path.join(isced_dir, f), blk)
+    if r > 0:
+        pages_hit += 1
+        tot_links += len(items)
+print('isced: %d صفحة فيها روابط · %d رابط' % (pages_hit, tot_links))
+
+# ── 2) صفحات الأقسام ─────────────────────────────────────────────
+SEC = [('books.html', 'books', 'الكتب'), ('theses.html', 'theses', 'الرسائل العلمية'),
+       ('articles.html', 'articles', 'المقالات'), ('patents.html', 'patents', 'البراءات')]
+by_fam = {}
+for rid, fam in FAM.items():
+    by_fam.setdefault(fam, []).append(rid)
+for page, fam, label in SEC:
+    ids = by_fam.get(fam, [])
+    items = [('../rec/' + FILES[rid], trim(TITLES.get(rid) or rid)) for rid in ids[:500]]
+    more = '<p><a href="rec/index.html">فهرس كل السجلات ذات النسخة الثابتة</a></p>'
+    blk = list_block('سجلات %s ولها نسخة ثابتة (%d)' % (label, len(ids)), items, more) if items else ''
+    r = inject(os.path.join(ROOT, page), blk)
+    print('%s: %s (%d رابط)' % (page, r, len(items)))
+
+print('done')

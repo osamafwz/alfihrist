@@ -33,5 +33,6 @@ python3 build/check-main-manifest.py || echo "WARN: search/manifest.json في ا
 
 # صفحات السجلات الثابتة (جوجل) - لازم قبل sitemap
 node build/records-static.mjs
+python3 build/static-rec-links.py
 node build/sitemap.mjs
 echo "postbuild: data compressed"

@@ -310,6 +310,13 @@ const recStatic = {
   ids: picks.map(p => p.id),
   files: FILES,
 };
+// خرائط مساعدة للبناء: العائلة + العنوان لكل معرّف (للروابط الثابتة في HTML)
+const FAMKEY = { 'كتاب': 'books', 'رسالة جامعية': 'theses', 'مقال علمي': 'articles', 'براءة اختراع': 'patents' };
+const famMap = {}, titleMap = {};
+for (const p of picks) { famMap[p.id] = FAMKEY[p.family] || ''; titleMap[p.id] = p.title; }
+fs.writeFileSync(path.join(ROOT, 'data/rec-static-fam.json'), JSON.stringify(famMap));
+fs.writeFileSync(path.join(ROOT, 'data/rec-static-titles.json'), JSON.stringify(titleMap));
+
 const jsonOut = JSON.stringify(recStatic);
 fs.writeFileSync(path.join(ROOT, 'data/rec-static.json'), jsonOut);
 fs.writeFileSync(path.join(ROOT, 'data/rec-static.json.gz'), zlib.gzipSync(Buffer.from(jsonOut), { level: 9 }));
