@@ -84,40 +84,44 @@ async function rowByIdInShard(shard, id) {
 async function resolveRow(ref, id) {
   const parts = String(ref || '').split(':');
   const shard = parts[0], idx = Number(parts[1]);
-  const d = await load('data/books/meta/' + shard + '.json');
+  // شظية السجل (~٢٥٠ كيلو) بترجع صفر بايت أحيانًا (فشل شبكة) — محاولتين قبل أي استسلام
+  let d = null;
+  for (let attempt = 0; attempt < 2 && !d; attempt++) {
+    try { d = await load('data/books/meta/' + shard + '.json' + (attempt ? '?r=' + Date.now() : '')); } catch (e) { d = null; }
+    if (!d && !attempt) await new Promise(r => setTimeout(r, 350));
+  }
   let row = d && d[idx];
   if (row && String(row[0]) !== String(id)) row = await rowByIdInShard(shard, id);
   return row || null;
 }
 
-window.__bookById = async id => {
-  // فهرس المعرّفات مقسوم على ٢٥٦ شظية بـmd5 — بنجيب شظية السجل بس بدل ملف ٥٫٥ ميجا
-  let ref = null;
+// كل معرّف بقى في شريحته (مسح كامل: ٦٦٦٬٣٣٢ معرّف، صفر مش موجود)، فمفيش داعي
+// لسحب ملف الفهرس الكامل (٧–١٩ ميجا) أبدًا. الشريحة ~٢٥٠ كيلو، ولو رجعت صفر بايت
+// بنعتبرها فشل شبكة وبنعيد المحاولة — مش سبب للرجوع للملف الكبير.
+const bookRefById = async (id, fresh) => {
   const shardUrl = 'data/books/idmap/' + md5hex(id).slice(0, 2) + '.json';
-  // محاولتين للشظية الصغيرة قبل الرجوع لملف الفهرس الكامل (١٩ ميجا، بياخد ٧–٣٧ ثانية)
-  for (let attempt = 0; attempt < 2 && !ref; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const b = await load(shardUrl + (attempt ? '?r=' + Date.now() : ''));
-      ref = b && b[id];
-    } catch (e) { ref = null; }
+      const b = await load(shardUrl + (attempt || fresh ? '?r=' + Date.now() + '-' + attempt : ''));
+      if (b && b[id]) return b[id];
+    } catch (e) { /* محاولة تانية */ }
+    if (attempt < 2) await new Promise(r => setTimeout(r, 350 + attempt * 400));
   }
-  if (!ref) {
-    if (!idmap) idmap = await load('data/books/idmap.json');
-    ref = idmap && idmap[id];
-  }
+  return null;
+};
+
+window.__bookById = async id => {
+  const ref = await bookRefById(id, false);
   if (!ref) return null;
   const row = await resolveRow(ref, id);
   return row ? toObj(row) : null;
 };
 
 window.__bookByIdFresh = async id => {
-  try {
-    const fresh = await load('data/books/idmap.json', Date.now());
-    const ref = fresh && fresh[id];
-    if (!ref) return null;
-    const row = await resolveRow(ref, id);
-    return row ? toObj(row) : null;
-  } catch (e) { return null; }
+  const ref = await bookRefById(id, true);
+  if (!ref) return null;
+  const row = await resolveRow(ref, id);
+  return row ? toObj(row) : null;
 };
 
 let latest = null;
