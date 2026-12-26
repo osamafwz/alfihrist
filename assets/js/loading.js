@@ -83,4 +83,40 @@
   }
 
   window.FHLOAD = { begin: begin, start: begin, end: end, total: fetchTotal };
+
+  // ===== حراسة ضد نافذة النشر =====
+  // أثناء إعادة بناء الصفحات، ملفات الـJS/البيانات بترجع 404 لحظيًا، فالصفحة تفضل
+  // بهياكل تحميل فاضية أو «جاري البحث» للأبد. الحراسة دي بتكتشف ده وتقول للمستخدم بصراحة.
+  function watchdog() {
+    // ١) صفحة المجلات: صفوف فاضية بلا أي كارت بعد ١٥ ثانية
+    var ml = document.getElementById('ml');
+    if (ml) {
+      setTimeout(function () {
+        var filled = ml.querySelectorAll('.mag-row.card').length;
+        var rc = document.getElementById('rescount');
+        var said = rc && /تعذّر|تعذر/.test(rc.textContent || '');
+        if (!filled && !said) {
+          if (rc) rc.innerHTML = 'تعذّر تحميل قائمة المجلات دلوقتي (غالبًا أثناء تحديث الموقع) — '
+            + '<a href="" onclick="location.reload();return false;">إعادة المحاولة</a>';
+          ml.innerHTML = '';
+          var mw = document.getElementById('magMoreWrap');
+          if (mw) mw.style.display = 'none';
+        }
+      }, 15000);
+    }
+    // ٢) البحث: «جاري البحث» من غير أي نتيجة بعد ٤٥ ثانية
+    setTimeout(function () {
+      var barEl = document.getElementById('loadbar');
+      var list = document.getElementById('res-list');
+      if (!barEl || !barEl.classList.contains('on')) return;
+      if (list && list.querySelector('.card')) return;
+      var rc2 = document.getElementById('res-count');
+      if (rc2) rc2.innerHTML = 'تعذّر إكمال البحث دلوقتي (غالبًا أثناء تحديث الموقع) — '
+        + '<a href="" onclick="location.reload();return false;">إعادة المحاولة</a>';
+      if (list) list.innerHTML = '';
+      if (window.FHLOAD) window.FHLOAD.end(); else barEl.classList.remove('on');
+    }, 45000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchdog);
+  else watchdog();
 })();
