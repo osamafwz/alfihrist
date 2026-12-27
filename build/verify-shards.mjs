@@ -18,8 +18,12 @@ try {
   const out = execFileSync('git', ['ls-files', 'data/books/meta'], { cwd: ROOT, encoding: 'utf8' });
   tracked = new Set(out.split('\n').filter(Boolean));
 } catch { problems.push('git ls-files فشل'); }
-const untracked = shards.filter(f => !tracked.has('data/books/meta/' + f));
-if (untracked.length) problems.push(`شاردات مش متتبَّعة في git: ${untracked.length} (مثال ${untracked[0]})`);
+// بعد تسطيح المستودع (٢٧ ديسمبر) مجلد data/books مش في مستودع الرئيسي — بيتخدم من alfihrist-data.
+// فلو مفيش أي شارد متتبَّع هنا، يبقى التحقق في المكان الغلط؛ بنتأكد إن الشاردات موجودة على الديسك
+// وإن مضيف الداتا هو اللي هيشيلها (المزامنة بتتم قبل الدفع).
+const untracked = tracked.size ? shards.filter(f => !tracked.has('data/books/meta/' + f)) : [];
+if (tracked.size && untracked.length) problems.push(`شاردات مش متتبَّعة في git: ${untracked.length} (مثال ${untracked[0]})`);
+if (!tracked.size) console.log(`shards: data/books/meta مش في مستودع الرئيسي — ${shards.length} شارد على الديسك، هتتنشر من مضيف الداتا`);
 
 const gz2 = shards.filter(f => f.endsWith('.gz.gz'));
 if (gz2.length) problems.push(`ملفات مضغوطة مرتين: ${gz2.length} (مثال ${gz2[0]})`);
