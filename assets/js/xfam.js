@@ -594,7 +594,7 @@ export async function countsAll(q) {
   if (!toks.length) return out;
   const withCap = p => Promise.race([
     p,
-    new Promise((_, reject) => setTimeout(() => reject(new Error('count timeout')), 15000))
+    new Promise((_, reject) => setTimeout(() => reject(new Error('count timeout')), 60000))
   ]);
   await Promise.all(out.map(async f => {
     try {
@@ -748,7 +748,7 @@ export async function renderTypeBar(q, cur) {
   if (seq !== tbarSeq) return;
   const t = (window.SITE && window.SITE.texts) || {};
   const have = rows.filter(r => r.n === null || r.n > 0);
-  const total = have.reduce((n, r) => n + (r.n || 0), 0);
+  const total = have.some(r => r.n === null) ? null : have.reduce((n, r) => n + (r.n || 0), 0);
   const nf = n => Number(n).toLocaleString('en-US');
   if (!total && !have.some(r => r.n === null)) {
     if (old) old.remove();
@@ -1074,6 +1074,9 @@ async function mlLoadChunk(k, want, gen) {
     // انتظار آلاف المراجع الكاذبة. كل محصود متحقق منه بحقوله المفهرسة.
     src.scannedShards = src.scannedShards || new Set();
     const harvest = [];
+    // الحصاد علاج المراجع المنزاحة فقط: لو كل مراجع الدفعة مطابقة حقيقية
+    // فمسح الشظايا وإثراء ٦٠ محصودًا كل دفعة بيعلّق «المزيد» بلا فائدة.
+    if (rejected > 0) {
     const seenShard = new Set();
     for (const x of loaded) {
       if (!x.rows || seenShard.has(x.sh) || src.scannedShards.has(x.sh)) continue;
@@ -1087,6 +1090,7 @@ async function mlLoadChunk(k, want, gen) {
       harvest.sort((a, b) => a.layer - b.layer);
       const hen = await enrich(k, harvest.slice(0, 60).map(x => x.r), toks, 1000);
       added += mlAppend(k, hen.items);
+    }
     }
     if (src.layerBounds && !src.rejected) {
       ML.provenLayer[k] = ML.provenLayer[k] || [false, false, false];
@@ -1208,7 +1212,7 @@ function mlPaint() {
   }
   const cnt = mlCounts();
   const keys = ML_ORDER.filter(k => cnt[k] === null || cnt[k] > 0);
-  const total = keys.reduce((n, k) => n + (cnt[k] || 0), 0);
+  const total = keys.some(k => cnt[k] === null) ? null : keys.reduce((n, k) => n + (cnt[k] || 0), 0);
   const t = (window.SITE && window.SITE.texts) || {};
   const chip = (k, label, n) => '<button type="button" class="tchip' + (ML.filter === k ? ' on' : '') + '" data-k="' + k + '">' + label + ' (' + (n === null ? '…' : nf(n)) + ')</button>';
   let h = chip('all', 'الكل', total) + keys.map(k => chip(k, t['family.' + k] || ML_TITLE[k], cnt[k])).join('');
@@ -1249,7 +1253,8 @@ function mlPaint() {
     ? ' — جارٍ تحميل ' + ML_TITLE[ML.waiting] + '…'
     : '';
   if (rc) {
-    if (total) rc.innerHTML = '<b>' + nf(total) + '</b> نتيجة في جميع الأقسام لـ <span class="q">«' + mlEsc(ML.q) + '»</span>' + failNote;
+    if (total !== null && total) rc.innerHTML = '<b>' + nf(total) + '</b> نتيجة في جميع الأقسام لـ <span class="q">«' + mlEsc(ML.q) + '»</span>' + failNote;
+    else if (total === null) rc.innerHTML = 'جارٍ عدّ النتائج في جميع الأقسام لـ <span class="q">«' + mlEsc(ML.q) + '»</span>' + failNote;
     else if (failNote) rc.innerHTML = 'تعذّر تحميل نتائج بعض الأقسام' + failNote + ' — <a href="">إعادة المحاولة</a>';
     else rc.innerHTML = 'لا نتائج في جميع الأقسام لـ <span class="q">«' + mlEsc(ML.q) + '»</span>';
   }
@@ -1351,6 +1356,13 @@ export async function loadMergedHome(q, rows) {
           // مقالات/براءات: العدد المعلن = عدد المراجع نفسه؛ لو العدّ كان مجهولًا
           // أو أقل من المراجع، المراجع تصحّحه فورًا فالقسم ما يختفيش من السرد.
           if (f.key !== 'books') ML.rows[f.key] = Math.max(ML.rows[f.key] || 0, refs.length);
+          else {
+            // عدد الأعمال من أرقام الأعمال داخل postings المحملة نفسها:
+            // العدّ المنفصل كان يعدّي مهلته على الكلمات الشائعة فيفضل «…».
+            const works = new Set(); let allKnown = true;
+            for (const e of refs) { const w = WORKID.get(e.ref); if (w === undefined || w < 0) { allKnown = false; break; } works.add(w); }
+            if (allKnown && works.size) ML.rows.books = Math.max(ML.rows.books || 0, works.size);
+          }
           await mlLoadChunk(f.key, 5, gen);
           if (ML.items[f.key].length || ML.proven[f.key] || (ML.src[f.key] && ML.src[f.key].pos > 0)) {
             // صفر كروت مع تقدم في مسح مراجع كاذبة مش فشل تحميل ولا صفر مثبت:
