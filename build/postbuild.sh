@@ -25,6 +25,9 @@ if [ -d data/books/meta ]; then
   python3 build/books/split-idmap.py
 fi
 
+# أرقام الجامعات من stats.json + فحص يرفض أي رقم مخالف
+python3 build/fix-uni-numbers.py
+python3 build/check-uni-numbers.py
 python3 build/inject-rec-link.py
 # مزامنة مانيفست البحث مع المنشور على موقع البيانات (العميل بيقرا من هناك)
 python3 build/sync-main-manifest.py
