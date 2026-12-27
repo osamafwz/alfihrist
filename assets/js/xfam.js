@@ -38,7 +38,9 @@ async function splitFor(url) {
 const WORKID = new Map();  // ref -> رقم العمل (من الـposting نفسه، مفيش طلبات work)
 
 async function postingsUnion(f, split, tok, relax) {
-  const set = new Set();
+  // ref -> أعلى وزن حقل ظهرت فيه الكلمة (عنوان 8، مؤلف 3، غيرهما 2/1).
+  // الوزن جوه الـposting نفسه، فتصنيف الطبقة عالمي من الفهرس قبل تحميل أي كارت.
+  const set = new Map();
   for (const v of variants(tok)) {
     const k = keyFor(v, split);
     const d = await loadJSON(f.base + shardFile(k) + '.json');
@@ -50,8 +52,8 @@ async function postingsUnion(f, split, tok, relax) {
       if (parts.length) post = [].concat(...parts);
     }
     if (!post) continue;
-    if (Array.isArray(post)) { for (const p of post) { const ref = p[0] + ':' + p[1]; set.add(ref); if (p.length > 3 && p[3] >= 0) WORKID.set(ref, p[3]); } }
-    else { for (const kk of Object.keys(post)) set.add(kk); }
+    if (Array.isArray(post)) { for (const p of post) { const ref = p[0] + ':' + p[1]; const w = (p[2] || 0) & 15; if (w > (set.get(ref) || 0)) set.set(ref, w); if (p.length > 3 && p[3] >= 0) WORKID.set(ref, p[3]); } }
+    else { for (const kk of Object.keys(post)) { const m = post[kk] || 0; const w = (m & 1) ? 8 : ((m & 2) ? 3 : 1); if (w > (set.get(kk) || 0)) set.set(kk, w); } }
   }
   return set;
 }
@@ -65,7 +67,7 @@ async function refsFam(f, toks, relax) {
     sets.push(st);
   }
   sets.sort((a, b) => a.size - b.size);
-  let res = sets[0];
+  let res = new Set(sets[0].keys());
   for (let i = 1; i < sets.length; i++) {
     res = new Set([...res].filter(x => sets[i].has(x)));
     if (!res.size) return [];
@@ -221,7 +223,7 @@ async function enrichTheses(rows, toks, limit) {
       const res = await noteFor('theses', r, toks);
       note = res.note || '';
     }
-    out.push({ k: 'theses', r: r, note: note });
+    out.push({ k: 'theses', r: r, note: note, layer: (x.layer === 0 || x.layer === 1) ? x.layer : 2 });
   }
   return out;
 }
@@ -385,22 +387,37 @@ const GROUPS = [
     link: r => 'patent.html?id=' + encodeURIComponent(r[0]), titleOf: r => r[1], subOf: r => (r[3] || '') },
 ];
 
-async function refsArr(base, toks, split) {
+// طبقة النتيجة من أوزان حقول كل كلمات البحث: كل الكلمات في العنوان الأساسي (8)
+// أولًا، ثم كلها في العنوان الفرعي/المؤلف (3)، ثم الباقي. قاعدة عامة لأي بحث.
+function mlLayerForWeights(weights) {
+  if (weights.length && weights.every(w => w >= 8)) return 0;
+  if (weights.length && weights.every(w => w === 3)) return 1;
+  return 2;
+}
+
+async function refsClassified(base, toks, split) {
   // نفس منطق العدّ بالضبط: اتحاد بدائل كل كلمة (ال/وال/بال + اللواحق)،
-  // عشان عدد الكروت ما يقلش عن العدد المعلن في شريط الأقسام.
+  // مع الاحتفاظ بوزن حقل كل كلمة عشان الطبقة تتحسب من الفهرس كله،
+  // مش من عينة الكروت اللي اتحمّلت.
   const sets = [];
   for (const t of toks) {
     const st = await postingsUnion({ base }, split || [], t, false);
     if (!st.size) return [];
     sets.push(st);
   }
-  sets.sort((a, b) => a.size - b.size);
-  let cur = sets[0];
-  for (let i = 1; i < sets.length; i++) {
-    cur = new Set([...cur].filter(x => sets[i].has(x)));
+  const order = [...sets].sort((a, b) => a.size - b.size);
+  let cur = new Set(order[0].keys());
+  for (let i = 1; i < order.length; i++) {
+    cur = new Set([...cur].filter(x => order[i].has(x)));
     if (!cur.size) break;
   }
-  return [...cur];
+  return [...cur]
+    .map(ref => ({ ref, layer: mlLayerForWeights(sets.map(st => st.get(ref) || 0)) }))
+    .sort((a, b) => a.layer - b.layer);
+}
+
+async function refsArr(base, toks, split) {
+  return (await refsClassified(base, toks, split)).map(x => x.ref);
 }
 
 async function titlesFor(fam, refs, limit) {
@@ -739,37 +756,82 @@ export async function renderTypeBar(q, cur) {
 // القسم اللي نتائجه أقل من ٥ يظهر اللي عنده بس، والدورة تكمّل من القسم اللي بعده.
 // زر «المزيد» يضيف ٢٠ كارتاً كل مرة بنفس تسلسل البلوكات.
 const ML_ORDER = ['books', 'theses', 'articles', 'magazines', 'patents'];
-const ML = { q: '', gen: 0, items: { books: [], theses: [], articles: [], magazines: [], patents: [] }, filter: 'all', shown: 25, rows: null, src: {}, seen: new Set(), done: {}, proven: {}, reloaders: {}, busy: false, thesQ: '', waiting: null, retryTimer: null, ensureQueued: false };
+const ML = { q: '', gen: 0, items: { books: [], theses: [], articles: [], magazines: [], patents: [] }, filter: 'all', shown: 25, rows: null, src: {}, seen: new Set(), done: {}, proven: {}, layerCounts: {}, provenLayer: {}, reloaders: {}, busy: false, thesQ: '', waiting: null, waitingLayer: null, retryTimer: null, ensureQueued: false };
 const ML_LABEL = { books: 'كتاب', theses: 'رسالة', articles: 'مقالة', magazines: 'مجلة', patents: 'براءة' };
 const ML_TITLE = { books: 'الكتب والمخطوطات', theses: 'الرسائل العلمية', articles: 'المقالات العلمية', magazines: 'المجلات العلمية', patents: 'براءات الاختراع' };
 const mlEsc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const mlSleep = ms => new Promise(r => setTimeout(r, ms));
 
-// بناء تسلسل البلوكات من الأعداد المعلنة لكل قسم، مهما اختلفت بين كلمات البحث.
-// قسم عدده المعلن أكبر مما وصل من كروته ولم يثبت استنفاده (done) يحجز بلوكه:
-// البناء يقف عنده ولا يتجاوزه لقسم بعده، فلا يملأ مكانه قسم آخر أبدًا.
-// الاستنفاد المثبت فقط (done: جُرّبت كل مراجع المصدر) يسمح للدورة أن تكمل بعده.
-function mlBuildRows(use, items, proven, cnt) {
+// بناء السرد بطبقات عالمية قبل ترتيب الأقسام (أمر أسامة ٢٧ ديسمبر):
+// طبقة العنوان الأساسي في كل الأقسام أولًا، ثم طبقة العنوان الفرعي/المؤلف،
+// ثم الباقي؛ وداخل كل طبقة بلوكات الخمسات كتب→رسائل→مقالات→مجلات→براءات.
+// قسم طبقتُه الحالية لسه ما حُسمت (عددها أكبر مما وصل أو مجهول، ومن غير
+// استنفاد مثبت للطبقة) يحجز بلوكه: البناء يقف عنده ولا يعرض قسمًا بعده
+// ولا طبقة أدنى، مهما اختلفت الأعداد بين كلمات البحث.
+function mlBuildRows(use, items, proven, cnt, layerCounts, provenLayer) {
   const rows = [];
-  const idx = use.map(() => 0);
-  let waiting = null;
-  let stop = false;
-  while (!stop) {
-    let progressed = false;
-    for (let i = 0; i < use.length && !stop; i++) {
-      const k = use[i];
-      let took = 0;
-      for (let n = 0; n < 5; n++) {
-        const r = items[k][idx[i]];
-        if (!r) break;
-        rows.push(r); idx[i]++; took++; progressed = true;
-      }
-      if (took < 5 && !proven[k] && (cnt[k] === null || cnt[k] > idx[i])) { waiting = k; stop = true; }
-    }
-    if (!progressed) break;
+  const buckets = {};
+  for (const k of use) {
+    buckets[k] = [[], [], []];
+    for (const it of items[k] || []) buckets[k][(it.layer === 0 || it.layer === 1) ? it.layer : 2].push(it);
   }
-  return { rows, waiting };
+  const idx = {};
+  use.forEach(k => { idx[k] = [0, 0, 0]; });
+  let waiting = null, waitingLayer = null, stop = false;
+  for (let layer = 0; layer < 3 && !stop; layer++) {
+    while (!stop) {
+      let progressed = false;
+      for (let i = 0; i < use.length && !stop; i++) {
+        const k = use[i];
+        let took = 0;
+        for (let n = 0; n < 5; n++) {
+          const r = buckets[k][layer][idx[k][layer]];
+          if (!r) break;
+          rows.push(r); idx[k][layer]++; took++; progressed = true;
+        }
+        if (took < 5) {
+          const known = layerCounts && layerCounts[k] ? layerCounts[k][layer] : null;
+          const provenL = !!(proven[k] || (provenLayer && provenLayer[k] && provenLayer[k][layer]));
+          const mayHaveMore = known === null || known === undefined
+            ? (cnt[k] === null || cnt[k] === undefined || cnt[k] > 0)
+            : known > idx[k][layer];
+          if (!provenL && mayHaveMore) { waiting = k; waitingLayer = layer; stop = true; }
+        }
+      }
+      if (!progressed) break;
+    }
+  }
+  return { rows, waiting, waitingLayer };
+}
+
+// عدد الكروت المطلوب تحميلها من كل قسم لملء المعروض الحالي، بمحاكاة
+// الطبقات والبلوكات على أعداد الطبقات المعلنة من الفهرس. عدد طبقة مجهول
+// يوقف المحاكاة عند بلوكه (نطلب خمسة لملئه) ولا نتجاوزه لطبقة أدنى.
+function mlDesiredCounts(use, layerCounts, cnt, target) {
+  const desired = {};
+  use.forEach(k => { desired[k] = 0; });
+  let remaining = target;
+  for (let layer = 0; layer < 3 && remaining > 0; layer++) {
+    const alloc = {};
+    use.forEach(k => { alloc[k] = 0; });
+    while (remaining > 0) {
+      let progressed = false;
+      for (const k of use) {
+        if (remaining <= 0) break;
+        const known = layerCounts && layerCounts[k] ? layerCounts[k][layer] : null;
+        if (known === null || known === undefined) {
+          if (cnt[k] === 0) continue;
+          desired[k] += Math.min(5, remaining);
+          return desired;
+        }
+        const take = Math.min(5, Math.max(0, known - alloc[k]), remaining);
+        if (take > 0) { desired[k] += take; alloc[k] += take; remaining -= take; progressed = true; }
+      }
+      if (!progressed) break;
+    }
+  }
+  return desired;
 }
 
 // ملحوظة «جارٍ تحميل…» للمعروض الحالي فقط: لو البلوك المطلوب اكتمل على
@@ -778,16 +840,17 @@ function mlBuildRows(use, items, proven, cnt) {
 function mlWaitingNote(builtWaiting, displayedCount, target) {
   return displayedCount >= target ? null : builtWaiting;
 }
-function mlDisplayState(use, items, proven, cnt, target) {
-  const built = mlBuildRows(use, items, proven, cnt);
+function mlDisplayState(use, items, proven, cnt, target, layerCounts, provenLayer) {
+  const built = mlBuildRows(use, items, proven, cnt, layerCounts, provenLayer);
   const shownRows = built.rows.slice(0, target);
-  return { rows: built.rows, shownRows, builtWaiting: built.waiting, waiting: mlWaitingNote(built.waiting, shownRows.length, target) };
+  const waiting = mlWaitingNote(built.waiting, shownRows.length, target);
+  return { rows: built.rows, shownRows, builtWaiting: built.waiting, waiting, waitingLayer: waiting ? built.waitingLayer : null };
 }
 function mlCurrentDisplay() {
   const cnt = mlCounts();
   const keys = ML_ORDER.filter(k => cnt[k] === null || cnt[k] > 0);
   const use = ML.filter === 'all' ? keys : keys.filter(k => k === ML.filter);
-  return { cnt, keys, use, state: mlDisplayState(use, ML.items, ML.proven, cnt, ML.shown) };
+  return { cnt, keys, use, state: mlDisplayState(use, ML.items, ML.proven, cnt, ML.shown, ML.layerCounts, ML.provenLayer) };
 }
 
 function mlCounts() {
@@ -799,7 +862,17 @@ function mlCounts() {
   }
   return c;
 }
-function mlProve(k) { ML.done[k] = true; ML.proven[k] = true; }
+function mlProve(k) { ML.done[k] = true; ML.proven[k] = true; ML.provenLayer[k] = [true, true, true]; }
+function mlLayerBounds(counts) {
+  let at = 0;
+  return (counts || [0, 0, 0]).map(n => (at += n || 0));
+}
+function mlSetLayerCounts(k, counts) {
+  if (!Array.isArray(counts)) return;
+  ML.layerCounts[k] = [counts[0] || 0, counts[1] || 0, counts[2] || 0];
+  ML.provenLayer[k] = ML.provenLayer[k] || [false, false, false];
+  ML.layerCounts[k].forEach((n, layer) => { if (!n) ML.provenLayer[k][layer] = true; });
+}
 
 function mlKey(it) {
   const r = it.r || [];
@@ -830,7 +903,7 @@ async function mlLoadChunk(k, want, gen) {
     const part = (src.hits || []).slice(src.pos, src.pos + Math.max(need, 25));
     src.pos += part.length;
     if (src.pos >= (src.hits || []).length) mlProve(k);
-    return mlAppend(k, part.map(x => ({ k: 'magazines', r: x })));
+    return mlAppend(k, part.map(x => ({ k: 'magazines', r: x, layer: 0 })));
   }
   if (k === 'theses') {
     if (!window.__thesFetch) return 0; // لسه ما وصلش: انتظار وإعادة، مش انتهاء
@@ -841,6 +914,15 @@ async function mlLoadChunk(k, want, gen) {
       if (gen !== undefined && gen !== ML.gen) return added;
       src.pos = got.next;
       if (got.rows.length) added += mlAppend(k, await enrichTheses(got.rows, toks, 1000));
+      if (got.layerCounts) mlSetLayerCounts(k, got.layerCounts);
+      if (ML.layerCounts[k]) {
+        const bounds = mlLayerBounds(ML.layerCounts[k]);
+        ML.provenLayer[k] = ML.provenLayer[k] || [false, false, false];
+        bounds.forEach((bound, layer) => {
+          const have = ML.items[k].filter(it => it.layer === layer).length;
+          if (src.pos >= bound && have >= ML.layerCounts[k][layer]) ML.provenLayer[k][layer] = true;
+        });
+      }
       if (src.pos >= got.total) {
         const cnt = mlCounts()[k];
         // الاستنفاد المثبت: وصلنا لآخر المصدر وعدد الكروت غطّى المعلن/الكلي.
@@ -862,7 +944,8 @@ async function mlLoadChunk(k, want, gen) {
   let deadBatches = 0;
   while (added < need && !ML.proven[k]) {
     if (gen !== undefined && gen !== ML.gen) return added;
-    const refs = (src.refs || []).slice(src.pos, src.pos + 12);
+    const entries = (src.refs || []).slice(src.pos, src.pos + 12);
+    const refs = entries.map(e => e.ref);
     if (!refs.length) {
       const cnt0 = mlCounts()[k];
       // مراجع فاضية وعدد معلن/مجهول أكبر: تعداد ناقص، مش استنفاد مثبت.
@@ -889,6 +972,7 @@ async function mlLoadChunk(k, want, gen) {
     src.pos += refs.length;
     src.failedRefs = src.failedRefs || new Set();
     refs.forEach((ref, i) => { if (recs[i]) src.failedRefs.delete(ref); else src.failedRefs.add(ref); });
+    const foundEntries = entries.filter((e, i) => recs[i]);
     const found = recs.filter(Boolean);
     if (!found.length) {
       // دفعة ميتة كاملة: ممكن شبكة واقعة. بعد ٣ دفعات نرجع ونعيد المحاولة
@@ -898,13 +982,30 @@ async function mlLoadChunk(k, want, gen) {
     }
     deadBatches = 0;
     const en = await enrich(k, found, toks, 1000);
+    en.items.forEach((it, i) => { it.layer = foundEntries[i] ? foundEntries[i].layer : 2; });
     added += mlAppend(k, en.items);
+    if (src.layerBounds) {
+      ML.provenLayer[k] = ML.provenLayer[k] || [false, false, false];
+      src.layerBounds.forEach((bound, layer) => {
+        const failedInLayer = [...(src.failedRefs || [])].some(ref => {
+          const e = (src.refs || []).find(x => x.ref === ref);
+          return e && e.layer === layer;
+        });
+        if (src.pos >= bound && !failedInLayer) ML.provenLayer[k][layer] = true;
+      });
+    }
     if (src.pos >= (src.refs || []).length) {
       const cnt = mlCounts()[k];
       // مثبت فقط لو كل مرجع اتحلّ لسجل (التكرار/التجميع ساعتها حساب مغلق)
       // أو الكروت غطّت العدد المعلن. مراجع فاشلة = إعادة لاحقة وحجز ثابت.
       if (!src.failedRefs.size || (cnt !== null && ML.items[k].length >= cnt)) mlProve(k);
-      else { src.refs = [...src.failedRefs]; src.pos = 0; src.failedRefs = new Set(); break; }
+      else {
+        const failed = new Set(src.failedRefs);
+        src.refs = (src.refs || []).filter(e => failed.has(e.ref));
+        src.layerBounds = mlLayerBounds([0, 1, 2].map(layer => src.refs.filter(e => e.layer === layer).length));
+        ML.provenLayer[k] = [0, 1, 2].map(layer => !src.refs.some(e => e.layer === layer));
+        src.pos = 0; src.failedRefs = new Set(); break;
+      }
     }
   }
   return added;
@@ -914,8 +1015,7 @@ function mlNeedFor(k) {
   const cnt = mlCounts();
   if (ML.filter !== 'all') return cnt[k] === null ? ML.shown : Math.min(ML.shown, cnt[k] || ML.shown);
   const use = ML_ORDER.filter(x => cnt[x] === null || cnt[x] > 0);
-  const cycles = Math.max(1, Math.ceil(ML.shown / (5 * Math.max(1, use.length))));
-  return cnt[k] === null ? cycles * 5 : Math.min(cycles * 5, cnt[k] || cycles * 5);
+  return mlDesiredCounts(use, ML.layerCounts, cnt, ML.shown)[k] || 0;
 }
 
 function mlScheduleRetry(gen) {
@@ -948,14 +1048,20 @@ async function mlEnsure() {
         try { await ML.reloaders[k](); } catch (e) { /* إعادة لاحقة */ }
         if (gen !== ML.gen) return;
       }
-      for (let i = 0; i < 6 && ML.items[k].length < need && !ML.proven[k]; i++) {
+      const display0 = mlCurrentDisplay().state;
+      const waitingHere = display0.waiting === k;
+      for (let i = 0; i < 6 && !ML.proven[k] && (ML.items[k].length < need || waitingHere); i++) {
         if (gen !== ML.gen) return;
         const before = ML.items[k].length;
-        try { await mlLoadChunk(k, need - ML.items[k].length, gen); }
+        const beforePos = ML.src[k] ? ML.src[k].pos : 0;
+        try { await mlLoadChunk(k, Math.max(5, need - ML.items[k].length), gen); }
         catch (e) { /* فشل تحميل مش استنفاد: إعادة لاحقة والحجز ثابت */ break; }
-        if (ML.items[k].length === before) break;
+        if (ML.items[k].length === before && (!ML.src[k] || ML.src[k].pos === beforePos)) break;
+        if (!waitingHere) continue;
+        const now = mlCurrentDisplay().state;
+        if (now.waiting !== k) break;
       }
-      if (ML.items[k].length >= need || ML.proven[k]) {
+      if ((ML.items[k].length >= need && mlCurrentDisplay().state.waiting !== k) || ML.proven[k]) {
         ML.failed = (ML.failed || []).filter(x => x !== k);
       } else {
         short = true;
@@ -993,10 +1099,11 @@ function mlPaint() {
     host.insertAdjacentElement('afterend', list);
   }
   const use = ML.filter === 'all' ? keys : keys.filter(k => k === ML.filter);
-  const display = mlDisplayState(use, ML.items, ML.proven, cnt, ML.shown);
+  const display = mlDisplayState(use, ML.items, ML.proven, cnt, ML.shown, ML.layerCounts, ML.provenLayer);
   const rows = display.rows;
   const shown = display.shownRows;
   ML.waiting = display.waiting;
+  ML.waitingLayer = display.waitingLayer;
   const toks = [...new Set(tokenize(ML.q))].filter(Boolean);
   const cardOf = it => {
     const r = it && it.r;
@@ -1011,6 +1118,7 @@ function mlPaint() {
   };
   const shownHtml = shown.map(cardOf).filter(Boolean);
   ML.waiting = mlWaitingNote(display.builtWaiting, shownHtml.length, ML.shown);
+  if (!ML.waiting) ML.waitingLayer = null;
   // فيه نتائج في السرد الموحّد → نشيل رسالة «لا توجد نتائج» اللي ممكن تكون جاية من مسار الرسائل
   const rc = document.getElementById('res-count');
   // أقسام اتأخرت أو فشلت: سطر واضح + عرض اللي وصل — «جارٍ…» ممنوع يفضل للأبد
@@ -1055,11 +1163,19 @@ document.addEventListener('thes-list', async () => {
   ML.found = Object.assign(ML.found || {}, { theses: t.total });
   ML.rows = ML.rows || {};
   ML.rows.theses = Math.max(ML.rows.theses || 0, t.total || 0, ML.items.theses.length);
+  if (t.layerCounts) mlSetLayerCounts('theses', t.layerCounts);
   if (ML.thesQ === ML.q && ML.items.theses.length) { mlPaint(); mlEnsure(); return; }
   ML.thesQ = ML.q;
   const toks = [...new Set(tokenize(ML.q))].filter(Boolean);
   mlAppend('theses', await enrichTheses(t.rows, toks, 1000));
-  ML.src.theses = ML.src.theses || { pos: 20 };
+  ML.src.theses = ML.src.theses || { pos: (t.rows || []).length };
+  if (ML.layerCounts.theses) {
+    const bounds = mlLayerBounds(ML.layerCounts.theses);
+    ML.provenLayer.theses = ML.provenLayer.theses || [false, false, false];
+    bounds.forEach((bound, layer) => {
+      if (ML.src.theses.pos >= bound && ML.items.theses.filter(it => it.layer === layer).length >= ML.layerCounts.theses[layer]) ML.provenLayer.theses[layer] = true;
+    });
+  }
   ML.rows = ML.rows || {};
   ML.rows.theses = Math.max(ML.rows.theses || 0, t.total || 0, ML.items.theses.length);
   if (ML.items.theses.length >= ML.rows.theses) mlProve('theses');
@@ -1086,7 +1202,7 @@ export async function loadMergedHome(q, rows) {
   const tb0 = document.getElementById('typebar'); if (tb0) tb0.innerHTML = '';
   ML.gen++; const gen = ML.gen;
   if (ML.retryTimer) { clearTimeout(ML.retryTimer); ML.retryTimer = null; }
-  ML.items = { books: [], theses: [], articles: [], magazines: [], patents: [] }; ML.src = {}; ML.seen = new Set(); ML.done = {}; ML.proven = {}; ML.reloaders = {}; ML.busy = false; ML.thesQ = ''; ML.waiting = null; ML.ensureQueued = false;
+  ML.items = { books: [], theses: [], articles: [], magazines: [], patents: [] }; ML.src = {}; ML.seen = new Set(); ML.done = {}; ML.proven = {}; ML.layerCounts = {}; ML.provenLayer = {}; ML.reloaders = {}; ML.busy = false; ML.thesQ = ''; ML.waiting = null; ML.waitingLayer = null; ML.ensureQueued = false;
   const cnt = {}; rows.forEach(r => { cnt[r.key] = r.n; });
   const cntOrNull = k => cnt[k] === null ? null : (cnt[k] || 0);
   ML.rows = { books: cntOrNull('books'), theses: cntOrNull('theses'), articles: cntOrNull('articles'), magazines: cntOrNull('magazines'), patents: cntOrNull('patents') };
@@ -1103,10 +1219,12 @@ export async function loadMergedHome(q, rows) {
     for (let attempt = 0; attempt < 3; attempt++) {
       if (gen !== ML.gen) return;
       try {
-        const refs = await refsArr(f.base, toks, await splitFor(f.splitUrl));
+        const refs = await refsClassified(f.base, toks, await splitFor(f.splitUrl));
         if (gen !== ML.gen) return;
         if (refs.length) {
-          ML.src[f.key] = { f: f, refs: refs, pos: 0, failedRefs: new Set() };
+          const layerCounts = [0, 1, 2].map(layer => refs.filter(e => e.layer === layer).length);
+          mlSetLayerCounts(f.key, layerCounts);
+          ML.src[f.key] = { f: f, refs: refs, pos: 0, failedRefs: new Set(), layerBounds: mlLayerBounds(layerCounts) };
           // مقالات/براءات: العدد المعلن = عدد المراجع نفسه؛ لو العدّ كان مجهولًا
           // أو أقل من المراجع، المراجع تصحّحه فورًا فالقسم ما يختفيش من السرد.
           if (f.key !== 'books') ML.rows[f.key] = Math.max(ML.rows[f.key] || 0, refs.length);
@@ -1115,7 +1233,7 @@ export async function loadMergedHome(q, rows) {
             ML.failed = ML.failed.filter(x => x !== f.key);
             return;
           }
-        } else if (ML.rows[f.key] === 0) { mlProve(f.key); return; }
+        } else if (ML.rows[f.key] === 0) { mlSetLayerCounts(f.key, [0, 0, 0]); mlProve(f.key); return; }
         // العدد المعلن أكبر من صفر والمراجع ما وصلتش: فشل تحميل، مش صفر
       } catch (e) { /* إعادة تحت */ }
       if (attempt < 2) await mlSleep(1500);
@@ -1137,14 +1255,15 @@ export async function loadMergedHome(q, rows) {
         if (gen !== ML.gen) return;
         if (hits.length) {
           ML.rows.magazines = Math.max(ML.rows.magazines || 0, hits.length);
+          mlSetLayerCounts('magazines', [hits.length, 0, 0]);
           ML.src.magazines = { hits: hits, pos: 0 };
-          mlAppend('magazines', hits.slice(0, 25).map(x => ({ k: 'magazines', r: x })));
+          mlAppend('magazines', hits.slice(0, 25).map(x => ({ k: 'magazines', r: x, layer: 0 })));
           ML.src.magazines.pos = Math.min(25, hits.length);
           if (ML.src.magazines.pos >= hits.length) mlProve('magazines');
           ML.failed = ML.failed.filter(x => x !== 'magazines');
           return;
         }
-        if (ML.rows.magazines === 0) { mlProve('magazines'); return; }
+        if (ML.rows.magazines === 0) { mlSetLayerCounts('magazines', [0, 0, 0]); mlProve('magazines'); return; }
       } catch (e) { /* إعادة تحت */ }
       if (attempt < 2) await mlSleep(1500);
     }
@@ -1166,7 +1285,15 @@ export async function loadMergedHome(q, rows) {
           mlAppend('theses', await enrichTheses(t.rows, toks, 1000));
         }
         ML.src.theses = ML.src.theses || { pos: (t.rows || []).length };
+        if (t.layerCounts) mlSetLayerCounts('theses', t.layerCounts);
         ML.rows.theses = Math.max(ML.rows.theses || 0, t.total || 0, ML.items.theses.length);
+        if (ML.layerCounts.theses) {
+          const bounds = mlLayerBounds(ML.layerCounts.theses);
+          ML.provenLayer.theses = ML.provenLayer.theses || [false, false, false];
+          bounds.forEach((bound, layer) => {
+            if (ML.src.theses.pos >= bound && ML.items.theses.filter(it => it.layer === layer).length >= ML.layerCounts.theses[layer]) ML.provenLayer.theses[layer] = true;
+          });
+        }
         if (ML.items.theses.length >= ML.rows.theses) mlProve('theses');
         ML.failed = ML.failed.filter(x => x !== 'theses');
         return;
