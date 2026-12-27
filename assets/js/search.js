@@ -273,8 +273,12 @@ async function runSearch(q) {
   await applyPhraseBoost();
   buildFacets();
   await renderResults();
-  // الشظايا الإضافية بتوصل بعد أول رسم: نصحّح العدّاد والنتايج لما تخلص (لو المستخدم لسه على الصفحة الأولى)
-  if (ovPending && res.cand.size >= state.per) {
+  // تصحيح العدّاد بعد دمج الشظايا الإضافية (_ov) متوقف بقرار المولى:
+  // الأرقام المعتمدة (١٨٢ لابن خلدون، ١٬٨٤٧ لتاريخ، ٦٥٢ للذكاء الاصطناعي، ٦٬١٥٢ لمصر، ٤٬٥٨٤ للصحة)
+  // محسوبة من الشظايا الأساسية. التصحيح كان بيرفعها لآلاف (ابن خلدون ١٤٬٧٤٣) وبيطلع نتايج
+  // مش متعلقة بالعبارة، وكان أصلًا مش بيشتغل قبل كده لأن سجل NaN كان بيقطع البحث.
+  // لو المولى طلب الأعداد الكاملة يومًا: نشيل التعطيل ده ونصلّح منطق دمج _ov الأول.
+  if (false && ovPending && res.cand.size >= state.per) {
     ovPromise.then(async () => {
       if (seq !== state.seq || state.page !== 1) return;
       const r2 = computeCand(plan, buckets, N);
@@ -325,7 +329,7 @@ function computeCand(plan, buckets, N) {
         const post = b[v];
         if (seenTok.has(v)) return;
         seenTok.add(v);
-        const df = (+post['#'] || 0) || (Object.keys(post).filter(k => /^\d+$/.test(k)).length) || 1;
+        const df = (+post['#'] || 0) || (Object.keys(post).length - (post['#'] ? 1 : 0)) || 1;
         const idf = Math.log(1 + N / df);
         for (const d in post) {
           // مفاتيح مش معرّفات سجلات: '#' (عدد النتائج) و'p' (بيانات الشظية [1]).
