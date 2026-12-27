@@ -28,6 +28,8 @@ fi
 # أرقام الجامعات من stats.json + فحص يرفض أي رقم مخالف
 # فحص تغطية الكروت: كل معرّف في idx لازم يكون له كارت
 python3 build/check-cards-coverage.py || echo "FAIL: فجوة بين idx والكروت"
+# شظايا الكلمات الشائعة: أي جزء _ov مذكور وناقص = العدّادات بترجع للسقف ٢٠٠ على الموقع
+node build/check-ov-parts.mjs
 python3 build/fix-uni-numbers.py
 python3 build/check-uni-numbers.py
 python3 build/inject-rec-link.py
