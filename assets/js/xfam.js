@@ -938,7 +938,17 @@ function mlKey(it) {
 }
 function mlAppend(k, items) {
   let added = 0;
+  const toks = [...new Set(tokenize(ML.q))].filter(Boolean);
   for (const it of items || []) {
+    // حارس مركزي عند بوابة السرد: لا يدخل كارت مقالة/كتاب/براءة/مجلة
+    // إلا بمطابقة حقيقية في حقل مفهرس، مهما كان المسار اللي جابه
+    // (مرجع منزاح، حصاد، أو حالة قديمة). الرسائل وحدها قد تطابق في
+    // ملخص/سجل كامل خارج الكارت، فتحققها في enrichTheses.
+    if (k !== 'theses' && toks.length) {
+      const layer = verifiedLayer(k, it.r, toks);
+      if (layer < 0) continue;
+      it.layer = layer;
+    }
     const key = mlKey(it);
     if (ML.seen.has(key)) continue;
     ML.seen.add(key); ML.items[k].push(it); added++;
@@ -1181,6 +1191,21 @@ function mlPaint() {
   const nf = n => Number(n).toLocaleString('en-US');
   const host = document.getElementById('typebar');
   if (!host || !ML.q) return;
+  // حارس أخير قبل الرسم نفسه: أي كارت غير رسالة بلا مطابقة حقيقية
+  // في عنوانه/مؤلفه/حقله المفهرس يُحذف ولا يُرسم، حتى لو دخل الحالة
+  // من مسار قديم. القسم المستنفد بلا كروت حقيقية يختفي من الشريط.
+  const paintToks = [...new Set(tokenize(ML.q))].filter(Boolean);
+  if (paintToks.length) {
+    for (const k of ML_ORDER) {
+      if (k === 'theses') continue;
+      ML.items[k] = ML.items[k].filter(it => {
+        const layer = verifiedLayer(k, it.r, paintToks);
+        if (layer < 0) return false;
+        it.layer = layer; return true;
+      });
+      if (ML.proven[k] && !ML.items[k].length && ML.rows) ML.rows[k] = 0;
+    }
+  }
   const cnt = mlCounts();
   const keys = ML_ORDER.filter(k => cnt[k] === null || cnt[k] > 0);
   const total = keys.reduce((n, k) => n + (cnt[k] || 0), 0);
