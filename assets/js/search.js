@@ -1,9 +1,9 @@
-import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=7b4127599e';
-import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=7b4127599e';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=20261227blocks5more20';
-import { thesisCard } from './rcard.js?v=7b4127599e';
+import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=550bc18e9d';
+import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=550bc18e9d';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=550bc18e9d';
+import { thesisCard } from './rcard.js?v=550bc18e9d';
 
-window.__SEARCH_BUILD = 'ov-progress-7';
+window.__SEARCH_BUILD = 'ov-progress-8-mergeq';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cache = new Map();
@@ -539,8 +539,10 @@ function paintShown() {
   const rc = document.getElementById('res-count');
   if (rc && document.body.classList.contains('home')) {
     const mt = window.__mergedTotal;
-    if (mt && mt.q === state.q.trim() && mt.total) {
-      rc.innerHTML = '<b>' + mt.total.toLocaleString('en-US') + '</b> نتيجة في جميع الأقسام لـ <span class="q">«' + esc(mt.q) + '»</span>';
+    if (mt && mt.q === state.q.trim() && (mt.total || mt.done)) {
+      // done: البحث الموحّد خلص (حتى لو صفر أو فيه أقسام فشلت) — بنكتب نتيجته زي ما هي
+      if (mt.html) { rc.innerHTML = mt.html; return; }
+      rc.innerHTML = '<b>' + (mt.total || 0).toLocaleString('en-US') + '</b> نتيجة في جميع الأقسام لـ <span class="q">«' + esc(mt.q) + '»</span>';
       return;
     }
     if (state.q.trim()) { rc.innerHTML = 'جارٍ البحث في جميع الأقسام عن <span class="q">«' + esc(state.q.trim()) + '»</span>…'; return; }

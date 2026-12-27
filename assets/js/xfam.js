@@ -1,7 +1,7 @@
 // عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
-import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=7b4127599e';
+import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=550bc18e9d';
 import { loadJSON } from './gz.js';
-import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=7b4127599e';
+import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=550bc18e9d';
 import { abstractOf } from './artdata.js';
 
 const FAM = [
@@ -766,9 +766,17 @@ function mlPaint() {
     return '';
   };
   // فيه نتائج في السرد الموحّد → نشيل رسالة «لا توجد نتائج» اللي ممكن تكون جاية من مسار الرسائل
-  window.__mergedTotal = { q: ML.q, total: total };
   const rc = document.getElementById('res-count');
-  if (rc && total) rc.innerHTML = '<b>' + nf(total) + '</b> نتيجة في جميع الأقسام لـ <span class="q">«' + mlEsc(ML.q) + '»</span>';
+  // أقسام اتأخرت أو فشلت: سطر واضح + عرض اللي وصل — «جارٍ…» ممنوع يفضل للأبد
+  const failNote = (ML.failed && ML.failed.length)
+    ? ' — تعذّر تحميل ' + ML.failed.map(k => ML_TITLE[k]).join('، ') + '، والنتائج المعروضة من باقي الأقسام'
+    : '';
+  if (rc) {
+    if (total) rc.innerHTML = '<b>' + nf(total) + '</b> نتيجة في جميع الأقسام لـ <span class="q">«' + mlEsc(ML.q) + '»</span>' + failNote;
+    else if (failNote) rc.innerHTML = 'تعذّر تحميل نتائج بعض الأقسام' + failNote + ' — <a href="">إعادة المحاولة</a>';
+    else rc.innerHTML = 'لا نتائج في جميع الأقسام لـ <span class="q">«' + mlEsc(ML.q) + '»</span>';
+  }
+  window.__mergedTotal = { q: ML.q, total: total, done: true, html: rc ? rc.innerHTML : '' };
   if (shown.length) {
     // السرد الموحّد هو النتائج الرئيسية: نخفي قائمة الرسائل المنفصلة وفلاترها عشان مفيش ازدواج.
     ['res-list', 'filters', 'res-pager', 'res-more'].forEach(id => {
@@ -815,25 +823,44 @@ export async function loadMergedHome(q, rows) {
   ML.rows = { books: cnt.books || 0, theses: cnt.theses || 0, articles: cnt.articles || 0, magazines: cnt.magazines || 0, patents: cnt.patents || 0 };
   ML.found = { books: cnt.books || 0, theses: cnt.theses || 0, articles: cnt.articles || 0, magazines: cnt.magazines || 0, patents: cnt.patents || 0 };
   const toks = [...new Set(tokenize(query))].filter(Boolean);
-  await Promise.all(GROUPS.map(async f => {
-    try {
+  // كل عائلة ليها مهلة مستقلة (١٥ ث): عائلة بطيئة ما توقفش الباقي، ومفيش قطع كلي للبحث
+  ML.failed = [];
+  const FAMILY_MS = 15000;
+  const withCap = p => new Promise(res => {
+    let done = false;
+    const tm = setTimeout(() => { if (!done) { done = true; res('__timeout__'); } }, FAMILY_MS);
+    p.then(v => { if (!done) { done = true; clearTimeout(tm); res(v); } },
+           () => { if (!done) { done = true; clearTimeout(tm); res('__error__'); } });
+  });
+  const loadGroup = async f => {
+    const r = await withCap((async () => {
       const refs = await refsArr(f.base, toks, await splitFor(f.splitUrl));
       const recs = await titlesFor(f, refs, 24);
-      const res = await enrich(f.key, recs, toks, 24);
-      ML.items[f.key] = res.items;
-      // الرقم المعروض جنب العائلة = العدد الكلي من الفهرس (cnt)، مش عدد الكروت المحمّلة
-      if (ML.rows[f.key] == null) ML.rows[f.key] = res.items.length;
-    } catch (e) { console.warn('[alfihrist] family load failed', f.key, e); }
-  }).concat((async () => {
-    try {
-      const hits = await magazineHits(toks, 24);
-      ML.items.magazines = hits.map(r => ({ k: 'magazines', r: r }));
-    } catch (e) { console.warn('[alfihrist] family load failed', 'magazines', e); }
-  })()));
+      return await enrich(f.key, recs, toks, 24);
+    })());
+    if (r === '__timeout__' || r === '__error__') { ML.failed.push(f.key); return; }
+    ML.items[f.key] = r.items;
+    // الرقم المعروض جنب العائلة = العدد الكلي من الفهرس (cnt)، مش عدد الكروت المحمّلة
+    if (ML.rows[f.key] == null) ML.rows[f.key] = r.items.length;
+  };
+  // رسم تدريجي: أول ما عائلة توصل بنرسم — الزائر يشوف نتايج في ثواني بدل شاشة واقفة
+  const paintProgress = () => { try { mlPaint(); } catch (e) {} };
+  const watchdog = setTimeout(paintProgress, 4000);
+  await Promise.all(
+    GROUPS.map(f => loadGroup(f).then(paintProgress, () => { ML.failed.push(f.key); paintProgress(); }))
+      .concat([(async () => {
+        const r = await withCap(magazineHits(toks, 24).then(hits => hits.map(x => ({ k: 'magazines', r: x }))));
+        if (r === '__timeout__' || r === '__error__') ML.failed.push('magazines');
+        else ML.items.magazines = r;
+      })().then(paintProgress, () => { ML.failed.push('magazines'); paintProgress(); })])
+  );
+  clearTimeout(watchdog);
   const t = window.__thesList;
   if (t && t.q === ML.q) {
-    ML.items.theses = await enrichTheses(t.rows, toks, 24);
-    if (ML.rows.theses == null) ML.rows.theses = ML.items.theses.length;
+    try {
+      ML.items.theses = await enrichTheses(t.rows, toks, 24);
+      if (ML.rows.theses == null) ML.rows.theses = ML.items.theses.length;
+    } catch (e) { ML.failed.push('theses'); }
   }
   ML.loading = 0;
   mlPaint();
