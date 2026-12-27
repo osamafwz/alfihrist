@@ -700,7 +700,11 @@ export async function renderTypeBar(q, cur) {
     // البحث بيحطهم جوه عمود الـhero الضيق فالكروت تصغر (~300px) رغم قاعدة الـ594px.
     const wrap = document.getElementById('search-results-wrap');
     const fc = document.getElementById('fam-cards');
-    if (wrap) { if (bar.nextElementSibling !== wrap) wrap.insertAdjacentElement('beforebegin', bar); }
+    const hero = document.querySelector('.hero');
+    // الشريط لازم يكون ابن body بعد الـhero مباشرة: لو اتحط قبل wrap وهو جوه عمود
+    // الـhero (أو wrap نفسه اتنقل هناك) الكروت بتنحصر في ~300px مهما كانت قاعدة العرض.
+    if (hero && hero.parentElement === document.body) { if (bar.previousElementSibling !== hero) hero.insertAdjacentElement('afterend', bar); }
+    else if (wrap) { if (bar.nextElementSibling !== wrap) wrap.insertAdjacentElement('beforebegin', bar); }
     else if (fc) { if (bar.nextElementSibling !== fc) fc.insertAdjacentElement('beforebegin', bar); }
     else if (!bar.isConnected) {
       const a = searchAnchor();
