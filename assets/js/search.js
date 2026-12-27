@@ -325,10 +325,12 @@ function computeCand(plan, buckets, N) {
         const post = b[v];
         if (seenTok.has(v)) return;
         seenTok.add(v);
-        const df = (+post['#'] || 0) || (Object.keys(post).length - (post['#'] ? 1 : 0)) || 1;
+        const df = (+post['#'] || 0) || (Object.keys(post).filter(k => /^\d+$/.test(k)).length) || 1;
         const idf = Math.log(1 + N / df);
         for (const d in post) {
-          if (d === '#') continue;
+          // مفاتيح مش معرّفات سجلات: '#' (عدد النتائج) و'p' (بيانات الشظية [1]).
+          // 'p' كان بيتحسب سجل فبيطلب كارت NaN.json ويضيّع كارت من العشرين.
+          if (d === '#' || !/^\d+$/.test(d)) continue;
           const m = post[d];
           const s = idf * maskWeight(m);
           if (s > (hits.get(d) || 0)) hits.set(d, s);
