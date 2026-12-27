@@ -26,6 +26,8 @@ if [ -d data/books/meta ]; then
 fi
 
 # أرقام الجامعات من stats.json + فحص يرفض أي رقم مخالف
+# فحص تغطية الكروت: كل معرّف في idx لازم يكون له كارت
+python3 build/check-cards-coverage.py || echo "FAIL: فجوة بين idx والكروت"
 python3 build/fix-uni-numbers.py
 python3 build/check-uni-numbers.py
 python3 build/inject-rec-link.py
