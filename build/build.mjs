@@ -636,8 +636,8 @@ const TP_SCRIPT = `(function(){
   // (مش gz.js) فكانت بتطلب من الرئيسي وترجع 404 → «مش قادرين نحمّل بيانات الرسالة».
   var DATA_HOST = 'https://osamafwz.github.io/alfihrist-data/';
   function movedUrl(u){
-    var norm = String(u).replace(/^(\.\.?\/)+/, '');
-    return /^(data\/(rec|books|art|patents|uni1|uni|isced)\/|search\/)/.test(norm) ? DATA_HOST + norm : u;
+    var norm = String(u).replace(/^((?:\\.\\.?\\/)+)/, '');
+    return /^(data\\/(rec|books|art|patents|uni1|uni|isced)\\/|search\\/)/.test(norm) ? DATA_HOST + norm : u;
   }
   function loadGz(url){
     url = movedUrl(url);
