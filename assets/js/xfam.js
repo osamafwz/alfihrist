@@ -9,7 +9,7 @@ const FAM = [
   { key: 'theses', url: 'theses.html', title: 'الرسائل العلمية', base: 'search/idx/', splitUrl: 'search/manifest.json', kind: 'dict', forms: ['رسالة علمية واحدة', 'رسالتان علميتان', 'رسائل علمية', 'رسالة علمية'] },
   { key: 'articles', url: 'articles.html', title: 'المقالات العلمية', base: 'data/art/ix/', splitUrl: 'data/art/ix/manifest.json', kind: 'arr', forms: ['مقال واحد', 'مقالان', 'مقالات', 'مقال'] },
   { key: 'magazines', url: 'magazines.html', title: 'المجلات العلمية', base: null, kind: 'mag', forms: ['مجلة واحدة', 'مجلتان', 'مجلات', 'مجلة'] },
-  { key: 'patents', url: 'patents.html', title: 'براءات الاختراع', base: 'data/patents/ix/', splitUrl: 'data/patents/ix/manifest.json', kind: 'arr', forms: ['براءة واحدة', 'براءتان', 'براءات', 'براءة'] },
+  { key: 'patents', url: 'patents.html', title: 'براءات الاختراع', base: 'data/patents/ix/', splitUrl: 'data/patents/manifest.json', kind: 'arr', forms: ['براءة واحدة', 'براءتان', 'براءات', 'براءة'] },
 ];
 
 let journalsP = null;
@@ -365,20 +365,18 @@ const GROUPS = [
 ];
 
 async function refsArr(base, toks, split) {
+  // نفس منطق العدّ بالضبط: اتحاد بدائل كل كلمة (ال/وال/بال + اللواحق)،
+  // عشان عدد الكروت ما يقلش عن العدد المعلن في شريط الأقسام.
   const sets = [];
   for (const t of toks) {
-    const d = await loadJSON(base + shardFile(keyFor(t, split || [])) + '.json');
-    if (!d) return [];
-    let post = d[t];
-    if (!post) { for (const k in d) { if (k.startsWith(t)) { post = d[k]; break; } } }
-    if (!post) return [];
-    sets.push(post.map(p => p[0] + ':' + p[1]));
+    const st = await postingsUnion({ base }, split || [], t, false);
+    if (!st.size) return [];
+    sets.push(st);
   }
-  sets.sort((a, b) => a.length - b.length);
-  let cur = new Set(sets[0]);
+  sets.sort((a, b) => a.size - b.size);
+  let cur = sets[0];
   for (let i = 1; i < sets.length; i++) {
-    const nx = new Set(sets[i]);
-    cur = new Set([...cur].filter(x => nx.has(x)));
+    cur = new Set([...cur].filter(x => sets[i].has(x)));
     if (!cur.size) break;
   }
   return [...cur];
@@ -432,7 +430,7 @@ export async function renderGroups(q) {
     let refs = [];
     try { refs = await refsArr(f.base, toks, await splitFor(f.splitUrl)); } catch (e) { refs = []; }
     if (!refs.length) return;
-    const rows = await titlesFor(f, refs);
+    const rows = await titlesFor(f, refs, 24);
     // قاعدة المولى (١٤ ديسمبر + ٢٧ ديسمبر): عناوين عربية فقط، وبلا ذيول لاتينية
     const ARX = /[\u0600-\u06FF]/;
     const cleanAr = v => {
@@ -448,9 +446,13 @@ export async function renderGroups(q) {
       const t = cleanAr(f.titleOf(r));
       if (!t || !ARX.test(t)) return null;
       return { r, t, sub: cleanAr(f.subOf(r)).slice(0, 80) };
-    }).filter(Boolean);
-    if (!arRows.length) return;
-    const items = arRows.map(({ r, t, sub }) => {
+    }).filter(Boolean).slice(0, 3);
+    // عنوان إنجليزي (أغلب البراءات) ما يخفيش القسم كله: نعرض العنوان الأصلي كما هو.
+    const showRows = arRows.length ? arRows : rows.filter(Boolean).slice(0, 3).map(r => ({
+      r, t: String(f.titleOf(r) || '').trim(), sub: String(f.subOf(r) || '').trim().slice(0, 80)
+    })).filter(x => x.t);
+    if (!showRows.length) return;
+    const items = showRows.map(({ r, t, sub }) => {
       const href = f.link(r);
       return '<article class="card"><div class="ctop"><h4 class="ct"><a href="' + href + '" dir="auto">' + esc(t.slice(0, 190)) + '</a></h4>'
         + '<div class="badges"><span class="b b-topic">' + esc(f.title) + '</span></div></div>'
@@ -746,7 +748,14 @@ function mlPaint() {
     return '';
   };
   // فيه نتائج في السرد الموحّد → نشيل رسالة «لا توجد نتائج» اللي ممكن تكون جاية من مسار الرسائل
+  window.__mergedTotal = { q: ML.q, total: total };
+  const rc = document.getElementById('res-count');
+  if (rc && total) rc.innerHTML = '<b>' + nf(total) + '</b> نتيجة في جميع الأقسام لـ <span class="q">«' + mlEsc(ML.q) + '»</span>';
   if (shown.length) {
+    // السرد الموحّد هو النتائج الرئيسية: نخفي قائمة الرسائل المنفصلة وفلاترها عشان مفيش ازدواج.
+    ['res-list', 'filters', 'res-pager', 'res-more'].forEach(id => {
+      const e = document.getElementById(id); if (e) e.style.display = 'none';
+    });
     clearHint();
     document.querySelectorAll('.search-hint, #xfam-hint, #fam-empty').forEach(function (e) {
       if (/لا توجد نتائج/.test(e.textContent || '')) e.remove();
@@ -779,7 +788,10 @@ export async function loadMergedHome(q, rows) {
   const query = String(q || '').trim();
   const list = document.getElementById('mlist-wrap');
   if (!query) { ML.q = ''; if (list) list.remove(); return; }
-  ML.q = query; ML.filter = 'all'; ML.shown = 24; ML.rows = {};
+  if (ML.q === query && ML.loading && Date.now() - ML.loading < 30000) return;
+  ML.loading = Date.now(); ML.q = query; ML.filter = 'all'; ML.shown = 24; ML.rows = {};
+  const stale = document.getElementById('mlist-wrap'); if (stale) stale.innerHTML = '';
+  const tb0 = document.getElementById('typebar'); if (tb0) tb0.innerHTML = '';
   ML.items = { theses: [], books: [], articles: [], patents: [] };
   ML.mags = (rows.find(r => r.key === 'magazines') || {}).n || 0;
   const cnt = {}; rows.forEach(r => { cnt[r.key] = r.n; });
@@ -801,5 +813,6 @@ export async function loadMergedHome(q, rows) {
     ML.items.theses = await enrichTheses(t.rows, toks, 24);
     if (ML.rows.theses == null) ML.rows.theses = ML.items.theses.length;
   }
+  ML.loading = 0;
   mlPaint();
 }

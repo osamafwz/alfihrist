@@ -1,6 +1,6 @@
 import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=7b4127599e';
 import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=7b4127599e';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=7b4127599e';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=20261227all';
 import { thesisCard } from './rcard.js?v=7b4127599e';
 
 window.__SEARCH_BUILD = 'ov-progress-7';
@@ -140,14 +140,17 @@ async function famLive(q) {
   // قاعدة المولى (١٦ ديسمبر): صفحة النتائج = مربع البحث + أزرار الأقسام + النتائج، من غير الكروت الكبيرة.
   // فأثناء البحث على الرئيسية: نخفي كروت العائلات وما نحسبش أي عائلات — النتائج بس.
   if (isHome && v) {
+    // بحث الرئيسية من جميع الأقسام (أمر المالك ٢٧ ديسمبر): نخفي كروت العائلات الكبيرة بس،
+    // ونكمّل لتحت عشان شريط الأقسام والسرد الموحّد يشتغلوا بعد رسم الرسائل.
     const fc = document.getElementById('fam-cards'); if (fc) { fc.hidden = true; fc.setAttribute('aria-busy', 'false'); }
-    const tb = document.getElementById('typebar'); if (tb) tb.remove();
-    const ml = document.getElementById('mlist-wrap'); if (ml) ml.remove();
     const em = document.getElementById('fam-empty'); if (em) em.remove();
-    homeSk(false);   // نطفي هياكل التحميل — من غيرها النتائج تفضل مخفية
+    homeSk(false);
     const rs = document.getElementById('results');
-    if (rs) { rs.hidden = false; rs.style.display = ''; }   // قسم النتائج يظهر دايمًا وقت البحث
-    return;
+    if (rs) { rs.hidden = false; rs.style.display = ''; }
+    // بحث جديد: نمسح سرد الاستعلام اللي فات فورًا عشان ما تظهرش أعداد قديمة
+    const ml = document.getElementById('mlist-wrap'); if (ml) ml.innerHTML = '';
+    const tb = document.getElementById('typebar'); if (tb) tb.innerHTML = '';
+    window.__mergedTotal = null;
   }
   if (isHome && !v) { const fc = document.getElementById('fam-cards'); if (fc) fc.hidden = false; }
   // حساب العائلات ممنوع يزاحم شظايا البحث: بنستنى البحث يخلص رسمه بالكامل
@@ -191,6 +194,10 @@ async function runSearch(q) {
   if (isHome && toks.length) homeSk(true);
   famLive(q);
   if (!toks.length) {
+    ['res-list', 'filters', 'res-pager', 'res-more'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = ''; });
+    const ml0 = document.getElementById('mlist-wrap'); if (ml0) ml0.remove();
+    const tb0 = document.getElementById('typebar'); if (tb0) tb0.remove();
+    window.__mergedTotal = null;
     $('#res-list').innerHTML = window.__DEFAULT_CARDS || ''; $('#res-count').textContent = ''; $('#filters').innerHTML = '';
     const pg0 = $('#res-pager'); if (pg0) pg0.innerHTML = '';
     const t0el = $('#res-title'), s0el = $('#res-sub');
@@ -288,10 +295,10 @@ async function runSearch(q) {
       document.dispatchEvent(new CustomEvent('thes-list'));
       document.dispatchEvent(new CustomEvent('thes-counts'));
       const rc0 = $('#res-count');
-      if (rc0) rc0.innerHTML = '0 نتيجة في الرسائل العلمية لـ <span class="q">«' + esc(state.q.trim()) + '»</span>';
+      if (rc0) rc0.innerHTML = 'جارٍ البحث في جميع الأقسام عن <span class="q">«' + esc(state.q.trim()) + '»</span>…';
       const rt0 = $('#res-time'); if (rt0) rt0.textContent = '';
       const rl0 = $('#res-list'); if (rl0) rl0.innerHTML = '';
-      try { await renderTypeBar(state.q, 'all'); } catch (e) {}
+      window.__searchIdle = Date.now();   // famLive هيكمل ويرسم السرد الموحّد (مصدر واحد للنداء)
       if (window.FHLOAD) window.FHLOAD.end(); else { const lb0 = $('#loadbar'); if (lb0) lb0.classList.remove('on'); }
       return;
     }
@@ -530,6 +537,14 @@ function pagerHTML(cur, total) {
 // (رسم أحدث بدأ) كان العدّاد بيفضل رقم من غير كروت. الدالة دي بتتصحّح من الواقع دايمًا.
 function paintShown() {
   const rc = document.getElementById('res-count');
+  if (rc && document.body.classList.contains('home')) {
+    const mt = window.__mergedTotal;
+    if (mt && mt.q === state.q.trim() && mt.total) {
+      rc.innerHTML = '<b>' + mt.total.toLocaleString('en-US') + '</b> نتيجة في جميع الأقسام لـ <span class="q">«' + esc(mt.q) + '»</span>';
+      return;
+    }
+    if (state.q.trim()) { rc.innerHTML = 'جارٍ البحث في جميع الأقسام عن <span class="q">«' + esc(state.q.trim()) + '»</span>…'; return; }
+  }
   const list = document.getElementById('res-list');
   const info = state.shown;
   if (!rc || !list || !info || !info.total) return;
@@ -564,7 +579,8 @@ async function renderResults() {
   const rcEl = $('#res-count');
   state.shown = { total: rows.length, target: slice.length, q: state.q.trim() };
   const ovWait = state.ovPending && state.ovSeq === state.seq && !state.ovTimedOut;
-  if (rcEl) rcEl.innerHTML = ovWait
+  if (rcEl && document.body.classList.contains('home')) rcEl.innerHTML = 'جارٍ البحث في جميع الأقسام عن <span class="q">«' + esc(state.q.trim()) + '»</span>…';
+  else if (rcEl) rcEl.innerHTML = ovWait
     ? (state.ovPartial > 0
         ? '<b>' + state.ovPartial.toLocaleString('en-US') + '+</b> نتيجة لـ <span class="q">«' + esc(state.q.trim()) + '»</span>'
         : '<b>…</b> نتيجة لـ <span class="q">«' + esc(state.q.trim()) + '»</span>')
@@ -634,8 +650,8 @@ async function renderResults() {
   }
   clearTimeout(progT);
   if (rseq !== state.rseq) { paintShown(); return; }   // رسم أحدث بدأ — ما نكتبش نتيجة قديمة
-  // أمر المولى ٢٧ ديسمبر (٤:٤٧م): رجّع صفحة النتايج زي ما كانت — بدون قسم «نتائج في عائلات أخرى».
-  // فالكولات متشالة عن قصد. (كانت مضافة الساعة ١:٠٠م بناءً على طلب سابق، والمولى رجع فيه.)
+  // الرئيسية: السرد الموحّد (famLive ← renderTypeBar('all')) هو اللي بيعرض كل الأقسام،
+  // فمفيش قسم «عائلات أخرى» منفصل عليها. صفحات البحث الفرعية زي ما هي.
   if (window.__XFAM_ON && document.getElementById('searchPage')) renderGroups(state.q);
   renderFilters();
   const list = $('#res-list');
