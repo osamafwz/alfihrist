@@ -739,7 +739,7 @@ export async function renderTypeBar(q, cur) {
 // القسم اللي نتائجه أقل من ٥ يظهر اللي عنده بس، والدورة تكمّل من القسم اللي بعده.
 // زر «المزيد» يضيف ٢٠ كارتاً كل مرة بنفس تسلسل البلوكات.
 const ML_ORDER = ['books', 'theses', 'articles', 'magazines', 'patents'];
-const ML = { q: '', gen: 0, items: { books: [], theses: [], articles: [], magazines: [], patents: [] }, filter: 'all', shown: 25, rows: null, src: {}, seen: new Set(), done: {}, proven: {}, reloaders: {}, busy: false, thesQ: '', waiting: null, retryTimer: null };
+const ML = { q: '', gen: 0, items: { books: [], theses: [], articles: [], magazines: [], patents: [] }, filter: 'all', shown: 25, rows: null, src: {}, seen: new Set(), done: {}, proven: {}, reloaders: {}, busy: false, thesQ: '', waiting: null, retryTimer: null, ensureQueued: false };
 const ML_LABEL = { books: 'كتاب', theses: 'رسالة', articles: 'مقالة', magazines: 'مجلة', patents: 'براءة' };
 const ML_TITLE = { books: 'الكتب والمخطوطات', theses: 'الرسائل العلمية', articles: 'المقالات العلمية', magazines: 'المجلات العلمية', patents: 'براءات الاختراع' };
 const mlEsc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -770,6 +770,24 @@ function mlBuildRows(use, items, proven, cnt) {
     if (!progressed) break;
   }
   return { rows, waiting };
+}
+
+// ملحوظة «جارٍ تحميل…» للمعروض الحالي فقط: لو البلوك المطلوب اكتمل على
+// الشاشة تختفي فورًا، حتى لو فيه قسم لسه بيتحمّل لبلوك بعد المعروض أو
+// لتحميل خلفي. لا تظهر إلا والمعروض فعلًا ناقص ومنتظر قسمًا يحجز بلوكه.
+function mlWaitingNote(builtWaiting, displayedCount, target) {
+  return displayedCount >= target ? null : builtWaiting;
+}
+function mlDisplayState(use, items, proven, cnt, target) {
+  const built = mlBuildRows(use, items, proven, cnt);
+  const shownRows = built.rows.slice(0, target);
+  return { rows: built.rows, shownRows, builtWaiting: built.waiting, waiting: mlWaitingNote(built.waiting, shownRows.length, target) };
+}
+function mlCurrentDisplay() {
+  const cnt = mlCounts();
+  const keys = ML_ORDER.filter(k => cnt[k] === null || cnt[k] > 0);
+  const use = ML.filter === 'all' ? keys : keys.filter(k => k === ML.filter);
+  return { cnt, keys, use, state: mlDisplayState(use, ML.items, ML.proven, cnt, ML.shown) };
 }
 
 function mlCounts() {
@@ -909,7 +927,16 @@ function mlScheduleRetry(gen) {
 }
 
 async function mlEnsure() {
-  if (ML.busy || !ML.q) return;
+  if (!ML.q) return;
+  // المعروض مكتمل أو مستقر (مفيش قسم حاجز بلوك ناقص): مفيش تحميل خلفي
+  // ولا إعادة مجدولة تسيب ملحوظة/زر تحميل بعد اكتمال البلوك المعروض.
+  if (!mlCurrentDisplay().state.waiting) {
+    if (ML.retryTimer) { clearTimeout(ML.retryTimer); ML.retryTimer = null; }
+    ML.ensureQueued = false;
+    mlPaint();
+    return;
+  }
+  if (ML.busy) { ML.ensureQueued = true; return; }
   const gen = ML.gen;
   ML.busy = true; mlPaint();
   let short = false;
@@ -938,9 +965,12 @@ async function mlEnsure() {
   } finally {
     if (gen === ML.gen) { ML.busy = false; mlPaint(); }
   }
-  // قسم لسه ناقص وعدده المعلن أكبر: نعيد التحميل فعليًا لحد ما يكتمل
-  // بلوكه أو يثبت استنفاده — الحجز في mlPaint ثابت طول الانتظار.
-  if (short && gen === ML.gen) mlScheduleRetry(gen);
+  if (gen !== ML.gen) return;
+  if (ML.ensureQueued) { ML.ensureQueued = false; mlEnsure(); return; }
+  // إعادة التحميل فقط لو المعروض الحالي لسه ناقص ومنتظر قسمًا حاجزًا؛
+  // اكتمال المعروض يلغي أي إعادة حتى لو قسم عنده نقص لبلوك لاحق.
+  if (short && mlCurrentDisplay().state.waiting) mlScheduleRetry(gen);
+  else if (ML.retryTimer) { clearTimeout(ML.retryTimer); ML.retryTimer = null; }
 }
 
 function mlPaint() {
@@ -963,10 +993,10 @@ function mlPaint() {
     host.insertAdjacentElement('afterend', list);
   }
   const use = ML.filter === 'all' ? keys : keys.filter(k => k === ML.filter);
-  const built = mlBuildRows(use, ML.items, ML.proven, cnt);
-  const rows = built.rows;
-  ML.waiting = rows.length < ML.shown ? built.waiting : null;
-  const shown = rows.slice(0, ML.shown);
+  const display = mlDisplayState(use, ML.items, ML.proven, cnt, ML.shown);
+  const rows = display.rows;
+  const shown = display.shownRows;
+  ML.waiting = display.waiting;
   const toks = [...new Set(tokenize(ML.q))].filter(Boolean);
   const cardOf = it => {
     const r = it && it.r;
@@ -979,6 +1009,8 @@ function mlPaint() {
     if (it.k === 'patents') return patentCard(r, { note: note, titleHtml: highlight(r[1], toks) });
     return '';
   };
+  const shownHtml = shown.map(cardOf).filter(Boolean);
+  ML.waiting = mlWaitingNote(display.builtWaiting, shownHtml.length, ML.shown);
   // فيه نتائج في السرد الموحّد → نشيل رسالة «لا توجد نتائج» اللي ممكن تكون جاية من مسار الرسائل
   const rc = document.getElementById('res-count');
   // أقسام اتأخرت أو فشلت: سطر واضح + عرض اللي وصل — «جارٍ…» ممنوع يفضل للأبد
@@ -1006,15 +1038,15 @@ function mlPaint() {
     ? '<div class="mlist-zero">جارٍ تحميل ' + ML_TITLE[ML.waiting] + '…</div>'
     : '';
   list.innerHTML = shown.length
-    ? '<div class="cards">' + shown.map(cardOf).join('') + '</div>' + waitNote
-      + (hasMore ? '<div class="more-wrap"><button class="res-more" id="ml-more" type="button" style="display:block"' + (ML.busy ? ' disabled' : '') + '>' + (ML.busy ? 'جارٍ التحميل…' : 'المزيد') + '</button></div>' : '')
+    ? '<div class="cards">' + shownHtml.join('') + '</div>' + waitNote
+      + (hasMore ? '<div class="more-wrap"><button class="res-more" id="ml-more" type="button" style="display:block"' + (ML.busy && ML.waiting ? ' disabled' : '') + '>' + (ML.busy && ML.waiting ? 'جارٍ التحميل…' : 'المزيد') + '</button></div>' : '')
     : (waitNote || (ML.busy ? '<div class="mlist-zero">جارٍ تحميل النتائج من جميع الأقسام…</div>' : ''));
 }
 
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('#typebar .tchip[data-k]');
   if (b) { ML.filter = b.getAttribute('data-k'); ML.shown = 25; mlPaint(); mlEnsure(); return; }
-  if (e.target.id === 'ml-more' && !ML.busy) { ML.shown += 20; mlPaint(); mlEnsure(); }
+  if (e.target.id === 'ml-more' && !(ML.busy && ML.waiting)) { ML.shown += 20; mlPaint(); mlEnsure(); }
 });
 
 document.addEventListener('thes-list', async () => {
@@ -1054,7 +1086,7 @@ export async function loadMergedHome(q, rows) {
   const tb0 = document.getElementById('typebar'); if (tb0) tb0.innerHTML = '';
   ML.gen++; const gen = ML.gen;
   if (ML.retryTimer) { clearTimeout(ML.retryTimer); ML.retryTimer = null; }
-  ML.items = { books: [], theses: [], articles: [], magazines: [], patents: [] }; ML.src = {}; ML.seen = new Set(); ML.done = {}; ML.proven = {}; ML.reloaders = {}; ML.busy = false; ML.thesQ = ''; ML.waiting = null;
+  ML.items = { books: [], theses: [], articles: [], magazines: [], patents: [] }; ML.src = {}; ML.seen = new Set(); ML.done = {}; ML.proven = {}; ML.reloaders = {}; ML.busy = false; ML.thesQ = ''; ML.waiting = null; ML.ensureQueued = false;
   const cnt = {}; rows.forEach(r => { cnt[r.key] = r.n; });
   const cntOrNull = k => cnt[k] === null ? null : (cnt[k] || 0);
   ML.rows = { books: cntOrNull('books'), theses: cntOrNull('theses'), articles: cntOrNull('articles'), magazines: cntOrNull('magazines'), patents: cntOrNull('patents') };
