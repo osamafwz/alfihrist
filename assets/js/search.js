@@ -1,9 +1,9 @@
-import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=1998a98153';
+import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=cf61531680';
 import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=1998a98153';
-import { thesisCard } from './rcard.js?v=1998a98153';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=cf61531680';
+import { thesisCard } from './rcard.js?v=cf61531680';
 
-window.__SEARCH_BUILD = 'shown-count-4';
+window.__SEARCH_BUILD = 'ov-count-5';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cache = new Map();
@@ -289,21 +289,39 @@ async function runSearch(q) {
   state.toks = toks;
   state.page = 1;
   state.docMap = {};
+  // العدّاد ما يتكتبش برقم الشظية الأساسية: بنستنى دمج _ov للاستعلام ده
+  state.ovPending = !!ovPending;
+  state.ovSeq = state.seq;
+  state.ovTimedOut = false;
   await applyPhraseBoost();
   buildFacets();
   await renderResults();
   // الشظايا الإضافية بتوصل بعد أول رسم: نصحّح العدّاد والنتايج لما تخلص (لو المستخدم لسه على الصفحة الأولى)
-  if (ovPending && res.cand.size >= state.per) {
+  if (ovPending) {
+    // لو _ov اتأخر أكتر من ٨ ثواني: نكتب الرقم المتاح ومعاه «+» بدل ما نستنى للأبد
+    const ovTimer = setTimeout(() => {
+      if (seq === state.seq && state.ovPending) {
+        state.ovTimedOut = true;
+        try { paintShown(); } catch (e) {}
+      }
+    }, 8000);
     ovPromise.then(async () => {
-      if (seq !== state.seq || state.page !== 1) return;
+      clearTimeout(ovTimer);
+      if (seq !== state.seq) return;
+      state.ovPending = false;
+      state.ovTimedOut = false;   // _ov وصل: الرقم بقى نهائي
       const r2 = computeCand(plan, buckets, N);
-      if (!r2.cand.size || r2.cand.size <= cand.size) return;
+      if (!r2.cand.size || r2.cand.size <= cand.size) { try { paintShown(); } catch (e) {} return; }
       state.masks = r2.masks;
       state.cand = [...r2.cand.entries()]
         .map(([d, meta]) => ({ d, score: meta.score, m: r2.masks.get(d) || 0 }))
         .filter(c => (c.m & FIELD) !== 32);
+      if (state.page !== 1) { try { paintShown(); } catch (e) {} return; }
       await renderResults();
-    }).catch(() => {});
+    }).catch(() => {
+      clearTimeout(ovTimer);
+      if (seq === state.seq) { state.ovPending = false; state.ovTimedOut = true; try { paintShown(); } catch (e) {} }
+    });
   }
 }
 
@@ -491,12 +509,14 @@ function paintShown() {
   const list = document.getElementById('res-list');
   const info = state.shown;
   if (!rc || !list || !info || !info.total) return;
+  // _ov لسه بيوصل: مانكتبش رقم الشظية الأساسية
+  if (state.ovPending && state.ovSeq === state.seq && !state.ovTimedOut) return;
   const d = [...list.children].filter(e => e.classList && e.classList.contains('card')).length;
   if (!d && info.target > 0) return;   // القائمة لسه بتترسم — مانكتبش «صفر» في النص
   const suffix = d < info.target
     ? ' — المعروض ' + d.toLocaleString('en-US') + ' من ' + info.target.toLocaleString('en-US')
     : (info.total > info.target ? ' — المعروض ' + info.target.toLocaleString('en-US') : '');
-  rc.innerHTML = '<b>' + info.total.toLocaleString('en-US') + '</b> نتيجة لـ <span class="q">«' + esc(info.q) + '»</span>' + suffix;
+  rc.innerHTML = '<b>' + info.total.toLocaleString('en-US') + (state.ovTimedOut ? '+' : '') + '</b> نتيجة لـ <span class="q">«' + esc(info.q) + '»</span>' + suffix;
 }
 
 function watchResList() {
@@ -519,10 +539,13 @@ async function renderResults() {
   const ms = Math.max(1, Math.round(performance.now() - state.t0));
   const rcEl = $('#res-count');
   state.shown = { total: rows.length, target: slice.length, q: state.q.trim() };
-  if (rcEl) rcEl.innerHTML = rows.length
-    ? '<b>' + rows.length.toLocaleString('en-US') + '</b> نتيجة لـ <span class="q">«' + esc(state.q.trim()) + '»</span>'
-      + (rows.length > slice.length ? ' — المعروض ' + slice.length.toLocaleString('en-US') : '')
-    : 'لا نتائج لـ <span class="q">«' + esc(state.q.trim()) + '»</span>';
+  const ovWait = state.ovPending && state.ovSeq === state.seq && !state.ovTimedOut;
+  if (rcEl) rcEl.innerHTML = ovWait
+    ? '<b>…</b> نتيجة لـ <span class="q">«' + esc(state.q.trim()) + '»</span>'
+    : (rows.length
+      ? '<b>' + rows.length.toLocaleString('en-US') + (state.ovTimedOut ? '+' : '') + '</b> نتيجة لـ <span class="q">«' + esc(state.q.trim()) + '»</span>'
+        + (rows.length > slice.length ? ' — المعروض ' + slice.length.toLocaleString('en-US') : '')
+      : 'لا نتائج لـ <span class="q">«' + esc(state.q.trim()) + '»</span>');
   // حتى لو الرسم اتقطع بعد كده، العدّاد يتصحح من الكروت اللي على الشاشة في الإطار اللي بعده
   // تصحيح مستمر لمدة ١٢ ثانية بعد كل بحث: أي رسم متأخر بيتصحح تلقائيًا، والعدّاد مايفضلش رقم قديم
   try {
