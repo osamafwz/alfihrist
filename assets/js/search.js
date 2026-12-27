@@ -1,6 +1,6 @@
 import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=550bc18e9d';
 import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=550bc18e9d';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=550bc18e9d';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=20261227morepool';
 import { thesisCard } from './rcard.js?v=550bc18e9d';
 
 window.__SEARCH_BUILD = 'ov-progress-8-mergeq';
@@ -667,6 +667,12 @@ async function renderResults() {
   const rendered = cardsOut.length;
   const html = cardsOut.join('');
   window.__thesList = { q: state.q.trim(), total: rows.length, rows: display.map(r => { const rec = state.docMap[r.d]; return rec ? { k: 'theses', r: rec, t: rec[0], s: rec[3] || rec[1] || '', h: rec[7] } : null; }).filter(Boolean).slice(0, 24) };
+  // الرئيسية: «المزيد» يجيب دفعات رسائل تانية من نفس النتائج المرتبة، بدل رابط يودّي بره
+  window.__thesFetch = async (offset, limit) => {
+    const part = rows.slice(offset, offset + limit);
+    await ensureDocs(part.map(r => r.d));
+    return { total: rows.length, next: offset + part.length, rows: part.map(r => { const rec = state.docMap[r.d]; return rec ? { k: 'theses', r: rec, t: rec[0], s: rec[3] || rec[1] || '', h: rec[7] } : null; }).filter(Boolean) };
+  };
   try { document.dispatchEvent(new CustomEvent('thes-list')); } catch (e) {}
   if (list) list.innerHTML = html || '<li class="res-empty"><strong>لا توجد نتائج مطابقة</strong><span>جرّب كلمة أوسع، أو اكتب المصطلح بالإنجليزية، أو أزل عوامل التصفية.</span></li>';
   // العدّاد بيتحسب من الكروت المرسومة فعلاً (DOM) — بيتنادى في آخر الدالة وبعد أي تعديل متأخر
