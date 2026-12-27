@@ -1,7 +1,7 @@
 // عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
 import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=7b4127599e';
 import { loadJSON } from './gz.js';
-import { thesisCard, bookCard, articleCard, patentCard, abstractNote, highlight } from './rcard.js?v=7b4127599e';
+import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=7b4127599e';
 import { abstractOf } from './artdata.js';
 
 const FAM = [
@@ -248,17 +248,24 @@ async function booksCounts(f, toks, q) {
   return { n: works.size, copies: refs.length };
 }
 
-async function countMagazines(toks) {
+async function magazineHits(toks, limit) {
   if (!journalsP) journalsP = loadJSON('data/art/journals.json');
   const list = await journalsP;
-  if (!Array.isArray(list)) return 0;
+  if (!Array.isArray(list)) return [];
   const perTok = toks.map(t => variants(t).map(v => norm(v)).filter(Boolean));
-  let n = 0;
+  const hits = [];
   for (const row of list) {
     const name = norm(row[0] || '');
-    if (perTok.every(vs => vs.some(v => name.includes(v)))) n++;
+    if (perTok.every(vs => vs.some(v => name.includes(v)))) {
+      hits.push(row);
+      if (limit && hits.length >= limit) break;
+    }
   }
-  return n;
+  return hits;
+}
+
+async function countMagazines(toks) {
+  return (await magazineHits(toks)).length;
 }
 
 export async function countsFor(q, exclude) {
@@ -699,9 +706,12 @@ export async function renderTypeBar(q, cur) {
 
 
 // ---------- سرد نتائج الرئيسية بنفس شكل التصفح (قائمة موحّدة + فلتر نوع داخل الصفحة) ----------
-const ML = { q: '', items: { theses: [], books: [], articles: [], patents: [] }, filter: 'all', shown: 24, rows: null };
-const ML_LABEL = { theses: 'رسالة', books: 'كتاب', articles: 'مقالة', patents: 'براءة' };
-const ML_TITLE = { theses: 'الرسائل العلمية', books: 'الكتب والمخطوطات', articles: 'المقالات العلمية', patents: 'براءات الاختراع' };
+// ترتيب كروت نتائج الرئيسية من المنبع (أمر المولى ٢٧ ديسمبر): كتب، رسائل، مقالات، مجلات، براءات —
+// دورة ثابتة بالتناوب، وكل قسم يكمّل من قائمته لما قسم قبله يخلص.
+const ML_ORDER = ['books', 'theses', 'articles', 'magazines', 'patents'];
+const ML = { q: '', items: { books: [], theses: [], articles: [], magazines: [], patents: [] }, filter: 'all', shown: 24, rows: null };
+const ML_LABEL = { books: 'كتاب', theses: 'رسالة', articles: 'مقالة', magazines: 'مجلة', patents: 'براءة' };
+const ML_TITLE = { books: 'الكتب والمخطوطات', theses: 'الرسائل العلمية', articles: 'المقالات العلمية', magazines: 'المجلات العلمية', patents: 'براءات الاختراع' };
 const mlEsc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function mlCounts() {
@@ -715,12 +725,11 @@ function mlPaint() {
   const host = document.getElementById('typebar');
   if (!host || !ML.q) return;
   const cnt = mlCounts();
-  const keys = ['theses', 'books', 'articles', 'patents'].filter(k => cnt[k] > 0);
-  const total = keys.reduce((n, k) => n + cnt[k], 0) + (ML.mags || 0);
+  const keys = ML_ORDER.filter(k => cnt[k] > 0);
+  const total = keys.reduce((n, k) => n + cnt[k], 0);
   const t = (window.SITE && window.SITE.texts) || {};
   const chip = (k, label, n) => '<button type="button" class="tchip' + (ML.filter === k ? ' on' : '') + '" data-k="' + k + '">' + label + ' (' + nf(n) + ')</button>';
   let h = chip('all', 'الكل', total) + keys.map(k => chip(k, t['family.' + k] || ML_TITLE[k], cnt[k])).join('');
-  if (ML.mags) h += '<a class="tchip" href="magazines.html?q=' + encodeURIComponent(ML.q) + '">المجلات العلمية (' + nf(ML.mags) + ')</a>';
   host.innerHTML = h;
   let list = document.getElementById('mlist-wrap');
   if (!list) {
@@ -744,6 +753,7 @@ function mlPaint() {
     if (it.k === 'theses') return thesisCard(r, highlight(r[0], toks), note);
     if (it.k === 'books') return bookCard(r, { note: note, titleHtml: highlight(r[1], toks) });
     if (it.k === 'articles') return articleCard(r, { note: note, titleHtml: highlight(r[1], toks) });
+    if (it.k === 'magazines') return magCard({ name: r[0], count: r[1], href: 'articles.html?journal=' + encodeURIComponent(r[0]) });
     if (it.k === 'patents') return patentCard(r, { note: note, titleHtml: highlight(r[1], toks) });
     return '';
   };
@@ -792,11 +802,10 @@ export async function loadMergedHome(q, rows) {
   ML.loading = Date.now(); ML.q = query; ML.filter = 'all'; ML.shown = 24; ML.rows = {};
   const stale = document.getElementById('mlist-wrap'); if (stale) stale.innerHTML = '';
   const tb0 = document.getElementById('typebar'); if (tb0) tb0.innerHTML = '';
-  ML.items = { theses: [], books: [], articles: [], patents: [] };
-  ML.mags = (rows.find(r => r.key === 'magazines') || {}).n || 0;
+  ML.items = { books: [], theses: [], articles: [], magazines: [], patents: [] };
   const cnt = {}; rows.forEach(r => { cnt[r.key] = r.n; });
-  ML.rows = { books: cnt.books || 0, articles: cnt.articles || 0, patents: cnt.patents || 0, theses: cnt.theses || 0 };
-  ML.found = { books: cnt.books || 0, articles: cnt.articles || 0, patents: cnt.patents || 0, theses: cnt.theses || 0 };
+  ML.rows = { books: cnt.books || 0, theses: cnt.theses || 0, articles: cnt.articles || 0, magazines: cnt.magazines || 0, patents: cnt.patents || 0 };
+  ML.found = { books: cnt.books || 0, theses: cnt.theses || 0, articles: cnt.articles || 0, magazines: cnt.magazines || 0, patents: cnt.patents || 0 };
   const toks = [...new Set(tokenize(query))].filter(Boolean);
   await Promise.all(GROUPS.map(async f => {
     try {
@@ -807,7 +816,12 @@ export async function loadMergedHome(q, rows) {
       // الرقم المعروض جنب العائلة = العدد الكلي من الفهرس (cnt)، مش عدد الكروت المحمّلة
       if (ML.rows[f.key] == null) ML.rows[f.key] = res.items.length;
     } catch (e) { console.warn('[alfihrist] family load failed', f.key, e); }
-  }));
+  }).concat((async () => {
+    try {
+      const hits = await magazineHits(toks, 24);
+      ML.items.magazines = hits.map(r => ({ k: 'magazines', r: r }));
+    } catch (e) { console.warn('[alfihrist] family load failed', 'magazines', e); }
+  })()));
   const t = window.__thesList;
   if (t && t.q === ML.q) {
     ML.items.theses = await enrichTheses(t.rows, toks, 24);
