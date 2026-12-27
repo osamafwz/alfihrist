@@ -137,6 +137,25 @@ function homeSk(on) {
 async function famLive(q) {
   const isHome = document.body.classList.contains('home');
   const v = String(q || '').trim();
+  // قاعدة المولى (١٦ ديسمبر): صفحة النتائج = مربع البحث + أزرار الأقسام + النتائج، من غير الكروت الكبيرة.
+  // فأثناء البحث على الرئيسية: نخفي كروت العائلات وما نحسبش أي عائلات — النتائج بس.
+  if (isHome && v) {
+    const fc = document.getElementById('fam-cards'); if (fc) { fc.hidden = true; fc.setAttribute('aria-busy', 'false'); }
+    const tb = document.getElementById('typebar'); if (tb) tb.remove();
+    const ml = document.getElementById('mlist-wrap'); if (ml) ml.remove();
+    const em = document.getElementById('fam-empty'); if (em) em.remove();
+    homeSk(false);   // نطفي هياكل التحميل — من غيرها النتائج تفضل مخفية
+    const rs = document.getElementById('results');
+    if (rs) { rs.hidden = false; rs.style.display = ''; }   // قسم النتائج يظهر دايمًا وقت البحث
+    return;
+  }
+  if (isHome && !v) { const fc = document.getElementById('fam-cards'); if (fc) fc.hidden = false; }
+  // حساب العائلات ممنوع يزاحم شظايا البحث: بنستنى البحث يخلص رسمه بالكامل
+  // (علامة __searchIdle بتتكتب في آخر renderResults) — بحد أقصى ٢٠ ثانية
+  if (v) { const mark = window.__searchIdle || 0; const t0 = Date.now();
+    while ((window.__searchIdle || 0) === mark && Date.now() - t0 < 20000) {
+      await new Promise(r => setTimeout(r, 150));
+    } }   // البوابة للبحث بس — الرئيسية الفاضية تعرض كروت العائلات فورًا
   try { await renderFamCards(v); } catch (e) {}
   if (isHome) { try { await renderTypeBar(v, 'all'); } catch (e) {} }
   { const fc = document.getElementById('fam-cards'); if (fc) fc.removeAttribute('aria-busy'); homeSk(false); }
@@ -167,7 +186,7 @@ async function runSearch(q) {
   document.body.classList.toggle('searching', toks.length > 0);
   const rsEl = document.getElementById('results');
   const isHome = document.body.classList.contains('home');
-  if (rsEl) rsEl.hidden = isHome ? true : toks.length === 0;
+  if (rsEl) rsEl.hidden = toks.length === 0;   // ممنوع نخفي قسم النتائج على الرئيسية وقت البحث — كان بيطلع صفحة فاضية
   const tpEl2 = document.getElementById('topics'); if (tpEl2) tpEl2.hidden = toks.length > 0;
   if (isHome && toks.length) homeSk(true);
   famLive(q);
@@ -328,7 +347,9 @@ function computeCand(plan, buckets, N) {
         const df = (+post['#'] || 0) || (Object.keys(post).length - (post['#'] ? 1 : 0)) || 1;
         const idf = Math.log(1 + N / df);
         for (const d in post) {
-          if (d === '#') continue;
+          // مفاتيح مش معرّفات سجلات: '#' (عدد النتائج) و'p' (بيانات الشظية [1]).
+          // 'p' كان بيتحسب سجل فبيطلب كارت NaN.json ويضيّع كارت من العشرين.
+          if (d === '#' || !/^\d+$/.test(d)) continue;
           const m = post[d];
           const s = idf * maskWeight(m);
           if (s > (hits.get(d) || 0)) hits.set(d, s);
@@ -565,9 +586,7 @@ async function renderResults() {
   clearTimeout(progT);
   if (rseq !== state.rseq) { paintShown(); return; }   // رسم أحدث بدأ — ما نكتبش نتيجة قديمة
   renderGroups(state.q);
-  if (document.body.classList.contains('home') && state.q.trim()) {
-    try { await renderTypeBar(state.q, 'all'); } catch (e) {}
-  }
+  // الرئيسية أثناء البحث: مفيش شريط عائلات (قاعدة ١٦ ديسمبر) — النتائج بس
   renderFilters();
   const list = $('#res-list');
   const cardsOut = [];
@@ -617,6 +636,7 @@ async function renderResults() {
   }
   if (window.FHLOAD) window.FHLOAD.end(); else $('#loadbar').classList.remove('on');
   clearHint();
+  window.__searchIdle = Date.now();   // البحث خلص رسمه — حساب العائلات يقدر يبدأ
   if (!document.body.classList.contains('home')) renderTypeBar(state.q, 'theses');
   // بعد كل التعديلات المتأخرة على القائمة: نكتب العدّاد من الواقع، ثم نعيده مرة تانية بعد إطار
   syncShown();
