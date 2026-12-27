@@ -1,6 +1,6 @@
 import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=9c589e3f8a';
 import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=9c589e3f8a';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=20261227w594fix';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=20261227flushall';
 import { thesisCard } from './rcard.js?v=9c589e3f8a';
 
 window.__SEARCH_BUILD = 'ov-progress-8-mergeq';
@@ -156,7 +156,11 @@ async function famLive(q) {
   // حساب العائلات ممنوع يزاحم شظايا البحث: بنستنى البحث يخلص رسمه بالكامل
   // (علامة __searchIdle بتتكتب في آخر renderResults) — بحد أقصى ٢٠ ثانية
   if (v) { const mark = window.__searchIdle || 0; const t0 = Date.now();
-    while ((window.__searchIdle || 0) === mark && Date.now() - t0 < 20000) {
+    const thesReady = () => {
+      const tc = window.__thesCounts, tl = window.__thesList;
+      return (tc && String(tc.q || '').trim() === v) || (tl && String(tl.q || '').trim() === v);
+    };
+    while (!thesReady() && (window.__searchIdle || 0) === mark && Date.now() - t0 < 20000) {
       await new Promise(r => setTimeout(r, 150));
     } }   // البوابة للبحث بس — الرئيسية الفاضية تعرض كروت العائلات فورًا
   try { await renderFamCards(v); } catch (e) {}

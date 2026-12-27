@@ -236,13 +236,18 @@ async function booksCounts(f, toks, q) {
       if (!byShard.has(sh)) byShard.set(sh, []);
       byShard.get(sh).push(idx);
     }
-    for (const [sh, idxs] of byShard) {
-      const map = await loadJSON('data/books/work/' + sh + '.json', WORKS_V);
-      if (!Array.isArray(map)) continue;
-      for (const i of idxs) {
-        if (map[i] == null) continue;
-        works.add(map[i]);
-      }
+    const entries = [...byShard.entries()];
+    for (let j = 0; j < entries.length; j += 24) {
+      const chunk = entries.slice(j, j + 24);
+      const maps = await Promise.all(chunk.map(([sh]) => loadJSON('data/books/work/' + sh + '.json', WORKS_V).catch(() => null)));
+      chunk.forEach(([, idxs], k) => {
+        const map = maps[k];
+        if (!Array.isArray(map)) return;
+        for (const i of idxs) {
+          if (map[i] == null) continue;
+          works.add(map[i]);
+        }
+      });
     }
   }
   return { n: works.size, copies: refs.length };
@@ -506,11 +511,15 @@ export async function countsAll(q) {
   const toks = [...new Set(tokenize(q))].filter(Boolean);
   const out = CARD_KEYS.map(k => ({ ...FAM.find(f => f.key === k), n: 0 }));
   if (!toks.length) return out;
+  const withCap = p => Promise.race([
+    p,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('count timeout')), 15000))
+  ]);
   await Promise.all(out.map(async f => {
     try {
-      if (f.kind === 'mag') f.n = await countMagazines(toks);
-      else if (f.key === 'books') { const bc = await booksCounts(f, toks, q); f.n = bc.n; f.copies = bc.copies; }
-      else f.n = await countFam(f, toks);
+      if (f.kind === 'mag') f.n = await withCap(countMagazines(toks));
+      else if (f.key === 'books') { const bc = await withCap(booksCounts(f, toks, q)); f.n = bc.n; f.copies = bc.copies; }
+      else f.n = await withCap(countFam(f, toks));
     } catch (e) { f.n = 0; }
   }));
   return out;

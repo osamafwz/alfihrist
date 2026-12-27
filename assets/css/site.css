@@ -1005,9 +1005,13 @@ body.cs-closed #filters{display:none !important}
 /* هيكل عظمي للبحث: سطر «انتظر، جاري البحث في <العدد> سجل» فوق كروت الهيكل */
 .fh-sk-line{font-size:13px;color:var(--ink2);opacity:.75;margin:0 0 10px}
 
-/* نتائج بحث الرئيسية (ديسكتوب فقط): حدود الكروت = حدود الكتلة الخضراء 594px، والموبايل زي ما هو */
+/* نتائج بحث الرئيسية (ديسكتوب فقط): حدود الكروت = حدود الكتلة الخضراء بالضبط.
+   الكتلة الخضراء عرضها min(--wrap-max, عرض الشاشة ناقص هامش الـhero من الناحيتين)،
+   فالنتائج بتاخد نفس المعادلة بدل رقم ثابت يختلف مع الزوم أو عرض الشاشة.
+   عند الزوم الحالي حدودها 594px على الشاشة، والموبايل زي ما هو. */
 @media(min-width:721px){
-  #search-results-wrap,.mlist-wrap,.tbar{width:min(594px,calc(100vw - 52px));max-width:594px;margin-inline:auto;padding-inline:0;box-sizing:border-box}
+  #search-results-wrap,.mlist-wrap,.tbar{width:min(var(--wrap-max),calc(100vw - (2 * var(--hero-pad-x))));max-width:var(--wrap-max);margin-inline:auto;padding-inline:0;box-sizing:border-box}
+  #search-results-wrap .results-section,#search-results-wrap .cards,#search-results-wrap .card,#search-results-wrap .filters,.mlist-wrap .cards,.mlist-wrap .card{width:100%;max-width:100%;box-sizing:border-box}
   body.searching main.wrap{padding-inline:0}
   .mlist-wrap .isced-list{width:100%;box-sizing:border-box}
 }
