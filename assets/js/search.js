@@ -55,9 +55,9 @@ function snippet(abstract, toks, width = 44) {
   if (to < words.length) out += ' …';
   return wordsHighlight(out, toks);
 }
-const docShardOf = id => { const n = Number(id); return Number.isFinite(n) ? n % state.docShards : null; };
+const docShardOf = id => Number(id) % state.docShards;
 // فهرس الكروت المضغوط (لو منشور): شظية لكل 64 سجل بالمعرّف — ~9 كيلو بدل 43
-const cardShardOf = id => { const n = Number(id); return Number.isFinite(n) ? Math.floor(n / (state.cardsPer || 64)) : null; };
+const cardShardOf = id => Math.floor(Number(id) / (state.cardsPer || 64));
 
 // كاش دائم للشظايا: الفلترة وإعادة البحث ما يعيدوش تنزيل نفس الشظايا.
 // 1,200 شظية × ~23 كيلو ≈ 27 ميجا كحد أقصى، وبعدها بنقفل الأقدم.
@@ -76,7 +76,7 @@ async function shardCached(path, quick) {
 // شظية فشلت (مهلة أو 404 لحظي) ما تتعلّمش «تمّت» — وإلا السجلات بتاعتها تضيع للأبد
 // وكانت الفلترة بتعرض عدّاد كامل وكروت ناقصة (٣ من ٢٠).
 async function loadCardShard(n, onShard) {
-  if (n == null) return;   // معرّف مش رقمي: مفيش شظية كارت ليه (كان بيطلب NaN.json ويفشل)
+  if (!Number.isFinite(Number(n))) return;   // معرّف مش رقمي: مفيش شظية كارت ليه (كان بيطلب NaN.json ويفشل)
   const key = 'c' + n;
   if (state.docMap[key]) return;
   let j = await shardCached('search/cards/' + n + '.json', true);
