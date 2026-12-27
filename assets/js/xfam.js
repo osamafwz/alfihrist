@@ -190,12 +190,21 @@ async function noteFor(fam, r, toks) {
 
 // بيرجّع الكروت القابلة للعرض + عددها الحقيقي (الرقم اللي هيظهر في الزرار)
 async function enrich(fam, recs, toks, limit) {
+  // الفهرس هو المرجع (زي الرسائل بالضبط): كل سجل جاي من الـpostings مطابق فعلًا،
+  // حتى لو الكلمة في الملخص/الموضوع ومش ظاهرة في حقول الكارت. رفض السجلات دي كان
+  // بيفرّغ أقسام كاملة (المقالات خصوصًا) فالبلوكات تنهار والكتب تفيض مكانها.
+  // المقتطف بيتحط لو النص متاح في السجل، وغيابه ما يمنعش العرض.
   const out = [];
   let count = 0;
   for (const r of recs) {
-    if (visibleHit(fam, r, toks)) { count++; if (out.length < (limit || 24)) out.push({ k: fam, r: r, note: '' }); continue; }
-    const res = await noteFor(fam, r, toks);
-    if (res.ok) { count++; if (out.length < (limit || 24)) out.push({ k: fam, r: r, note: res.note }); }
+    count++;
+    if (out.length >= (limit || 24)) continue;
+    let note = '';
+    if (!visibleHit(fam, r, toks)) {
+      const res = await noteFor(fam, r, toks);
+      note = res.note || '';
+    }
+    out.push({ k: fam, r: r, note: note });
   }
   return { items: out, count: count };
 }
@@ -821,16 +830,24 @@ function mlPaint() {
   const use = ML.filter === 'all' ? keys : keys.filter(k => k === ML.filter);
   const rows = [];
   const idx = use.map(() => 0);
-  let more = true;
-  while (more) {
-    more = false;
-    use.forEach((k, i) => {
+  // حجز خانات البلوك: قسم لسه بيحمّل ونتائجه المعلنة أكتر من اللي وصل،
+  // ما نخليش الأقسام اللي بعده تملأ مكانه في أول المعروض — وإلا البلوكات
+  // تنهار والكتب تفيض (حصل في «النحو»: ٢٤ كتاب + مقالة، والرسائل غايبة).
+  // بنوقف البناء عند بلوك القسم المنتظر، والسرد يكمل أول ما يوصل.
+  let stop = false;
+  while (!stop) {
+    let progressed = false;
+    for (let i = 0; i < use.length && !stop; i++) {
+      const k = use[i];
+      let took = 0;
       for (let n = 0; n < 5; n++) {
         const r = ML.items[k][idx[i]];
         if (!r) break;
-        rows.push(r); idx[i]++; more = true;
+        rows.push(r); idx[i]++; took++; progressed = true;
       }
-    });
+      if (took < 5 && !ML.done[k] && cnt[k] > idx[i]) stop = true;
+    }
+    if (!progressed) break;
   }
   const shown = rows.slice(0, ML.shown);
   const toks = [...new Set(tokenize(ML.q))].filter(Boolean);
@@ -871,7 +888,7 @@ function mlPaint() {
   list.innerHTML = shown.length
     ? '<div class="cards">' + shown.map(cardOf).join('') + '</div>'
       + (hasMore ? '<div class="more-wrap"><button class="res-more" id="ml-more" type="button" style="display:block"' + (ML.busy ? ' disabled' : '') + '>' + (ML.busy ? 'جارٍ التحميل…' : 'المزيد') + '</button></div>' : '')
-    : '';
+    : (ML.busy ? '<div class="mlist-zero">جارٍ تحميل النتائج من جميع الأقسام…</div>' : '');
 }
 
 document.addEventListener('click', e => {
@@ -921,7 +938,7 @@ export async function loadMergedHome(q, rows) {
       const refs = await refsArr(f.base, toks, await splitFor(f.splitUrl));
       ML.src[f.key] = { f: f, refs: refs, pos: 0 };
       if (!refs.length) ML.done[f.key] = true;
-      for (let i = 0; i < 6 && ML.items[f.key].length < 10 && !ML.done[f.key]; i++) await mlLoadChunk(f.key);
+      for (let i = 0; i < 16 && ML.items[f.key].length < 10 && !ML.done[f.key]; i++) await mlLoadChunk(f.key);
       return ML.items[f.key];
     })());
     if (r === '__timeout__' || r === '__error__') { ML.failed.push(f.key); ML.done[f.key] = true; return; }
@@ -930,24 +947,39 @@ export async function loadMergedHome(q, rows) {
   // رسم تدريجي: أول ما عائلة توصل بنرسم — الزائر يشوف نتايج في ثواني بدل شاشة واقفة
   const paintProgress = () => { try { mlPaint(); } catch (e) {} };
   const watchdog = setTimeout(paintProgress, 4000);
+  ML.busy = true;
+  // الرسائل بالتوازي من الأول، مش بعد ما كل العائلات تخلص: تأخيرها لآخر
+  // Promise.all كان بيخلي بلوكها فاضي طول التحميل فباقي الأقسام تفيض مكانه.
+  const loadTheses = async () => {
+    for (let i = 0; i < 80; i++) {
+      const t = window.__thesList;
+      if (t && t.q === ML.q) {
+        if (ML.thesQ !== ML.q || !ML.items.theses.length) {
+          ML.thesQ = ML.q;
+          mlAppend('theses', await enrichTheses(t.rows, toks, 1000));
+        }
+        ML.src.theses = ML.src.theses || { pos: (t.rows || []).length };
+        if (t.total <= ML.items.theses.length) ML.done.theses = true;
+        return;
+      }
+      if (ML.q !== query) return;
+      await new Promise(r => setTimeout(r, 150));
+    }
+    if (!ML.items.theses.length && ML.rows.theses > 0) { ML.failed.push('theses'); ML.done.theses = true; }
+  };
   await Promise.all(
     GROUPS.map(f => loadGroup(f).then(paintProgress, () => { ML.failed.push(f.key); paintProgress(); }))
       .concat([(async () => {
         const r = await withCap(magazineHits(toks).then(hits => { ML.src.magazines = { hits: hits, pos: 0 }; if (!hits.length) ML.done.magazines = true; mlAppend('magazines', hits.slice(0, 25).map(x => ({ k: 'magazines', r: x }))); ML.src.magazines.pos = Math.min(25, hits.length); if (ML.src.magazines.pos >= hits.length) ML.done.magazines = true; return ML.items.magazines; }));
         if (r === '__timeout__' || r === '__error__') ML.failed.push('magazines');
         else { /* اتضافت في mlAppend */ }
-      })().then(paintProgress, () => { ML.failed.push('magazines'); paintProgress(); })])
+      })().then(paintProgress, () => { ML.failed.push('magazines'); paintProgress(); }),
+      loadTheses().then(paintProgress, () => { ML.failed.push('theses'); ML.done.theses = true; paintProgress(); })])
   );
   clearTimeout(watchdog);
-  const t = window.__thesList;
-  if (t && t.q === ML.q) {
-    try {
-      if (ML.thesQ !== ML.q || !ML.items.theses.length) { ML.thesQ = ML.q; mlAppend('theses', await enrichTheses(t.rows, toks, 1000)); }
-      ML.src.theses = ML.src.theses || { pos: 20 };
-      if (t.total <= ML.items.theses.length) ML.done.theses = true;
-      if (ML.rows.theses == null) ML.rows.theses = ML.items.theses.length;
-    } catch (e) { ML.failed.push('theses'); }
-  }
+  ML.busy = false;
   ML.loading = 0;
   mlPaint();
+  // تكميل أي قسم لسه أقل من حاجة البلوكات المعروضة (بدل ما يفضل ناقص لحد «المزيد»)
+  mlEnsure();
 }
