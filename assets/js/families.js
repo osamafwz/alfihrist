@@ -1,7 +1,7 @@
 // One search box on the homepage -> results grouped by family with counts.
 // Theses numbers come from search.js (it owns the theses index and knows the
 // final filtered count); articles and magazines are counted here.
-import { norm, tokenize, variants, keyFor, shardFile } from './text.js?v=5e34056641';
+import { norm, tokenize, variants, keyFor, shardFile } from './text.js?v=7b4127599e';
 import { loadJSON } from './gz.js';
 import { loadFacets, detect, noteFor } from './facets.js';
 

@@ -58,7 +58,7 @@ async function gunzip(res) {
 const DATA_HOST = 'https://osamafwz.github.io/alfihrist-data/';
 // كل مسارات فهرس البحث بقت على موقع البيانات: الموقع الرئيسي عنده نسخة قديمة
 // (516,395 سجل / 8,069 شظية) بينما الصح 520,869 / 8,139، والكروت ٥١٩ ميجا مستحيل تتدفع في الريبو الرئيسي.
-const MOVED = ['data/art/', 'data/books/', 'data/patents/', 'data/rec/', 'data/uni/', 'data/isced/', 'search/'];
+const MOVED = ['data/art/', 'data/books/', 'data/patents/', 'data/rec/', 'data/uni1/', 'data/uni/', 'data/isced/', 'search/'];
 function candidates(url) {
   // مسار نسبي زي '../data/uni/x.json' (صفحات الجامعات) لازم يتطبَّع قبل مطابقة MOVED،
   // وإلا الطلب يروح للرئيسي ويرجع 404 ومفيش ملف هناك بعد التسطيح.

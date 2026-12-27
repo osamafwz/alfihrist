@@ -1,7 +1,7 @@
-import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=5e34056641';
-import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=5e34056641';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=5e34056641';
-import { thesisCard } from './rcard.js?v=5e34056641';
+import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=7b4127599e';
+import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=7b4127599e';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=7b4127599e';
+import { thesisCard } from './rcard.js?v=7b4127599e';
 
 window.__SEARCH_BUILD = 'ov-progress-7';
 const $ = s => document.querySelector(s);
@@ -634,8 +634,9 @@ async function renderResults() {
   }
   clearTimeout(progT);
   if (rseq !== state.rseq) { paintShown(); return; }   // رسم أحدث بدأ — ما نكتبش نتيجة قديمة
-  renderGroups(state.q);
-  // الرئيسية أثناء البحث: مفيش شريط عائلات (قاعدة ١٦ ديسمبر) — النتائج بس
+  // أمر المولى ٢٧ ديسمبر (٤:٤٧م): رجّع صفحة النتايج زي ما كانت — بدون قسم «نتائج في عائلات أخرى».
+  // فالكولات متشالة عن قصد. (كانت مضافة الساعة ١:٠٠م بناءً على طلب سابق، والمولى رجع فيه.)
+  if (window.__XFAM_ON && document.getElementById('searchPage')) renderGroups(state.q);
   renderFilters();
   const list = $('#res-list');
   const cardsOut = [];
