@@ -80,6 +80,16 @@ for f in sorted(os.listdir(isced_dir)):
 print('isced: %d صفحة فيها روابط · %d رابط' % (pages_hit, tot_links))
 
 # ── 2) صفحات الأقسام ─────────────────────────────────────────────
+def best_hub(f):
+    ids_all = rec.get('ids') or []
+    best, bestn = 0, -1
+    for h in range(0, max(1, (len(ids_all) + 999) // 1000)):
+        chunk = ids_all[h * 1000:(h + 1) * 1000]
+        n = sum(1 for i in chunk if FAM.get(i) == f)
+        if n > bestn:
+            best, bestn = h, n
+    return 'index.html' if best == 0 else 'index-%d.html' % (best + 1)
+
 SEC = [('books.html', 'books', 'الكتب'), ('theses.html', 'theses', 'الرسائل العلمية'),
        ('articles.html', 'articles', 'المقالات'), ('patents.html', 'patents', 'البراءات')]
 by_fam = {}
@@ -87,8 +97,9 @@ for rid, fam in FAM.items():
     by_fam.setdefault(fam, []).append(rid)
 for page, fam, label in SEC:
     ids = by_fam.get(fam, [])
-    # سطر واحد صغير بس: ممنوع أي قائمة خام تزحم الصفحة
-    blk = '%s\n<p class="rec-static-more"><a href="rec/index.html">فهرس صفحات السجلات</a></p>\n%s' % (MARK, END) if ids else ''
+    # سطر واحد صغير بس: ممنوع أي قائمة خام تزحم الصفحة — وبيوّدي لفهرس العائلة الأنسب
+    hub = best_hub(fam)
+    blk = '%s\n<p class="rec-static-more"><a href="rec/%s">فهرس صفحات السجلات</a></p>\n%s' % (MARK, hub, END) if ids else ''
     r = inject(os.path.join(ROOT, page), blk)
     print('%s: %s (%d رابط)' % (page, r, len(items)))
 
