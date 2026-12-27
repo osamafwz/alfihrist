@@ -365,19 +365,24 @@ function computeCand(plan, buckets, N) {
 async function applyPhraseBoost() {
   const qn = norm(state.q).trim();
   if (!qn || state.toks.length < 2) return;
-  // الترتيب المطلوب: العبارة كاملة في العنوان أو المؤلف الأول الأول، وبعدهم الباقي.
-  // العبارة الكاملة محتاجة نص السجل، فبنفحص السجلات اللي طلبت العنوان أو المؤلف (m&3) في نافذة محدودة
-  // + أول صفحة دايمًا، عشان ما نحمّلش آلاف شظايا كروت على استعلام شائع.
-  const CAP = 150;
+  // ترتيب المصدر الصح: العبارة كاملة في العنوان، ثم المؤلف، ثم الموضوعات،
+  // ثم كل الكلمات في العنوان/المؤلف، والباقي (بما فيه مطابقة الجامعة/القسم فقط) آخر حاجة.
+  // ترتيب حقول الرسالة: 0 عنوان، 1 باحث، 2 قسم، 3 سنة، 6 جامعة، 8 تخصص دقيق، 9 موضوع.
+  const toks = state.toks.map(t => norm(t)).filter(Boolean);
   const head = state.cand.slice(0, Math.max(20, state.per || 20));
-  const probe = state.cand.filter(c => (c.m & 3) !== 0).slice(0, CAP);
+  const probe = state.cand.filter(c => (c.m & 11) !== 0).slice(0, 400);
   const ids = [...new Set([...head, ...probe].map(c => c.d))];
   await ensureDocs(ids);
+  const hasAll = txt => toks.length > 0 && toks.every(t => txt.includes(t));
   for (const c of state.cand) {
     const doc = state.docMap[c.d];
-    if (!doc) { c.boost = 0; continue; }
-    const t = norm(doc[0] || ''), a = norm(doc[6] || '');
-    c.boost = t.includes(qn) ? 2 : (a.includes(qn) ? 1 : 0);
+    if (!doc) { c.boost = 1; continue; }
+    const t = norm(doc[0] || ''), a = norm(doc[1] || '');
+    const s = norm((doc[9] || '') + ' ' + (doc[8] || ''));
+    c.boost = t.includes(qn) ? 5
+      : a.includes(qn) ? 4
+      : s.includes(qn) ? 3
+      : ((hasAll(t) || hasAll(a)) ? 2 : 1);
   }
   const titleHit = c => (c.m & 1) ? 1 : 0;
   state.cand.sort((x, y) => (y.boost || 0) - (x.boost || 0) || titleHit(y) - titleHit(x) || y.score - x.score);
