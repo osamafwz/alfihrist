@@ -17,6 +17,8 @@ def read_json(p):
 
 rec = read_json(os.path.join(ROOT, 'data/rec-static.json')) or {}
 FILES = rec.get('files') or {}
+NPAGES = int(rec.get('count') or len(FILES))
+HUBS = max(1, (NPAGES + 999) // 1000)
 FAM = read_json(os.path.join(ROOT, 'data/rec-static-fam.json')) or {}
 TITLES = read_json(os.path.join(ROOT, 'data/rec-static-titles.json')) or {}
 print('static pages: %d · families: %d' % (len(FILES), len(FAM)))
@@ -66,7 +68,9 @@ for f in sorted(os.listdir(isced_dir)):
         items.append(('../rec/' + fname, trim(r[2])))
         if len(items) >= 80:
             break
-    more = '<p><a href="../rec/index.html">فهرس كل السجلات ذات النسخة الثابتة (5,000)</a></p>'
+    hidx = (sum(ord(c) for c in code) % HUBS)
+    hub = '../rec/index.html' if hidx == 0 else '../rec/index-%d.html' % (hidx + 1)
+    more = '<p><a href="%s">فهرس كل السجلات ذات النسخة الثابتة (%s)</a></p>' % (hub, format(NPAGES, ',d'))
     title = 'سجلات هذا المجال ولها نسخة ثابتة' if items else 'سجلات لها نسخة ثابتة'
     blk = list_block(title, items, more)
     r = inject(os.path.join(isced_dir, f), blk)

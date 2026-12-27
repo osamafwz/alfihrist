@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 const ROOT = '/downloads/alfihrist2';
 const BASE = 'https://osamafwz.github.io/alfihrist';
 const OUT = path.join(ROOT, 'rec');
-const PER = { books: 2000, theses: 1500, articles: 1200, patents: 300 };
+const PER = { books: 8000, theses: 9000, articles: 2500, patents: 500 };
 
 const readJSON = p => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
 const readGzJSON = p => { try { return JSON.parse(zlib.gunzipSync(fs.readFileSync(p)).toString('utf8')); } catch { return null; } };
@@ -132,7 +132,8 @@ const picks = [];
       const pdf = r[10] || '';
       const title = String(r[1] || '');
       if (!pdf || !r[2] || !goodTitle(title)) continue;   // عنوان حقيقي + مؤلف + ملف
-      const score = copies * 10 + (pdf ? 5 : 0) + (r[2] ? 2 : 0) + (r[3] ? 1 : 0) + (r[5] ? 1 : 0) + (title.length > 30 ? 2 : 0);
+      const arB = /[\u0600-\u06FF]/.test(title);
+      const score = copies * 10 + (pdf ? 5 : 0) + (r[2] ? 2 : 0) + (r[3] ? 1 : 0) + (r[5] ? 1 : 0) + (title.length > 30 ? 2 : 0) + (arB ? 8 : 0) + (title.length >= 25 ? 2 : 0);
       rows.push({ r, score, copies });
     }
   }
@@ -158,14 +159,16 @@ const picks = [];
     const d = readJSON(path.join(ROOT, 'data/rec', f)) || {};
     for (const [id, r] of Object.entries(d)) {
       if (!r[15] || !r[2] || !r[5] || !r[6] || !goodTitle(r[0])) continue;
-      rows.push({ id, r, score: (r[14] ? 2 : 0) + (r[2] ? 2 : 0) + (r[5] ? 1 : 0) + (r[6] ? 1 : 0) + (r[10] ? 1 : 0) });
+      const arT = /[\u0600-\u06FF]/.test(String(r[0] || ''));
+      rows.push({ id, r, score: (r[14] ? 2 : 0) + (r[2] ? 2 : 0) + (r[5] ? 1 : 0) + (r[6] ? 1 : 0) + (r[10] ? 1 : 0) + (arT ? 6 : 0) + (String(r[0] || '').length >= 25 ? 2 : 0) });
     }
   }
   rows.sort((a, b) => b.score - a.score || String(a.id).localeCompare(String(b.id)));
+  let thesisCount = 0;
   for (const { id, r } of rows) {
     const uni = r[5] || '';
     const n = byUni.get(uni) || 0;
-    if (n >= 30) continue;
+    if (n >= 60) continue;
     byUni.set(uni, n + 1);
     const title = r[0] || '', author = r[2] || '', year = r[6] || '', degree = r[7] || '', lang = r[8] || '', topic = r[12] || '', source = r[13] || '', pdf = r[15] || '';
     picks.push({
@@ -175,7 +178,7 @@ const picks = [];
       pdf, sourceUrl: r[14] || pdf, interactive: `thesis.html?id=${encodeURIComponent(id)}`,
       jsonld: JSON.stringify({ '@context': 'https://schema.org', '@type': 'Thesis', name: title, author: author ? { '@type': 'Person', name: author } : undefined, inSupportOf: degree || undefined, datePublished: year, inLanguage: lang, url: `${BASE}/rec/${encodeURIComponent(id)}.html`, publisher: uni ? { '@type': 'Organization', name: uni } : undefined })
     });
-    if (picks.filter(p => p.family === 'رسالة جامعية').length >= PER.theses) break;
+    if (++thesisCount >= PER.theses) break;
   }
 }
 
@@ -229,7 +232,12 @@ const picks = [];
 
 // ── الكتابة ────────────────────────────────────────────────────
 // أسماء الملفات: بلا «/» (GitHub Pages بيرجع 404 على %2F) — نقطة بدل الشرطة
-for (const p of picks) p.file = fname(p.id);
+for (const p of picks) {
+  p.file = fname(p.id);
+  if (p.jsonld && p.jsonld.includes(encodeURIComponent(p.id) + '.html')) {
+    p.jsonld = p.jsonld.split(encodeURIComponent(p.id) + '.html').join(p.file);
+  }
+}
 const FILE_OF = new Map(picks.map(p => [p.id, p.file]));
 
 // تجميع الأشقاء: نفس الجامعة/المجلة/الناشر — روابط داخلية بتخلّي جوجل يوصل للصفحات بالزحف
