@@ -1,9 +1,9 @@
-import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=15543177a9';
-import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=15543177a9';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=15543177a9';
-import { thesisCard } from './rcard.js?v=15543177a9';
+import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=0ee5392ed9';
+import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=0ee5392ed9';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=0ee5392ed9';
+import { thesisCard } from './rcard.js?v=0ee5392ed9';
 
-window.__SEARCH_BUILD = 'ov-progress-6-manifest';
+window.__SEARCH_BUILD = 'ov-progress-7';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cache = new Map();
@@ -227,8 +227,12 @@ async function runSearch(q) {
   }
   // عدّاد الحد الأدنى: بنعيد الحساب كل ٤٠٠ مللي على اللي وصل من _ov ونعرضه بـ«+»
   let ovPaintAt = 0;
+  const ovStart = performance.now();
   const ovPartialPaint = () => {
     const now = performance.now();
+    // الرقم الجزئي بـ«+» ما يظهرش قبل ٣ ثواني من بداية الدمج:
+    // الاستعلام السريع يعدّي «…» → الرقم النهائي على طول، والبطيء بس هو اللي يشوف «+»
+    if (now - ovStart < 3000) return;
     if (now - ovPaintAt < 400) return;
     ovPaintAt = now;
     if (seq !== state.seq) return;
