@@ -144,6 +144,7 @@ async function famLive(q) {
     const tb = document.getElementById('typebar'); if (tb) tb.remove();
     const ml = document.getElementById('mlist-wrap'); if (ml) ml.remove();
     const em = document.getElementById('fam-empty'); if (em) em.remove();
+    homeSk(false);   // نطفي هياكل التحميل — من غيرها النتائج تفضل مخفية
     return;
   }
   if (isHome && !v) { const fc = document.getElementById('fam-cards'); if (fc) fc.hidden = false; }
