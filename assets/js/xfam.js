@@ -1,7 +1,7 @@
 // عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
-import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=0ee5392ed9';
+import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=1f45e70d47';
 import { loadJSON } from './gz.js';
-import { thesisCard, bookCard, articleCard, patentCard, abstractNote, highlight } from './rcard.js?v=0ee5392ed9';
+import { thesisCard, bookCard, articleCard, patentCard, abstractNote, highlight } from './rcard.js?v=1f45e70d47';
 import { abstractOf } from './artdata.js';
 
 const FAM = [
@@ -433,10 +433,22 @@ export async function renderGroups(q) {
     try { refs = await refsArr(f.base, toks, await splitFor(f.splitUrl)); } catch (e) { refs = []; }
     if (!refs.length) return;
     const rows = await titlesFor(f, refs);
-    const items = rows.map(r => '<li><a href="' + f.link(r) + '"><bdi>' + esc(f.titleOf(r)) + '</bdi></a>'
-      + (f.subOf(r) ? ' <small>' + esc(String(f.subOf(r)).slice(0, 60)) + '</small>' : '') + '</li>').join('');
+    // قاعدة المولى (١٤ ديسمبر): العناوين تظهر بالعربي — أي سجل بلا عنوان عربي ما يظهرش هنا
+    const ARX = /[\u0600-\u06FF]/;
+    const arRows = rows.filter(r => r && ARX.test(String(f.titleOf(r) || '')));
+    if (!arRows.length) return;
+    const items = arRows.map(r => {
+      const t = String(f.titleOf(r) || '');
+      const sub = f.subOf(r) ? String(f.subOf(r)).slice(0, 80) : '';
+      const href = f.link(r);
+      return '<article class="card"><div class="ctop"><h4 class="ct"><a href="' + href + '" dir="auto">' + esc(t.slice(0, 190)) + '</a></h4>'
+        + '<div class="badges"><span class="b b-topic">' + esc(f.title) + '</span></div></div>'
+        + '<div class="cm">' + (sub ? '<span class="a">' + esc(sub) + '</span>' : '') + '</div>'
+        + '<div class="cf"><span class="cs">المصدر: <b>' + esc(f.title) + '</b></span>'
+        + '<div class="ca"><a class="mb dl" href="' + href + '">افتح السجل</a></div></div></article>';
+    }).join('');
     parts.push({ n: refs.length, html: '<div class="xgroup"><h3>' + f.title + ' <span>(' + refs.length.toLocaleString('en-US') + ')</span></h3>'
-      + '<ul>' + items + '</ul>'
+      + '<div class="sec cards" style="margin-top:10px">' + items + '</div>'
       + '<a class="xall" href="' + f.url + '?q=' + encodeURIComponent(query) + '">كل نتايج ' + f.title + '</a></div>', order: refs.length });
   }));
   // مجلات

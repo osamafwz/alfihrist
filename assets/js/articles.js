@@ -1,10 +1,10 @@
 // Articles listing + search over the sharded index.
-import { norm, tokenize, variants, keyFor, shardFile } from './text.js?v=0ee5392ed9';
+import { norm, tokenize, variants, keyFor, shardFile } from './text.js?v=1f45e70d47';
 import { loadJSON } from './gz.js';
 import { manifest, records, abstractOf } from './artdata.js';
 import { loadFacets, detect } from './facets.js';
-import { showZeroHint, clearHint, renderTypeBar } from './xfam.js?v=0ee5392ed9';
-import { articleCard } from './rcard.js?v=0ee5392ed9';
+import { showZeroHint, clearHint, renderTypeBar } from './xfam.js?v=1f45e70d47';
+import { articleCard } from './rcard.js?v=1f45e70d47';
 import { setJsonLd } from './jsonld.js';
 import { srcChip, pdfSourceLabel } from './srcbox.js';
 
