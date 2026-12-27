@@ -3863,24 +3863,38 @@
    "invalid": 0,
    "rejectedNotPdf": 0,
    "totalAfter": 508915
+  },
+  {
+   "at": "2026-12-27T10:58:05.879Z",
+   "file": "theses_batch.json",
+   "source": "expand1227",
+   "university": "",
+   "country": "",
+   "received": 145395,
+   "prepared": 58393,
+   "added": 58393,
+   "duplicates": 71506,
+   "invalid": 15496,
+   "rejectedNotPdf": 0,
+   "totalAfter": 535172
   }
  ],
- "lastSource": "auc_part86",
+ "lastSource": "expand1227",
  "lastBatch": {
-  "at": "2026-12-25T05:59:51.092Z",
-  "file": "auc86.json",
-  "source": "auc_part86",
+  "at": "2026-12-27T10:58:05.879Z",
+  "file": "theses_batch.json",
+  "source": "expand1227",
   "university": "",
   "country": "",
-  "received": 8,
-  "prepared": 0,
-  "added": 0,
-  "duplicates": 8,
-  "invalid": 0,
+  "received": 145395,
+  "prepared": 58393,
+  "added": 58393,
+  "duplicates": 71506,
+  "invalid": 15496,
   "rejectedNotPdf": 0,
-  "totalAfter": 508915
+  "totalAfter": 535172
  },
- "updated": "2026-12-25T05:59:51.092Z",
- "totalRecords": 508915,
+ "updated": "2026-12-27T10:58:05.879Z",
+ "totalRecords": 535172,
  "note": "totalRecords reflects the built index (dedupe passes remove records after ingest)"
 }
