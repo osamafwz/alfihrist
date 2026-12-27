@@ -137,6 +137,11 @@ function homeSk(on) {
 async function famLive(q) {
   const isHome = document.body.classList.contains('home');
   const v = String(q || '').trim();
+  // حساب العائلات ممنوع يزاحم شظايا البحث: بنستنى أول كروت النتائج (٦ ثواني كحد أقصى)
+  { const t0 = Date.now();
+    while (Date.now() - t0 < 6000 && document.querySelectorAll('#res-list .card').length === 0) {
+      await new Promise(r => setTimeout(r, 150));
+    } }
   try { await renderFamCards(v); } catch (e) {}
   if (isHome) { try { await renderTypeBar(v, 'all'); } catch (e) {} }
   { const fc = document.getElementById('fam-cards'); if (fc) fc.removeAttribute('aria-busy'); homeSk(false); }
@@ -328,7 +333,9 @@ function computeCand(plan, buckets, N) {
         const df = (+post['#'] || 0) || (Object.keys(post).length - (post['#'] ? 1 : 0)) || 1;
         const idf = Math.log(1 + N / df);
         for (const d in post) {
-          if (d === '#') continue;
+          // مفاتيح مش معرّفات سجلات: '#' (عدد النتائج) و'p' (بيانات الشظية [1]).
+          // 'p' كان بيتحسب سجل فبيطلب كارت NaN.json ويضيّع كارت من العشرين.
+          if (d === '#' || !/^\d+$/.test(d)) continue;
           const m = post[d];
           const s = idf * maskWeight(m);
           if (s > (hits.get(d) || 0)) hits.set(d, s);
@@ -566,7 +573,8 @@ async function renderResults() {
   if (rseq !== state.rseq) { paintShown(); return; }   // رسم أحدث بدأ — ما نكتبش نتيجة قديمة
   renderGroups(state.q);
   if (document.body.classList.contains('home') && state.q.trim()) {
-    try { await renderTypeBar(state.q, 'all'); } catch (e) {}
+    // بلا انتظار: شريط العائلات بيتحسب في الخلفية، والكروت تظهر فورًا
+    Promise.resolve().then(() => renderTypeBar(state.q, 'all')).catch(() => {});
   }
   renderFilters();
   const list = $('#res-list');
