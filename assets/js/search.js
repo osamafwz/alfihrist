@@ -365,17 +365,22 @@ function computeCand(plan, buckets, N) {
 async function applyPhraseBoost() {
   const qn = norm(state.q).trim();
   if (!qn || state.toks.length < 2) return;
-  // تعزيز العبارة محتاج شظايا كروت: نحدّه بأول صفحة، عشان ما نستناش عشرات الشظايا قبل أي رسم
-  const subset = state.cand.slice(0, Math.max(20, state.per || 20));
-  await ensureDocs(subset.map(c => c.d));
+  // الترتيب المطلوب: العبارة كاملة في العنوان أو المؤلف الأول الأول، وبعدهم الباقي.
+  // العبارة الكاملة محتاجة نص السجل، فبنفحص السجلات اللي طلبت العنوان أو المؤلف (m&3) في نافذة محدودة
+  // + أول صفحة دايمًا، عشان ما نحمّلش آلاف شظايا كروت على استعلام شائع.
+  const CAP = 150;
+  const head = state.cand.slice(0, Math.max(20, state.per || 20));
+  const probe = state.cand.filter(c => (c.m & 3) !== 0).slice(0, CAP);
+  const ids = [...new Set([...head, ...probe].map(c => c.d))];
+  await ensureDocs(ids);
   for (const c of state.cand) {
     const doc = state.docMap[c.d];
     if (!doc) { c.boost = 0; continue; }
     const t = norm(doc[0] || ''), a = norm(doc[6] || '');
     c.boost = t.includes(qn) ? 2 : (a.includes(qn) ? 1 : 0);
   }
-  const titleHit = c => (c.m & 1) ? 1 : 0;   // مطابقة العنوان تسبق دائمًا
-  state.cand.sort((x, y) => titleHit(y) - titleHit(x) || (y.boost || 0) - (x.boost || 0) || y.score - x.score);
+  const titleHit = c => (c.m & 1) ? 1 : 0;
+  state.cand.sort((x, y) => (y.boost || 0) - (x.boost || 0) || titleHit(y) - titleHit(x) || y.score - x.score);
 }
 
 function renderNoAll() {
