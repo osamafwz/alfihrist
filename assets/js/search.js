@@ -283,7 +283,6 @@ async function runSearch(q) {
       state.cand = [...r2.cand.entries()]
         .map(([d, meta]) => ({ d, score: meta.score, m: r2.masks.get(d) || 0 }))
         .filter(c => (c.m & FIELD) !== 32);
-      applyPhraseBoost();
       await renderResults();
     }).catch(() => {});
   }
@@ -363,20 +362,20 @@ function computeCand(plan, buckets, N) {
   return { cand, masks };
 }
 
-function applyPhraseBoost() {
-  // ترتيب عرض بس — ممنوع يلمس العدّاد أو يقلّم النتائج.
-  // أولوية العرض من الحقل اللي طلبت فيه الكلمات: العنوان، ثم المؤلف، ثم الموضوعات، والباقي آخر حاجة
-  // (مطابقة الجامعة/القسم/الملخص بس تبقى تحت). من غير أي تحميل لشظايا كروت.
-  const qn = norm(state.q || '').trim();
-  if (!qn || !state.toks || state.toks.length < 2) return;
-  const tier = c => {
-    const m = c.m & FIELD;
-    if (m & 1) return 4;
-    if (m & 2) return 3;
-    if (m & 8) return 2;
-    return 1;
-  };
-  state.cand.sort((x, y) => tier(y) - tier(x) || y.score - x.score);
+async function applyPhraseBoost() {
+  const qn = norm(state.q).trim();
+  if (!qn || state.toks.length < 2) return;
+  // تعزيز العبارة محتاج شظايا كروت: نحدّه بأول صفحة، عشان ما نستناش عشرات الشظايا قبل أي رسم
+  const subset = state.cand.slice(0, Math.max(20, state.per || 20));
+  await ensureDocs(subset.map(c => c.d));
+  for (const c of state.cand) {
+    const doc = state.docMap[c.d];
+    if (!doc) { c.boost = 0; continue; }
+    const t = norm(doc[0] || ''), a = norm(doc[6] || '');
+    c.boost = t.includes(qn) ? 2 : (a.includes(qn) ? 1 : 0);
+  }
+  const titleHit = c => (c.m & 1) ? 1 : 0;   // مطابقة العنوان تسبق دائمًا
+  state.cand.sort((x, y) => titleHit(y) - titleHit(x) || (y.boost || 0) - (x.boost || 0) || y.score - x.score);
 }
 
 function renderNoAll() {
