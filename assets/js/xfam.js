@@ -602,7 +602,26 @@ export async function renderTypeBar(q, cur) {
   const seq = ++tbarSeq;
   if (!query) { if (old) old.remove(); return; }
   let rows = tbarCache.get(query);
-  if (!rows) { try { rows = await countsAll(query); } catch (e) { console.warn('[alfihrist] countsAll failed', e); rows = []; } tbarCache.set(query, rows); }
+  if (!rows) {
+    // الشريط ما يبدأش حساب العائلات قبل ما نتايج الرسائل ترسم — الحساب المتوازي كان
+    // بيزاحم شظايا الرسائل ويطوّل البحث من ثانية لـ١٠٠ ثانية على الرئيسية.
+    if (isHome() && !window.__thesCounts) {
+      await new Promise(res => {
+        const t0 = Date.now();
+        const iv = setInterval(() => {
+          if (window.__thesCounts || Date.now() - t0 > 5000) { clearInterval(iv); res(); }
+        }, 120);
+      });
+    }
+    try { rows = await countsAll(query); } catch (e) { console.warn('[alfihrist] countsAll failed', e); rows = []; }
+    tbarCache.set(query, rows);
+  }
+  // رقم الرسائل في الشريط = نفس رقم العدّاد اللي شافه الزائر (مصدر واحد، مش حساب تاني)
+  const tc0 = window.__thesCounts;
+  if (tc0 && String(tc0.q || '').trim() === query) {
+    const th = rows.find(r => r.key === 'theses');
+    if (th && Number(tc0.total) >= 0) th.n = Number(tc0.total);
+  }
   if (seq !== tbarSeq) return;
   const t = (window.SITE && window.SITE.texts) || {};
   const have = rows.filter(r => r.n > 0);
