@@ -1,7 +1,7 @@
 // عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
-import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=1f45e70d47';
+import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=77bd74f901';
 import { loadJSON } from './gz.js';
-import { thesisCard, bookCard, articleCard, patentCard, abstractNote, highlight } from './rcard.js?v=1f45e70d47';
+import { thesisCard, bookCard, articleCard, patentCard, abstractNote, highlight } from './rcard.js?v=77bd74f901';
 import { abstractOf } from './artdata.js';
 
 const FAM = [
@@ -433,13 +433,24 @@ export async function renderGroups(q) {
     try { refs = await refsArr(f.base, toks, await splitFor(f.splitUrl)); } catch (e) { refs = []; }
     if (!refs.length) return;
     const rows = await titlesFor(f, refs);
-    // قاعدة المولى (١٤ ديسمبر): العناوين تظهر بالعربي — أي سجل بلا عنوان عربي ما يظهرش هنا
+    // قاعدة المولى (١٤ ديسمبر + ٢٧ ديسمبر): عناوين عربية فقط، وبلا ذيول لاتينية
     const ARX = /[\u0600-\u06FF]/;
-    const arRows = rows.filter(r => r && ARX.test(String(f.titleOf(r) || '')));
+    const cleanAr = v => {
+      let t = String(v || '');
+      t = t.replace(/\([^)]*[A-Za-z][^)]*\)/g, ' ');
+      t = t.split('/').filter(seg => !/[A-Za-z]{2,}/.test(seg) || ARX.test(seg)).join(' ');
+      t = t.replace(/[A-Za-z][A-Za-z0-9 .:_\-]{2,}/g, ' ');
+      t = t.replace(/^(Author|By|مؤلف|المؤلف)\s*:\s*/i, ' ');
+      return t.replace(/\s+/g, ' ').trim();
+    };
+    const arRows = rows.map(r => {
+      if (!r) return null;
+      const t = cleanAr(f.titleOf(r));
+      if (!t || !ARX.test(t)) return null;
+      return { r, t, sub: cleanAr(f.subOf(r)).slice(0, 80) };
+    }).filter(Boolean);
     if (!arRows.length) return;
-    const items = arRows.map(r => {
-      const t = String(f.titleOf(r) || '');
-      const sub = f.subOf(r) ? String(f.subOf(r)).slice(0, 80) : '';
+    const items = arRows.map(({ r, t, sub }) => {
       const href = f.link(r);
       return '<article class="card"><div class="ctop"><h4 class="ct"><a href="' + href + '" dir="auto">' + esc(t.slice(0, 190)) + '</a></h4>'
         + '<div class="badges"><span class="b b-topic">' + esc(f.title) + '</span></div></div>'
