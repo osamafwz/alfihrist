@@ -369,8 +369,12 @@ async function applyPhraseBoost() {
   // ثم كل الكلمات في العنوان/المؤلف، والباقي (بما فيه مطابقة الجامعة/القسم فقط) آخر حاجة.
   // ترتيب حقول الرسالة: 0 عنوان، 1 باحث، 2 قسم، 3 سنة، 6 جامعة، 8 تخصص دقيق، 9 موضوع.
   const toks = state.toks.map(t => norm(t)).filter(Boolean);
-  const head = state.cand.slice(0, Math.max(20, state.per || 20));
-  const probe = state.cand.filter(c => (c.m & 11) !== 0).slice(0, 400);
+  // لازم نختار النافذة بالأعلى تنقيطًا، مش بترتيب الإدخال — وإلا بتتاخد سجلات عشوائية
+  const byScore = [...state.cand].sort((a, b) => b.score - a.score);
+  const head = byScore.slice(0, Math.max(20, state.per || 20));
+  const probe = byScore.filter(c => (c.m & 1) !== 0).slice(0, 250)
+    .concat(byScore.filter(c => (c.m & 2) !== 0).slice(0, 100))
+    .concat(byScore.filter(c => (c.m & 8) !== 0).slice(0, 100));
   const ids = [...new Set([...head, ...probe].map(c => c.d))];
   await ensureDocs(ids);
   const hasAll = txt => toks.length > 0 && toks.every(t => txt.includes(t));
