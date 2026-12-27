@@ -1,7 +1,7 @@
 // عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
-import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=9c589e3f8a';
+import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=550bc18e9d';
 import { loadJSON } from './gz.js';
-import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=9c589e3f8a';
+import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=550bc18e9d';
 import { abstractOf } from './artdata.js';
 
 const FAM = [
@@ -667,8 +667,10 @@ export async function renderTypeBar(q, cur) {
       let box = ml0;
       if (!box) {
         box = document.createElement('section'); box.id = 'mlist-wrap'; box.className = 'mlist-wrap';
+        const wrap0 = document.getElementById('search-results-wrap');
         const anchor = document.getElementById('fam-cards') || document.querySelector('.hero') || document.querySelector('main');
-        if (anchor) anchor.insertAdjacentElement('afterend', box);
+        if (wrap0) wrap0.insertAdjacentElement('beforebegin', box);
+        else if (anchor) anchor.insertAdjacentElement('afterend', box);
       }
       if (box) box.innerHTML = '<div class="mlist-zero"><strong>لا توجد نتائج مطابقة</strong>'
         + '<p>لا يوجد سجل يحتوي كل كلمات «' + mlEsc(query) + '». جرّب كلمة واحدة، أو تصفّح <a href="isced.html">التخصصات</a>.</p></div>';
@@ -685,8 +687,12 @@ export async function renderTypeBar(q, cur) {
   bar.innerHTML = html;
   if (cur === 'all') { bar.setAttribute('data-merged', '1'); }
   if (cur === 'all') {
+    // الشريط والسرد بره الـhero دايمًا: renderFamCards بيمسح #fam-cards، والرجوع لخانة
+    // البحث بيحطهم جوه عمود الـhero الضيق فالكروت تصغر (~300px) رغم قاعدة الـ594px.
+    const wrap = document.getElementById('search-results-wrap');
     const fc = document.getElementById('fam-cards');
-    if (fc) { if (bar.nextElementSibling !== fc) fc.insertAdjacentElement('beforebegin', bar); }
+    if (wrap) { if (bar.nextElementSibling !== wrap) wrap.insertAdjacentElement('beforebegin', bar); }
+    else if (fc) { if (bar.nextElementSibling !== fc) fc.insertAdjacentElement('beforebegin', bar); }
     else if (!bar.isConnected) {
       const a = searchAnchor();
       const target = document.querySelector('.result-top') || document.getElementById('res-count') || document.getElementById('res-list');
@@ -795,6 +801,9 @@ function mlPaint() {
   if (!list) {
     list = document.createElement('section'); list.id = 'mlist-wrap'; list.className = 'mlist-wrap';
     host.insertAdjacentElement('afterend', list);
+  } else if (list.previousElementSibling !== host) {
+    // لو الشريط اتنقل بره الـhero والسرد لسه جوه، السرد يتبعه فورًا
+    host.insertAdjacentElement('afterend', list);
   }
   const use = ML.filter === 'all' ? keys : keys.filter(k => k === ML.filter);
   const rows = [];
@@ -873,9 +882,6 @@ document.addEventListener('thes-list', async () => {
 });
 
 export async function loadMergedHome(q, rows) {
-  // قرار المولى ٢٧ ديسمبر ١٨:١٠ — مسار «البحث في جميع الأقسام» اتشال من الرئيسية.
-  // حارس نهائي: أي نداء متبقّي على الرئيسية مالهوش أثر (السلوك القديم: عدّاد الرسائل + كروتها).
-  if (typeof document !== 'undefined' && document.body && document.body.classList.contains('home')) return;
   const query = String(q || '').trim();
   const list = document.getElementById('mlist-wrap');
   if (!query) { ML.q = ''; if (list) list.remove(); return; }
