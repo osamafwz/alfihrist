@@ -706,10 +706,11 @@ export async function renderTypeBar(q, cur) {
 
 
 // ---------- سرد نتائج الرئيسية بنفس شكل التصفح (قائمة موحّدة + فلتر نوع داخل الصفحة) ----------
-// ترتيب كروت نتائج الرئيسية من المنبع (أمر المولى ٢٧ ديسمبر): كتب، رسائل، مقالات، مجلات، براءات —
-// دورة ثابتة بالتناوب، وكل قسم يكمّل من قائمته لما قسم قبله يخلص.
+// ترتيب كروت نتائج الرئيسية من المنبع (أمر المولى ٢٧ ديسمبر): بلوكات ثابتة —
+// ٥ كتب، ٥ رسائل، ٥ مقالات، ٥ مجلات، ٥ براءات (إن وجدت)، ثم تتكرر الدورة.
+// القسم اللي نتائجه أقل من ٥ يظهر اللي عنده بس، والدورة تكمّل من القسم اللي بعده.
 const ML_ORDER = ['books', 'theses', 'articles', 'magazines', 'patents'];
-const ML = { q: '', items: { books: [], theses: [], articles: [], magazines: [], patents: [] }, filter: 'all', shown: 24, rows: null };
+const ML = { q: '', items: { books: [], theses: [], articles: [], magazines: [], patents: [] }, filter: 'all', shown: 25, rows: null };
 const ML_LABEL = { books: 'كتاب', theses: 'رسالة', articles: 'مقالة', magazines: 'مجلة', patents: 'براءة' };
 const ML_TITLE = { books: 'الكتب والمخطوطات', theses: 'الرسائل العلمية', articles: 'المقالات العلمية', magazines: 'المجلات العلمية', patents: 'براءات الاختراع' };
 const mlEsc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -742,7 +743,13 @@ function mlPaint() {
   let more = true;
   while (more) {
     more = false;
-    use.forEach((k, i) => { const r = ML.items[k][idx[i]]; if (r) { rows.push(r); idx[i]++; more = true; } });
+    use.forEach((k, i) => {
+      for (let n = 0; n < 5; n++) {
+        const r = ML.items[k][idx[i]];
+        if (!r) break;
+        rows.push(r); idx[i]++; more = true;
+      }
+    });
   }
   const shown = rows.slice(0, ML.shown);
   const toks = [...new Set(tokenize(ML.q))].filter(Boolean);
@@ -780,8 +787,8 @@ function mlPaint() {
 
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('#typebar .tchip[data-k]');
-  if (b) { ML.filter = b.getAttribute('data-k'); ML.shown = 24; mlPaint(); return; }
-  if (e.target.id === 'ml-more') { ML.shown += 24; mlPaint(); }
+  if (b) { ML.filter = b.getAttribute('data-k'); ML.shown = 25; mlPaint(); return; }
+  if (e.target.id === 'ml-more') { ML.shown += 25; mlPaint(); }
 });
 
 document.addEventListener('thes-list', async () => {
@@ -799,7 +806,7 @@ export async function loadMergedHome(q, rows) {
   const list = document.getElementById('mlist-wrap');
   if (!query) { ML.q = ''; if (list) list.remove(); return; }
   if (ML.q === query && ML.loading && Date.now() - ML.loading < 30000) return;
-  ML.loading = Date.now(); ML.q = query; ML.filter = 'all'; ML.shown = 24; ML.rows = {};
+  ML.loading = Date.now(); ML.q = query; ML.filter = 'all'; ML.shown = 25; ML.rows = {};
   const stale = document.getElementById('mlist-wrap'); if (stale) stale.innerHTML = '';
   const tb0 = document.getElementById('typebar'); if (tb0) tb0.innerHTML = '';
   ML.items = { books: [], theses: [], articles: [], magazines: [], patents: [] };

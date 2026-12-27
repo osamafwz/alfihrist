@@ -1,6 +1,6 @@
 import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=7b4127599e';
 import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=7b4127599e';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=20261227order2';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=20261227blocks5';
 import { thesisCard } from './rcard.js?v=7b4127599e';
 
 window.__SEARCH_BUILD = 'ov-progress-7';
