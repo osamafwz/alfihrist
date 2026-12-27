@@ -257,17 +257,7 @@ async function search(q, expanded) {
   }
   state.matchTotal = cur.size;
   const allRefStrings = [...cur];
-  // عدّ الأعمال بيحمّل شظايا data/books/work لكل شظية مطابقة — على كلمة شائعة دي مئات الطلبات،
-  // وكانت بتعلّق البحث قبل أي رسم. بنرسم فورًا بعدد النسخ، والعدّاد يتصحح لوحده لما الحساب يخلص.
-  state.worksTotal = cur.size;
-  const _wseq = seq;
-  const _shardN = new Set(allRefStrings.map(r => r.slice(0, r.lastIndexOf(':')))).size;
-  if (_shardN <= 400) {
-    worksFromRefs(allRefStrings).then(wc => {
-      if (_wseq !== state.seq || state.mode !== 'search') return;
-      if (wc && wc.works) { state.worksTotal = wc.works; try { render(); } catch (e) {} }
-    }).catch(() => {});
-  }
+  try { const wc = await worksFromRefs(allRefStrings); state.worksTotal = wc.works; } catch (e) { state.worksTotal = null; }
   const pvNow = $('provider').value, lvNow = $('lang').value, tpNow = ($('topic') || {}).value;
   const filtering = !!(pvNow || lvNow || tpNow);
   const allRefs = [...cur].slice(0, filtering ? 2000 : 45).map(d => d.split(':'));
