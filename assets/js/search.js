@@ -1,9 +1,9 @@
-import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=1c9b352279';
-import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=1c9b352279';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=1c9b352279';
-import { thesisCard } from './rcard.js?v=1c9b352279';
+import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=9c589e3f8a';
+import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=9c589e3f8a';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=9c589e3f8a';
+import { thesisCard } from './rcard.js?v=9c589e3f8a';
 
-window.__SEARCH_BUILD = 'ov-progress-8-mergeq';
+window.__SEARCH_BUILD = 'ov-progress-9-thesesonly';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cache = new Map();
@@ -160,7 +160,8 @@ async function famLive(q) {
       await new Promise(r => setTimeout(r, 150));
     } }   // البوابة للبحث بس — الرئيسية الفاضية تعرض كروت العائلات فورًا
   try { await renderFamCards(v); } catch (e) {}
-  if (isHome) { try { await renderTypeBar(v, 'all'); } catch (e) {} }
+  // قرار المولى ٢٧ ديسمبر ١٨:١٠ — مسار «البحث في جميع الأقسام» اتشال من الرئيسية.
+  // الرئيسية بترجع لمسار الرسائل القديم: عدّاد + كروت، من غير renderTypeBar('all') ولا loadMergedHome.
   { const fc = document.getElementById('fam-cards'); if (fc) fc.removeAttribute('aria-busy'); homeSk(false); }
   if (!isHome) return;
   const old = document.getElementById('fam-empty');
@@ -168,8 +169,9 @@ async function famLive(q) {
   if (!v) return;
   const el = document.getElementById('fam-cards');
   if (el && !el.hidden && el.querySelector('a.famcard')) return;
-  // لو السرد الموحّد فيه نتائج مش محتاجين رسالة «مفيش نتائج»
-  if (document.querySelectorAll('.mlist-wrap .card').length) return;
+  // مفيش سرد موحّد خلاص: رسالة «مفيش نتائج» تظهر بس لو عدّاد الرسائل نفسه صفر
+  const tc = window.__thesCounts;
+  if (!(tc && String(tc.q || '').trim() === v && Number(tc.total) === 0)) return;
   const msg = document.createElement('p');
   msg.id = 'fam-empty';
   msg.style.cssText = 'text-align:center;color:var(--soft,#6b7280);font-size:14.5px;padding:14px 16px;margin:0';
@@ -287,21 +289,6 @@ async function runSearch(q) {
   if (!cand.size) {
     // الصفر هنا سببه فشل تحميل جزء من الفهرس: نقول «تعذّر البحث» بصراحة
     if (shardFailed) { docsFallback(); return; }
-    // الرئيسية: مطابقة تامة ١٠٠٪ — مفيش بادئة ولا «أي كلمة» ولا أي توسيع
-    if (document.body.classList.contains('home')) {
-      // صفر في الرسائل مش صفر في الفهرست: السرد الموحّد لازم يفضل يدوّر في باقي العائلات
-      window.__thesList = { q: state.q.trim(), total: 0, rows: [] };
-      window.__thesCounts = { q: state.q, total: 0, ma: 0, phd: 0 };
-      document.dispatchEvent(new CustomEvent('thes-list'));
-      document.dispatchEvent(new CustomEvent('thes-counts'));
-      const rc0 = $('#res-count');
-      if (rc0) rc0.innerHTML = 'جارٍ البحث في جميع الأقسام عن <span class="q">«' + esc(state.q.trim()) + '»</span>…';
-      const rt0 = $('#res-time'); if (rt0) rt0.textContent = '';
-      const rl0 = $('#res-list'); if (rl0) rl0.innerHTML = '';
-      window.__searchIdle = Date.now();   // famLive هيكمل ويرسم السرد الموحّد (مصدر واحد للنداء)
-      if (window.FHLOAD) window.FHLOAD.end(); else { const lb0 = $('#loadbar'); if (lb0) lb0.classList.remove('on'); }
-      return;
-    }
     // مطابقة تامة: كل الكلمات بس — مفيش بادئة ولا «أي كلمة»
     renderEmpty();
     return;
@@ -537,16 +524,6 @@ function pagerHTML(cur, total) {
 // (رسم أحدث بدأ) كان العدّاد بيفضل رقم من غير كروت. الدالة دي بتتصحّح من الواقع دايمًا.
 function paintShown() {
   const rc = document.getElementById('res-count');
-  if (rc && document.body.classList.contains('home')) {
-    const mt = window.__mergedTotal;
-    if (mt && mt.q === state.q.trim() && (mt.total || mt.done)) {
-      // done: البحث الموحّد خلص (حتى لو صفر أو فيه أقسام فشلت) — بنكتب نتيجته زي ما هي
-      if (mt.html) { rc.innerHTML = mt.html; return; }
-      rc.innerHTML = '<b>' + (mt.total || 0).toLocaleString('en-US') + '</b> نتيجة في جميع الأقسام لـ <span class="q">«' + esc(mt.q) + '»</span>';
-      return;
-    }
-    if (state.q.trim()) { rc.innerHTML = 'جارٍ البحث في جميع الأقسام عن <span class="q">«' + esc(state.q.trim()) + '»</span>…'; return; }
-  }
   const list = document.getElementById('res-list');
   const info = state.shown;
   if (!rc || !list || !info || !info.total) return;
@@ -581,8 +558,7 @@ async function renderResults() {
   const rcEl = $('#res-count');
   state.shown = { total: rows.length, target: slice.length, q: state.q.trim() };
   const ovWait = state.ovPending && state.ovSeq === state.seq && !state.ovTimedOut;
-  if (rcEl && document.body.classList.contains('home')) rcEl.innerHTML = 'جارٍ البحث في جميع الأقسام عن <span class="q">«' + esc(state.q.trim()) + '»</span>…';
-  else if (rcEl) rcEl.innerHTML = ovWait
+  if (rcEl) rcEl.innerHTML = ovWait
     ? (state.ovPartial > 0
         ? '<b>' + state.ovPartial.toLocaleString('en-US') + '+</b> نتيجة لـ <span class="q">«' + esc(state.q.trim()) + '»</span>'
         : '<b>…</b> نتيجة لـ <span class="q">«' + esc(state.q.trim()) + '»</span>')
@@ -667,6 +643,12 @@ async function renderResults() {
   const rendered = cardsOut.length;
   const html = cardsOut.join('');
   window.__thesList = { q: state.q.trim(), total: rows.length, rows: display.map(r => { const rec = state.docMap[r.d]; return rec ? { k: 'theses', r: rec, t: rec[0], s: rec[3] || rec[1] || '', h: rec[7] } : null; }).filter(Boolean).slice(0, 24) };
+  // الرئيسية: «المزيد» يجيب دفعات رسائل تانية من نفس النتائج المرتبة، بدل رابط يودّي بره
+  window.__thesFetch = async (offset, limit) => {
+    const part = rows.slice(offset, offset + limit);
+    await ensureDocs(part.map(r => r.d));
+    return { total: rows.length, next: offset + part.length, rows: part.map(r => { const rec = state.docMap[r.d]; return rec ? { k: 'theses', r: rec, t: rec[0], s: rec[3] || rec[1] || '', h: rec[7] } : null; }).filter(Boolean) };
+  };
   try { document.dispatchEvent(new CustomEvent('thes-list')); } catch (e) {}
   if (list) list.innerHTML = html || '<li class="res-empty"><strong>لا توجد نتائج مطابقة</strong><span>جرّب كلمة أوسع، أو اكتب المصطلح بالإنجليزية، أو أزل عوامل التصفية.</span></li>';
   // العدّاد بيتحسب من الكروت المرسومة فعلاً (DOM) — بيتنادى في آخر الدالة وبعد أي تعديل متأخر

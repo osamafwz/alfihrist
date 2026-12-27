@@ -1004,11 +1004,3 @@ body.cs-closed #filters{display:none !important}
 
 /* هيكل عظمي للبحث: سطر «انتظر، جاري البحث في <العدد> سجل» فوق كروت الهيكل */
 .fh-sk-line{font-size:13px;color:var(--ink2);opacity:.75;margin:0 0 10px}
-
-/* نتائج بحث الرئيسية (ديسكتوب فقط): عرض مقروء متوسط، والموبايل زي ما هو */
-@media(min-width:721px){
-  /* حدود النتائج = حدود الكتلة الخضراء فوقها بالضبط: 594px (208-801 عند عرض 1024) */
-  #search-results-wrap,.mlist-wrap,.tbar{width:min(594px,calc(100vw - 52px));max-width:594px;margin-inline:auto;padding-inline:0;box-sizing:border-box}
-  body.searching main.wrap{padding-inline:0}
-  .mlist-wrap .isced-list{width:100%;box-sizing:border-box}
-}
