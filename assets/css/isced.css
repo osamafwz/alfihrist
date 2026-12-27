@@ -1,0 +1,55 @@
+/* صفحات التصنيف الأكاديمي + حالات الفلتر الفاضي */
+.isced-zero{color:#8B9A92;font-weight:600}
+.badge-empty{display:inline-block;margin-inline-start:6px;padding:1px 7px;border-radius:999px;background:#EFE7D6;color:#8A7B5C;font-size:11px;font-weight:700;vertical-align:middle}
+tr.isced-empty-row td{opacity:.72}
+.empty-state{background:#fff;border:1px solid var(--lnd);border-radius:16px;padding:26px 22px;text-align:center;margin:18px 0}
+.empty-state h2{font-size:19px;margin:0 0 8px;color:#17392D}
+.empty-state p{color:#5B6B63;font-size:14px;margin:0 0 16px;line-height:1.75}
+.empty-state code{background:#F3EFE3;padding:1px 6px;border-radius:6px;font-size:12.5px}
+.es-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
+.es-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:10px;border:1px solid var(--lnd);background:#fff;color:#17392D;font-weight:700;font-size:13.5px;text-decoration:none}
+.es-btn.primary{background:#0F766E;color:#fff;border-color:#0F766E}
+.es-chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 16px}
+.es-chips a{font-size:12.5px;padding:5px 11px;border-radius:999px;background:#F3EFE3;color:#4A5A52;text-decoration:none}
+.es-search{display:flex;gap:8px;max-width:430px;margin:0 auto}
+.es-search input{flex:1;padding:10px 13px;border:1px solid var(--lnd);border-radius:10px;font-family:inherit;font-size:14px}
+.es-search button{padding:10px 18px;border-radius:10px;border:0;background:#C8A24A;color:#1B2B23;font-weight:800;font-family:inherit;cursor:pointer}
+
+.isced-chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.isced-chip{border:1px solid var(--lnd);background:#fff;color:#17392D;border-radius:999px;padding:6px 14px;font-family:inherit;font-weight:700;font-size:13px;cursor:pointer}
+.isced-chip.on{background:#0F766E;color:#fff;border-color:#0F766E}
+.isced-links{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+.isced-links a{padding:8px 15px;border-radius:10px;background:#F3EFE3;color:#17392D;font-weight:700;font-size:13.5px;text-decoration:none}
+.isced-search{display:flex;gap:8px;max-width:460px;margin:0 0 18px}
+.isced-search input{flex:1;padding:10px 13px;border:1px solid var(--lnd);border-radius:10px;font-family:inherit;font-size:14px}
+.isced-search button{padding:10px 18px;border-radius:10px;border:0;background:#C8A24A;color:#1B2B23;font-weight:800;font-family:inherit;cursor:pointer}
+
+.isced-filter-note{background:#F3EFE3;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13.5px;color:#17392D}
+.isced-filter-note a{margin-inline-start:10px;color:#0F766E;font-weight:700}
+.filter-empty{background:#fff;border:1px solid var(--lnd);border-radius:14px;padding:18px;text-align:center;margin:14px 0}
+.filter-empty p{margin:0 0 10px;color:#4A5A52;font-size:14px}
+
+.res-empty .empty-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.res-empty span{display:block;margin-top:6px}
+#res-list > li,#res-list .res-empty,.res-empty{list-style:none}
+.isced-filter-note a{margin-inline-start:14px}
+.es-search,.isced-search{max-width:100%;box-sizing:border-box}
+.es-search input,.isced-search input{min-width:0;width:100%;box-sizing:border-box}
+.es-search button,.isced-search button{flex:none}
+.es-actions,.isced-links,.es-chips,.isced-chips{max-width:100%}
+.es-btn{max-width:100%;box-sizing:border-box;text-align:center;white-space:normal}
+.tbl-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+/* تمييز التخصص الرئيسي عن الفرعي — العين تلاقي الرئيسي فورًا */
+table tr.isced-broad td{background:#FBF4E3;font-weight:800;color:#12261F;font-size:13.5px;border-top:2px solid #E3C27A}
+table tr.isced-broad td:first-child{padding-inline-start:12px}
+table tr.isced-broad code{color:#1B5E49;font-weight:800;font-size:12px}
+table tr.isced-broad td:last-child{color:#8A6A16}
+table tr.isced-child td{background:#FFFFFF;font-weight:400;color:#4A5A54;font-size:12.5px}
+table tr.isced-child td:first-child{padding-inline-start:30px;position:relative}
+table tr.isced-child td:first-child::before{content:"↳";position:absolute;inset-inline-start:12px;color:#B98524;font-size:11px;opacity:.85}
+table tr.isced-child code{font-size:11px;color:#7A8A83;font-weight:600}
+table tr.isced-child.isced-empty-row td{color:#9AA8A2}
+
+table tr.isced-broad td:not(:first-child),table tr.isced-child td:not(:first-child){white-space:nowrap;font-variant-numeric:tabular-nums;font-size:12px}
+table tr.isced-broad td:not(:first-child){font-size:12.5px}

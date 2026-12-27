@@ -1,0 +1,19 @@
+{
+ "total": 476779,
+ "grand_total": 1689715,
+ "theses": 476779,
+ "books": 565288,
+ "articles": 627150,
+ "patents": 20498,
+ "magazines": 10132,
+ "languages": {
+  "ar": 223491,
+  "en": 108253,
+  "other": 145035
+ },
+ "universities": 3455,
+ "repositories": 298,
+ "fields": 11,
+ "topics": 15,
+ "updated": "2026-12-26"
+}

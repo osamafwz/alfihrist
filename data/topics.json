@@ -1,0 +1,64 @@
+{
+ "topics": [
+  {
+   "slug": "medicine",
+   "name": "الطب والعلوم الصحية"
+  },
+  {
+   "slug": "education",
+   "name": "التربية والتعليم"
+  },
+  {
+   "slug": "business",
+   "name": "الاقتصاد وإدارة الأعمال"
+  },
+  {
+   "slug": "law",
+   "name": "القانون"
+  },
+  {
+   "slug": "engineering",
+   "name": "الهندسة"
+  },
+  {
+   "slug": "social",
+   "name": "العلوم الاجتماعية والإعلام"
+  },
+  {
+   "slug": "literature",
+   "name": "الآداب واللغات"
+  },
+  {
+   "slug": "psychology",
+   "name": "علم النفس والإرشاد"
+  },
+  {
+   "slug": "sharia",
+   "name": "الشريعة والدراسات الإسلامية"
+  },
+  {
+   "slug": "science",
+   "name": "العلوم الطبيعية"
+  },
+  {
+   "slug": "computing",
+   "name": "علوم الحاسوب وتقنية المعلومات"
+  },
+  {
+   "slug": "arts",
+   "name": "الفنون والتصميم"
+  },
+  {
+   "slug": "agriculture",
+   "name": "الزراعة والغذاء"
+  },
+  {
+   "slug": "sport",
+   "name": "التربية الرياضية"
+  },
+  {
+   "slug": "other",
+   "name": "مواضيع أخرى"
+  }
+ ]
+}

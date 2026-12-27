@@ -1,0 +1,8 @@
+{
+ "min_ratio": 0.4,
+ "max_drift": 0.3,
+ "sample": 100,
+ "checked": 0,
+ "failed": 0,
+ "domains": []
+}

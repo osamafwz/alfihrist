@@ -1,0 +1,158 @@
+:root{
+  /* الكتلة الخضراء */
+  --hero-pad-x:26px;
+  --hero-pad-b:50px;
+  --hero-pad-t:60px;
+  --green-max-w:1180px;
+  --green-min-h:0px;
+  --green-pad-y:28px;
+  --green-pad-x:28px;
+  --green-radius:18px;
+  --green-bg1:#17392D;
+  --green-bg2:#102A21;
+  --green-angle:160deg;
+  --green-border-w:1px;
+  --green-border-c:#244A3D;
+  --green-shadow:0 18px 40px rgba(16,42,33,.22);
+  --green-gap:10px;
+  --green-cols:2;
+  --green-inner-pad:0px;
+  /* بلوك الرقم */
+  --num-size:22px;
+  --num-weight:800;
+  --num-color:#F7D98C;
+  --num-ls:-0.3px;
+  --num-label-size:12px;
+  --num-label-color:#B7CCC3;
+  --num-bg:rgba(255,255,255,.055);
+  --num-radius:13px;
+  --num-pad-y:14px;
+  --num-pad-x:15px;
+  --num-border-w:1px;
+  --num-border-c:rgba(255,255,255,.09);
+  /* عنوان الكتلة والشارة */
+  --ahtitle-size:13.5px;
+  --ahtitle-weight:700;
+  --ahtitle-color:#F5E8C8;
+  --badge-size:11px;
+  --badge-color:#9EC2B4;
+  --dot-color:#4CC38A;
+  /* خانة البحث */
+  --search-w:640px;
+  --search-pad-y:7px;
+  --search-pad-x:7px;
+  --search-radius:16px;
+  --search-bg:#FFFFFF;
+  --search-border-w:1px;
+  --search-border-c:#C6BBA2;
+  --search-shadow:0 4px 14px rgba(20,38,31,.08),0 12px 30px rgba(20,38,31,.06);
+  --search-font:14px;
+  --search-ph:#889A91;
+  --btn-bg:#B98524;
+  --btn-color:#1E1504;
+  --btn-size:13px;
+  --btn-radius:10px;
+  --btn-pad-y:11px;
+  --btn-pad-x:19px;
+  /* الهيدر */
+  --hdr-pad-y:12px;
+  --hdr-bg:rgba(247,243,234,.94);
+  --hdr-border-c:#D8CFBC;
+  --logo-size:40px;
+  --nav-size:14px;
+  --nav-color:#243A31;
+  --nav-hover:#1B5E49;
+  --hdr-gap:18px;
+  /* كروت العائلات */
+  --famcard-radius:14px;
+  --famcard-bg:#F5F1E7;
+  --famcard-border-c:#D8CFBC;
+  --famcard-pad-y:11px;
+  --famcard-pad-x:12px;
+  --famcard-min-h:0px;
+  --famcard-title-size:13.5px;
+  --famcard-title-c:#14261F;
+  --fam-cols:5;
+  --fam-gap:10px;
+  /* بلوك «الفهرست لا يستضيف الملفات» */
+  --fb-bg1:#F2EBDC;
+  --fb-bg2:#EAE1CE;
+  --fb-border-c:#C6BBA2;
+  --fb-pad-y:24px;
+  --fb-pad-x:26px;
+  --fb-radius:18px;
+  --fb-icon:54px;
+  --fb-text:13px;
+  --fb-text-c:#54685F;
+  /* الفوتر */
+  --ft-bg:#14261F;
+  --ft-pad-y:34px;
+  --ft-pad-x:26px;
+  --ft-text:12px;
+  --ft-text-c:#9FB5AC;
+  --ft-gap:24px;
+  /* الصفحات الفرعية (كروت النتائج) */
+  --card-min-h:0px;
+  --card-pad-y:14px;
+  --card-pad-x:16px;
+  --card-radius:12px;
+  --card-border-c:#D8CFBC;
+  --card-title:15px;
+  --card-text:13px;
+  --cards-gap:14px;
+  --filters-size:12.5px;
+  /* نتائج البحث */
+  --res-title:23px;
+  --res-snippet:13px;
+  --hl-color:#B98524;
+  /* عام */
+  --fk:'Noto Kufi Arabic','Segoe UI',Tahoma,Arial,sans-serif;
+  --fb:'IBM Plex Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif;
+  --body-size:15px;
+  --body-lh:1.85;
+  --link-c:#1B5E49;
+  --link-hover:#B98524;
+  --p:#F7F3EA;
+  --wrap-max:1180px;
+  --r:12px;
+  --r2:18px;
+  --ink:#14261F;
+  --ink2:#243A31;
+  --soft:#54685F;
+  --ln:#D8CFBC;
+  --em:#1B5E49;
+  --br:#B98524;
+  --w:#FFFFFF;
+  /* ثوابت */
+  --p2:#EFE9DC;
+  --p3:#E6DEC9;
+  --mute:#889A91;
+  --lnd:#C6BBA2;
+  --em2:#124536;
+  --ems:#E2EFE9;
+  --br2:#9A6E18;
+  --brs:#F6ECD4;
+  --rust:#A6422A;
+  --rusts:#F1E4DE;
+  --blue:#35578A;
+  --blues:#E4EAF4;
+  --purple:#5B4394;
+  --purples:#EAE5F3;
+  --sh:0 2px 10px rgba(20,38,31,.07);
+  --sh2:0 4px 14px rgba(20,38,31,.08),0 12px 30px rgba(20,38,31,.06);
+  --fm:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --wrap-pad:26px;
+  --h1-size:clamp(34px,4.4vw,52px);
+  --h1-lh:1.25;
+  --hdesc-size:15.5px;
+  --hdesc-lh:1.9;
+  --sc-pad-y:14px;
+  --sc-pad-x:15px;
+  --sc-radius:13px;
+  --search-max:var(--search-w);
+}
+
+/* تعديلات عناصر */
+body.home > section.hero.hero-home:nth-of-type(1) > aside.aside > div.sg:nth-of-type(2) > div.sc.sc-total.fh-hover:nth-of-type(6) > div.n:nth-of-type(1){font-size:24px}
+body.home > section.hero.hero-home:nth-of-type(1) > aside.aside > div.sg:nth-of-type(2) > div.sc.sc-total.fh-hover:nth-of-type(6) > div.l:nth-of-type(2){font-size:14px;font-weight:700}
+[data-el="home.hero-foot-link"]{font-size:15px}

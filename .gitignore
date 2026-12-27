@@ -1,0 +1,41 @@
+data/theses.json
+data/master/
+
+# ملفات بناء ضخمة (>100MB) — موجودة على الديسك، مش في التتبّع
+data/theses.json.gz
+data/master/theses.json.gz
+
+# صفحات ثابتة مكررة (٣٦٩ ألف ملف) — الموقع بيستخدم thesis.html?id= والـsitemap بيشاور عليه
+# حجمها ١.٥ جيجا وكانت سبب فشل بناء GitHub Pages (حد ١ جيجا)
+thesis/
+data/prep/
+data/waqfeya_links.jsonl
+data/isced.parts/
+
+data/isced/prov.json
+
+# build-only artifacts: never published (kept locally, removed from the Pages tree)
+data/master/
+data/prep/
+data/isced.parts/
+data/isced_snapshot/
+data/theses.json.gz
+data/added-ledger.json
+data/removed-no-pdf.json
+data/removed-duplicates.json
+
+# build inputs, not served
+data/art/articles.jsonl.gz
+data/books/books.jsonl.gz
+
+# build scripts: not served (kept locally + snapshot in data-master branch)
+build/
+
+# abstract shards live on the alfihrist-data Pages site
+data/art/abs/
+data/art/meta/
+data/art/ix/
+data/art/f/
+search/idx/
+search/cards/
+search/docs/

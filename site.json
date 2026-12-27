@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "texts": {
+    "home.hero_title": "محتويات منجم الفهرست",
+    "home.hero_desc": "ابحث في كل السجلات العلمية العربية… ووصول مباشر للمصدر",
+    "home.search_placeholder": "ابحث بعنوان الرسالة أو المؤلف أو الجامعة…",
+    "home.search_button": "ابحث الآن",
+    "home.families_title": "تصفّح حسب نوع المصدر",
+    "family.books": "الكتب والمخطوطات",
+    "family.theses": "الرسائل العلمية",
+    "family.articles": "المقالات العلمية",
+    "family.magazines": "المجلات العلمية",
+    "family.patents": "براءات الاختراع",
+    "footer.about": "الفهرست لا يستضيف الملفات — الملف يُفتح دائماً عند مصدره.",
+    "callout.title": "الفهرست لا يستضيف الملفات",
+    "callout.text": "الملف يُفتح دائماً عند مصدره في المستودع الجامعي. بلا تسجيل، بلا إعلانات، وبلا بيع للبيانات.",
+    "page.search_placeholder": "ابحث بالعنوان أو المؤلف أو الكلمة المفتاحية…"
+  },
+  "limits": {
+    "cards_per_page": 20,
+    "home_family_cards": 5,
+    "home_latest_cards": 20,
+    "hero_stats": 5
+  },
+  "elements": {
+    "sel:html > body.home > header.hdr > div.hin > nav.nav > a.fh-hover.fh-pick:nth-of-type(2)": {
+      "text": "الكتب والمخطوطات"
+    },
+    "sel:body.home > div.stats-strip:nth-of-type(2) > div.stats-in > div.st-item:nth-of-type(3) > span.fh-pick:nth-of-type(2) > b.fh-hover": {
+      "text": "بيانات رسمية"
+    },
+    "home.hero-foot-link": {
+      "text": "تصفح حسب التخصص"
+    },
+    "sel:html > body.home > header.hdr > div.hin > nav.nav > a.fh-hover:nth-of-type(2)": {
+      "text": "الكتب والمخطوطات"
+    }
+  },
+  "layout": {
+    "hidden": [],
+    "moved": [],
+    "order": {
+      "sel:html > body.home > section.hero.hero-home:nth-of-type(1) > aside.aside > div.sg:nth-of-type(2) > div.sc.sc-total:nth-of-type(6)": [
+        "sel:body.home > section.hero.hero-home:nth-of-type(1) > aside.aside > div.sg:nth-of-type(2) > div.sc.sc-total:nth-of-type(6) > div.n:nth-of-type(1)",
+        "sel:body.home > section.hero.hero-home:nth-of-type(1) > aside.aside > div.sg:nth-of-type(2) > div.sc.sc-total:nth-of-type(6) > div.l.fh-pick:nth-of-type(2)"
+      ]
+    },
+    "align": {
+      "sel:body.home > section.hero.hero-home:nth-of-type(1) > aside.aside > div.sg:nth-of-type(2) > div.sc.sc-total:nth-of-type(6) > div.n.fh-pick:nth-of-type(1)": "center",
+      "sel:body.home > section.hero.hero-home:nth-of-type(1) > aside.aside > div.sg:nth-of-type(2) > div.sc.sc-total:nth-of-type(6) > div.l.fh-pick:nth-of-type(2)": "center"
+    }
+  }
+}

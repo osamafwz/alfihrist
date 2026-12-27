@@ -1,0 +1,387 @@
+/* ==========================================================================
+   الفهرست (Al-Fihrist) — نظام التصميم الموحد (إيقاع متناوب: ضوء وعمق)
+   ========================================================================== */
+
+:root {
+  --cream-top: #FBF4E4;
+  --cream-mid: #F5EBD4;
+  --paper: #FFFFFF;
+  --deep-teal: #082F38;
+  --deep-teal-2: #0D3E4A;
+  --ink: #0F2329;
+  --muted: #526870;
+  --line: #E2D8C3;
+
+  --card-teal: #1D8A8A;
+  --card-amber: #DF9B26;
+  --card-coral: #E05A47;
+  --card-sage: #9AB28B;
+  --card-blue: #226FA0;
+  --card-plum: #5C5596;
+
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-pill: 999px;
+  --max-w: 1220px;
+
+  --font-sans: 'IBM Plex Arabic', 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Amiri', Georgia, serif;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  direction: rtl;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background-color: var(--cream-top);
+  color: var(--ink);
+  line-height: 1.65;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+img, svg {
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button, input, select {
+  font-family: inherit;
+}
+
+.container {
+  width: min(100% - 2rem, var(--max-w));
+  margin-inline: auto;
+}
+
+/* الهيدر العلوي الموحد */
+.topbar {
+  background: rgba(251, 244, 228, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(8, 47, 56, 0.09);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.topbar__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 68px;
+  gap: 1rem;
+}
+
+.topbar__right {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+}
+
+.menu-btn {
+  display: none;
+  background: transparent;
+  border: 0;
+  font-size: 1.45rem;
+  color: var(--deep-teal);
+  cursor: pointer;
+  padding: 0.25rem;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 1.35rem;
+  flex-wrap: wrap;
+}
+
+.nav-links a {
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--deep-teal);
+  transition: opacity 0.2s ease;
+}
+
+.nav-links a:hover,
+.nav-links a[aria-current="page"] {
+  opacity: 0.72;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--deep-teal);
+}
+
+.icon-search-btn {
+  background: transparent;
+  border: 0;
+  font-size: 1.2rem;
+  color: var(--deep-teal);
+  cursor: pointer;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--r-pill);
+}
+
+/* شارات الأنواع */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.7rem;
+  border-radius: var(--r-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.badge--books     { background: var(--card-teal); }
+.badge--theses    { background: var(--card-amber); color: #151515; }
+.badge--articles  { background: var(--card-coral); }
+.badge--magazines { background: var(--card-sage); color: #151515; }
+.badge--research  { background: var(--card-blue); }
+.badge--patents   { background: var(--card-plum); }
+
+/* بطاقات الفهارس والتفاصيل */
+.card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 1.25rem;
+  box-shadow: 0 4px 16px rgba(8, 47, 56, 0.05);
+}
+
+/* تخطيط الفهارس والتفاصيل في الصفحات الداخلية */
+.page-head-light {
+  background: linear-gradient(180deg, #FDF8EC 0%, var(--cream-mid) 100%);
+  padding: 2rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.page-head-light h1 {
+  margin: 0 0 0.35rem;
+  font-size: clamp(1.6rem, 3vw, 2.25rem);
+  color: var(--deep-teal);
+}
+
+.page-head-light p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.catalog-dark-band {
+  background: var(--deep-teal);
+  color: #fff;
+  padding: 2rem 0 3rem;
+}
+
+.catalog-layout {
+  display: grid;
+  grid-template-columns: 270px 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.filter-box {
+  background: var(--deep-teal-2);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--r-md);
+  padding: 1.15rem;
+}
+
+.filter-box h2, .filter-box h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  color: #FDF8EC;
+}
+
+.item-card {
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: var(--r-md);
+  padding: 1.15rem 1.3rem;
+  margin-bottom: 0.9rem;
+  border: 1px solid var(--line);
+}
+
+.item-card h3 {
+  margin: 0.35rem 0;
+  font-size: 1.08rem;
+  color: var(--deep-teal);
+}
+
+.item-card__meta {
+  font-size: 0.86rem;
+  color: var(--muted);
+  margin-bottom: 0.5rem;
+}
+
+.item-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
+.btn-action {
+  border: 1px solid #D3C7B0;
+  background: #FAF5E8;
+  color: var(--deep-teal);
+  border-radius: var(--r-pill);
+  padding: 0.32rem 0.85rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-action--primary {
+  background: var(--deep-teal);
+  color: #fff;
+  border-color: var(--deep-teal);
+}
+
+/* الفوتر الداكن الموحد */
+.site-footer {
+  background: #06232A;
+  color: #E6EFF1;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 1.15rem 0 1.4rem;
+}
+
+.footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.footer-links {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  font-size: 0.92rem;
+  color: #CFE0E5;
+}
+
+.footer-right {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.social-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.14);
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.top-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--card-teal);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* شريط التنقل السفلي للموبايل */
+.mobile-bottom-bar {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .catalog-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  body {
+    padding-bottom: 4.3rem;
+  }
+
+  .menu-btn {
+    display: inline-flex;
+  }
+
+  .nav-links {
+    display: none;
+  }
+
+  .nav-links.is-mobile-open {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    top: 68px;
+    inset-inline: 0;
+    background: var(--cream-top);
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.1);
+  }
+
+  .site-footer {
+    display: none;
+  }
+
+  .mobile-bottom-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    position: fixed;
+    bottom: 0;
+    inset-inline: 0;
+    background: var(--deep-teal);
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 0.45rem 0;
+    z-index: 60;
+  }
+
+  .mobile-bottom-bar a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    color: #E7F1F3;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .mobile-bottom-bar a.is-active {
+    color: #F3B63F;
+  }
+}
