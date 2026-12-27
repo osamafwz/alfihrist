@@ -632,7 +632,15 @@ writeListPages({ ROOT, BASE, head, header, footer, num, esc, trim, RECS, canonUn
 const TP_SCRIPT = `(function(){
   var SHARDS = ${SHARDS};
   function hashId(s){ var h=0; for(var i=0;i<s.length;i++){ h=(h*31+s.charCodeAt(i))%100003; } return h%SHARDS; }
+  // بعد التسطيح: شظايا data/rec بتتخدم من مضيف الداتا. الصفحة دي عندها محمّل خاص بها
+  // (مش gz.js) فكانت بتطلب من الرئيسي وترجع 404 → «مش قادرين نحمّل بيانات الرسالة».
+  var DATA_HOST = 'https://osamafwz.github.io/alfihrist-data/';
+  function movedUrl(u){
+    var norm = String(u).replace(/^(\.\.?\/)+/, '');
+    return /^(data\/(rec|books|art|patents|uni1|uni|isced)\/|search\/)/.test(norm) ? DATA_HOST + norm : u;
+  }
   function loadGz(url){
+    url = movedUrl(url);
     function plain(){ return fetch(url).then(function(r){ if(!r.ok) return null; return r.text().then(function(t){ try{ return JSON.parse(t); }catch(e){ return null; } }); }); }
     if (typeof DecompressionStream === 'undefined') return plain();
     return fetch(url + '.gz').then(function(r){
