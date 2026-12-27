@@ -1,8 +1,8 @@
 {
  "total": 536371,
- "grand_total": 2010964,
+ "grand_total": 2010863,
  "theses": 536371,
- "books": 760283,
+ "books": 760182,
  "articles": 693812,
  "patents": 20498,
  "magazines": 10132,
@@ -12,7 +12,7 @@
   "other": 145035
  },
  "universities": 3479,
- "repositories": 317,
+ "repositories": 314,
  "fields": 11,
  "topics": 15,
  "updated": "2026-12-27"

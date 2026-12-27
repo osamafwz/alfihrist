@@ -60,10 +60,13 @@ const DATA_HOST = 'https://osamafwz.github.io/alfihrist-data/';
 // (516,395 سجل / 8,069 شظية) بينما الصح 520,869 / 8,139، والكروت ٥١٩ ميجا مستحيل تتدفع في الريبو الرئيسي.
 const MOVED = ['data/art/', 'data/books/', 'data/patents/', 'data/rec/', 'data/uni/', 'data/isced/', 'search/'];
 function candidates(url) {
+  // مسار نسبي زي '../data/uni/x.json' (صفحات الجامعات) لازم يتطبَّع قبل مطابقة MOVED،
+  // وإلا الطلب يروح للرئيسي ويرجع 404 ومفيش ملف هناك بعد التسطيح.
+  const norm = String(url).replace(/^(\.\.?\/)+/, '');
   // مانيفست البحث من مضيف البيانات فقط: نسخة الرئيسي بتبقى قديمة وبتودّي الزائر على شظايا مش موجودة
-  if (MANIFEST_PATH.test(url)) return [DATA_HOST + url];
+  if (MANIFEST_PATH.test(norm)) return [DATA_HOST + norm];
   for (const m of MOVED) {
-    if (url.indexOf(m) === 0) return [DATA_HOST + url, url];
+    if (norm.indexOf(m) === 0) return [DATA_HOST + norm, norm];
   }
   return [url];
 }

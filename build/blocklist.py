@@ -23,7 +23,8 @@ def load():
     _cache['ids_by_family'] = {k: set(v) for k, v in (d.get('ids_by_family') or {}).items()}
     _cache['ids'] = set().union(*_cache['ids_by_family'].values()) if _cache['ids_by_family'] else set()
     _cache['urls'] = set(d.get('urls') or [])
-    hosts = set()
+    hosts = set(str(h).lower() for h in (d.get('hosts') or []) if h)
+    _cache['hosts_only'] = re.compile('|'.join(re.escape(h) for h in hosts)) if hosts else None
     for u in _cache['urls']:
         p = u.split('/')
         if len(p) > 2:
@@ -46,6 +47,14 @@ def blocked_id(i):
 def blocked_url(*vals):
     b = load()
     return any(v and str(v).strip() in b['urls'] for v in vals)
+
+
+def blocked_host(*vals):
+    """حجب على مستوى المضيف: الدومينات المكتوبة صريح في hosts (luxor.gov.eg …) بس."""
+    b = load()
+    if not b.get('hosts_only'):
+        return False
+    return any(v and b['hosts_only'].search(str(v)) for v in vals)
 
 
 def blocked_line(line):

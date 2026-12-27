@@ -1,7 +1,7 @@
-import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=77bd74f901';
-import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=77bd74f901';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=77bd74f901';
-import { thesisCard } from './rcard.js?v=77bd74f901';
+import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=5e34056641';
+import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=5e34056641';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=5e34056641';
+import { thesisCard } from './rcard.js?v=5e34056641';
 
 window.__SEARCH_BUILD = 'ov-progress-7';
 const $ = s => document.querySelector(s);

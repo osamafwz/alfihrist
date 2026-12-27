@@ -23,6 +23,8 @@ WS = re.compile(r'\s+')
 def blocked(r):
     if str(r.get('id') or '') in IDS:
         return 'id'
+    if blocklist.blocked_host(*[r.get(k) for k in ('pdf', 'url', 'handle', 'source_name', 'source')]):
+        return 'host'
     for k in ('title', 'title_ar', 'author', 'supervisor', 'university', 'pdf', 'url'):
         v = r.get(k)
         if not v:
