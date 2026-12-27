@@ -18,7 +18,7 @@ function shardKeyOf(tok) {
   return shardFile([...tok].slice(0, 2).join(''));
 }
 
-const WORKS_V = 'a2464716';
+const WORKS_V = '20261227workmaps';
 const SPLITS = new Map();
 async function splitFor(url) {
   if (SPLITS.has(url)) return SPLITS.get(url);
@@ -41,7 +41,13 @@ async function postingsUnion(f, split, tok, relax) {
   // ref -> أعلى وزن حقل ظهرت فيه الكلمة (عنوان 8، مؤلف 3، غيرهما 2/1).
   // الوزن جوه الـposting نفسه، فتصنيف الطبقة عالمي من الفهرس قبل تحميل أي كارت.
   const set = new Map();
-  for (const v of variants(tok)) {
+  let vars = variants(tok);
+  // كتب/مقالات: الفهرس نفسه بيضيف الصورة المجردة من «ال» لكل كلمة، فـpostings
+  // المجردة مجموعة فوقية من postings المعرفة وبنفس الأوزان. تحميل شظية «ال»
+  // (١٢ ميجا مضغوطة في الكتب) كان بيعلّق العدّ كله لحد ما يعدّي المهلة ويرجع
+  // العدد «…»، رغم إن الشظية الصغيرة للمجردة فيها كل المراجع أصلًا.
+  if (vars.length > 1 && /data\/(books|art)\//.test(f.base || '')) vars = [vars[vars.length - 1]];
+  for (const v of vars) {
     const k = keyFor(v, split);
     const d = await loadJSON(f.base + shardFile(k) + '.json');
     if (!d) continue;
