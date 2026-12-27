@@ -1,7 +1,7 @@
 // عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
-import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=550bc18e9d';
+import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=1c9b352279';
 import { loadJSON } from './gz.js';
-import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=550bc18e9d';
+import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=1c9b352279';
 import { abstractOf } from './artdata.js';
 
 const FAM = [
@@ -506,12 +506,25 @@ export async function countsAll(q) {
   const toks = [...new Set(tokenize(q))].filter(Boolean);
   const out = CARD_KEYS.map(k => ({ ...FAM.find(f => f.key === k), n: 0 }));
   if (!toks.length) return out;
+  // مهلة مستقلة لكل عائلة: عائلة معلّقة كانت بتمنع الشريط والسرد الموحّد من الرسم خالص
+  const CAP = 8000;
+  const cap = p => new Promise(res => {
+    let done = false;
+    const tm = setTimeout(() => { if (!done) { done = true; res('__timeout__'); } }, CAP);
+    p.then(v => { if (!done) { done = true; clearTimeout(tm); res(v); } },
+           () => { if (!done) { done = true; clearTimeout(tm); res('__error__'); } });
+  });
   await Promise.all(out.map(async f => {
     try {
-      if (f.kind === 'mag') f.n = await countMagazines(toks);
-      else if (f.key === 'books') { const bc = await booksCounts(f, toks, q); f.n = bc.n; f.copies = bc.copies; }
-      else f.n = await countFam(f, toks);
-    } catch (e) { f.n = 0; }
+      const r = await cap((async () => {
+        if (f.kind === 'mag') return await countMagazines(toks);
+        if (f.key === 'books') return await booksCounts(f, toks, q);
+        return await countFam(f, toks);
+      })());
+      if (r === '__timeout__' || r === '__error__') { f.n = 0; f.failed = true; return; }
+      if (f.key === 'books' && r && typeof r === 'object') { f.n = r.n; f.copies = r.copies; }
+      else f.n = r;
+    } catch (e) { f.n = 0; f.failed = true; }
   }));
   return out;
 }
@@ -646,7 +659,12 @@ export async function renderTypeBar(q, cur) {
         }, 120);
       });
     }
-    try { rows = await countsAll(query); } catch (e) { console.warn('[alfihrist] countsAll failed', e); rows = []; }
+    // سقف كلي للعدّ: لو التقدير اتأخر، بنكمّل بالسرد الموحّد بدل ما نعلّق الشريط
+    try {
+      const r = await Promise.race([countsAll(query), new Promise(res => setTimeout(() => res('__slow__'), 14000))]);
+      if (r === '__slow__') { rows = CARD_KEYS.map(k => ({ ...FAM.find(f => f.key === k), n: 0, failed: true })); }
+      else rows = r;
+    } catch (e) { console.warn('[alfihrist] countsAll failed', e); rows = []; }
     tbarCache.set(query, rows);
   }
   // رقم الرسائل في الشريط = نفس رقم العدّاد اللي شافه الزائر (مصدر واحد، مش حساب تاني)
@@ -661,6 +679,13 @@ export async function renderTypeBar(q, cur) {
   const total = have.reduce((n, r) => n + r.n, 0);
   const nf = n => Number(n).toLocaleString('en-US');
   if (!total) {
+    // أقسام ما وصلتش (مهلة/فشل): ممنوع شاشة واقفة — نعرض اللي نقدر عليه ونقول الحقيقة
+    if (isHome() && rows.some(r => r.failed)) {
+      loadMergedHome(query, rows).catch(() => {});
+      const rcF = document.getElementById('res-count');
+      if (rcF) rcF.innerHTML = 'تعذّر تحميل نتائج بعض الأقسام دلوقتي — <a href="">إعادة المحاولة</a>';
+      return;
+    }
     if (old) old.remove();
     const ml0 = document.getElementById('mlist-wrap');
     if (isHome()) {
@@ -711,7 +736,7 @@ export async function renderTypeBar(q, cur) {
 // القسم اللي نتائجه أقل من ٥ يظهر اللي عنده بس، والدورة تكمّل من القسم اللي بعده.
 // زر «المزيد» يضيف ٢٠ كارتاً كل مرة بنفس تسلسل البلوكات.
 const ML_ORDER = ['books', 'theses', 'articles', 'magazines', 'patents'];
-const ML = { q: '', items: { books: [], theses: [], articles: [], magazines: [], patents: [] }, filter: 'all', shown: 25, rows: null, src: {}, seen: new Set(), done: {}, busy: false, thesQ: '' };
+const ML = { q: '', items: { books: [], theses: [], articles: [], magazines: [], patents: [] }, filter: 'all', shown: 25, rows: null };
 const ML_LABEL = { books: 'كتاب', theses: 'رسالة', articles: 'مقالة', magazines: 'مجلة', patents: 'براءة' };
 const ML_TITLE = { books: 'الكتب والمخطوطات', theses: 'الرسائل العلمية', articles: 'المقالات العلمية', magazines: 'المجلات العلمية', patents: 'براءات الاختراع' };
 const mlEsc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -720,64 +745,6 @@ function mlCounts() {
   const c = {};
   for (const k of Object.keys(ML.items)) c[k] = ML.rows && ML.rows[k] != null ? ML.rows[k] : ML.items[k].length;
   return c;
-}
-
-function mlKey(it) {
-  const r = it.r || [];
-  if (it.k === 'books') return 'books|' + norm(r[1] || '') + '|' + norm(r[2] || '');
-  if (it.k === 'theses') return 'theses|' + (r[7] || (r[0] || '') + '|' + (r[1] || ''));
-  if (it.k === 'magazines') return 'magazines|' + norm(r[0] || '');
-  return it.k + '|' + (r[0] || r[1] || '');
-}
-function mlAppend(k, items) {
-  let added = 0;
-  for (const it of items || []) {
-    const key = mlKey(it);
-    if (ML.seen.has(key)) continue;
-    ML.seen.add(key); ML.items[k].push(it); added++;
-  }
-  return added;
-}
-// تحميل دفعة جديدة من مصدر القسم نفسه (الفهرس) — بدل رابط «مش ظاهرة هنا»
-async function mlLoadChunk(k) {
-  const src = ML.src[k];
-  if (!src || ML.done[k]) return 0;
-  const toks = [...new Set(tokenize(ML.q))].filter(Boolean);
-  if (k === 'magazines') {
-    const part = (src.hits || []).slice(src.pos, src.pos + 60);
-    src.pos += part.length;
-    if (src.pos >= (src.hits || []).length) ML.done[k] = true;
-    return mlAppend(k, part.map(x => ({ k: 'magazines', r: x })));
-  }
-  if (k === 'theses') {
-    if (!window.__thesFetch) { ML.done[k] = true; return 0; }
-    const got = await window.__thesFetch(src.pos, 60);
-    src.pos = got.next;
-    if (src.pos >= got.total || !got.rows.length) ML.done[k] = true;
-    return mlAppend(k, await enrichTheses(got.rows, toks, 1000));
-  }
-  const refs = (src.refs || []).slice(src.pos, src.pos + 80);
-  src.pos += refs.length;
-  if (!refs.length || src.pos >= (src.refs || []).length) ML.done[k] = true;
-  if (!refs.length) return 0;
-  const recs = await titlesFor(src.f, refs, refs.length);
-  const en = await enrich(k, recs, toks, 1000);
-  return mlAppend(k, en.items);
-}
-async function mlEnsure() {
-  if (ML.busy || !ML.q) return;
-  ML.busy = true; mlPaint();
-  try {
-    const keys = ML_ORDER.filter(k => (ML.rows && ML.rows[k] > 0) && (ML.filter === 'all' || ML.filter === k));
-    const need = ML.filter === 'all' ? Math.ceil(ML.shown / 25) * 5 + 5 : ML.shown;
-    await Promise.all(keys.map(async k => {
-      for (let i = 0; i < 12 && ML.items[k].length < need && !ML.done[k]; i++) {
-        const before = ML.items[k].length;
-        try { await mlLoadChunk(k); } catch (e) { ML.done[k] = true; break; }
-        if (ML.items[k].length === before && ML.done[k]) break;
-      }
-    }));
-  } finally { ML.busy = false; mlPaint(); }
 }
 
 function mlPaint() {
@@ -845,29 +812,25 @@ function mlPaint() {
       if (/لا توجد نتائج/.test(e.textContent || '')) e.remove();
     });
   }
-  const hasMore = rows.length > shown.length || use.some(k => !ML.done[k] && ML.src[k]);
   list.innerHTML = shown.length
     ? '<div class="cards">' + shown.map(cardOf).join('') + '</div>'
-      + (hasMore ? '<div class="more-wrap"><button class="res-more" id="ml-more" type="button" style="display:block"' + (ML.busy ? ' disabled' : '') + '>' + (ML.busy ? 'جارٍ التحميل…' : 'المزيد') + '</button></div>' : '')
+      + (rows.length > shown.length ? '<div class="more-wrap"><button class="res-more" id="ml-more" type="button" style="display:block">المزيد</button></div>' : '')
+      + '<p class="rescount mlall">' + use.filter(k => (ML.found && ML.found[k] || 0) > ML.items[k].length).map(k => '<a href="' + k + '.html?q=' + encodeURIComponent(ML.q) + '">فيه ' + nf((ML.found[k] || 0) - ML.items[k].length) + ' نتيجة ' + ML_TITLE[k] + ' مش ظاهرة هنا — شوفها كلها</a>').join(' · ') + '</p>'
     : '';
 }
 
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('#typebar .tchip[data-k]');
-  if (b) { ML.filter = b.getAttribute('data-k'); ML.shown = 25; mlPaint(); mlEnsure(); return; }
-  if (e.target.id === 'ml-more' && !ML.busy) { ML.shown += 20; mlPaint(); mlEnsure(); }
+  if (b) { ML.filter = b.getAttribute('data-k'); ML.shown = 25; mlPaint(); return; }
+  if (e.target.id === 'ml-more') { ML.shown += 20; mlPaint(); }
 });
 
 document.addEventListener('thes-list', async () => {
   const t = window.__thesList;
   if (!t || t.q !== ML.q) return;
   ML.found = Object.assign(ML.found || {}, { theses: t.total });
-  if (ML.thesQ === ML.q && ML.items.theses.length) { mlPaint(); return; }
-  ML.thesQ = ML.q;
   const toks = [...new Set(tokenize(ML.q))].filter(Boolean);
-  mlAppend('theses', await enrichTheses(t.rows, toks, 1000));
-  ML.src.theses = ML.src.theses || { pos: 20 };
-  if (t.total <= ML.items.theses.length) ML.done.theses = true;
+  ML.items.theses = await enrichTheses(t.rows, toks, 24);
   ML.rows = Object.assign(ML.rows || {}, { theses: (t && t.total) || ML.items.theses.length });
   mlPaint();
 });
@@ -880,7 +843,7 @@ export async function loadMergedHome(q, rows) {
   ML.loading = Date.now(); ML.q = query; ML.filter = 'all'; ML.shown = 25; ML.rows = {};
   const stale = document.getElementById('mlist-wrap'); if (stale) stale.innerHTML = '';
   const tb0 = document.getElementById('typebar'); if (tb0) tb0.innerHTML = '';
-  ML.items = { books: [], theses: [], articles: [], magazines: [], patents: [] }; ML.src = {}; ML.seen = new Set(); ML.done = {}; ML.busy = false; ML.thesQ = '';
+  ML.items = { books: [], theses: [], articles: [], magazines: [], patents: [] };
   const cnt = {}; rows.forEach(r => { cnt[r.key] = r.n; });
   ML.rows = { books: cnt.books || 0, theses: cnt.theses || 0, articles: cnt.articles || 0, magazines: cnt.magazines || 0, patents: cnt.patents || 0 };
   ML.found = { books: cnt.books || 0, theses: cnt.theses || 0, articles: cnt.articles || 0, magazines: cnt.magazines || 0, patents: cnt.patents || 0 };
@@ -897,13 +860,13 @@ export async function loadMergedHome(q, rows) {
   const loadGroup = async f => {
     const r = await withCap((async () => {
       const refs = await refsArr(f.base, toks, await splitFor(f.splitUrl));
-      ML.src[f.key] = { f: f, refs: refs, pos: 0 };
-      if (!refs.length) ML.done[f.key] = true;
-      for (let i = 0; i < 6 && ML.items[f.key].length < 10 && !ML.done[f.key]; i++) await mlLoadChunk(f.key);
-      return ML.items[f.key];
+      const recs = await titlesFor(f, refs, 24);
+      return await enrich(f.key, recs, toks, 24);
     })());
-    if (r === '__timeout__' || r === '__error__') { ML.failed.push(f.key); ML.done[f.key] = true; return; }
-    if (ML.rows[f.key] == null) ML.rows[f.key] = ML.items[f.key].length;
+    if (r === '__timeout__' || r === '__error__') { ML.failed.push(f.key); return; }
+    ML.items[f.key] = r.items;
+    // الرقم المعروض جنب العائلة = العدد الكلي من الفهرس (cnt)، مش عدد الكروت المحمّلة
+    if (ML.rows[f.key] == null) ML.rows[f.key] = r.items.length;
   };
   // رسم تدريجي: أول ما عائلة توصل بنرسم — الزائر يشوف نتايج في ثواني بدل شاشة واقفة
   const paintProgress = () => { try { mlPaint(); } catch (e) {} };
@@ -911,18 +874,16 @@ export async function loadMergedHome(q, rows) {
   await Promise.all(
     GROUPS.map(f => loadGroup(f).then(paintProgress, () => { ML.failed.push(f.key); paintProgress(); }))
       .concat([(async () => {
-        const r = await withCap(magazineHits(toks).then(hits => { ML.src.magazines = { hits: hits, pos: 0 }; if (!hits.length) ML.done.magazines = true; mlAppend('magazines', hits.slice(0, 25).map(x => ({ k: 'magazines', r: x }))); ML.src.magazines.pos = Math.min(25, hits.length); if (ML.src.magazines.pos >= hits.length) ML.done.magazines = true; return ML.items.magazines; }));
+        const r = await withCap(magazineHits(toks, 24).then(hits => hits.map(x => ({ k: 'magazines', r: x }))));
         if (r === '__timeout__' || r === '__error__') ML.failed.push('magazines');
-        else { /* اتضافت في mlAppend */ }
+        else ML.items.magazines = r;
       })().then(paintProgress, () => { ML.failed.push('magazines'); paintProgress(); })])
   );
   clearTimeout(watchdog);
   const t = window.__thesList;
   if (t && t.q === ML.q) {
     try {
-      if (ML.thesQ !== ML.q || !ML.items.theses.length) { ML.thesQ = ML.q; mlAppend('theses', await enrichTheses(t.rows, toks, 1000)); }
-      ML.src.theses = ML.src.theses || { pos: 20 };
-      if (t.total <= ML.items.theses.length) ML.done.theses = true;
+      ML.items.theses = await enrichTheses(t.rows, toks, 24);
       if (ML.rows.theses == null) ML.rows.theses = ML.items.theses.length;
     } catch (e) { ML.failed.push('theses'); }
   }
