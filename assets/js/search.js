@@ -152,10 +152,10 @@ async function famLive(q) {
   if (isHome && !v) { const fc = document.getElementById('fam-cards'); if (fc) fc.hidden = false; }
   // حساب العائلات ممنوع يزاحم شظايا البحث: بنستنى البحث يخلص رسمه بالكامل
   // (علامة __searchIdle بتتكتب في آخر renderResults) — بحد أقصى ٢٠ ثانية
-  { const mark = window.__searchIdle || 0; const t0 = Date.now();
+  if (v) { const mark = window.__searchIdle || 0; const t0 = Date.now();
     while ((window.__searchIdle || 0) === mark && Date.now() - t0 < 20000) {
       await new Promise(r => setTimeout(r, 150));
-    } }
+    } }   // البوابة للبحث بس — الرئيسية الفاضية تعرض كروت العائلات فورًا
   try { await renderFamCards(v); } catch (e) {}
   if (isHome) { try { await renderTypeBar(v, 'all'); } catch (e) {} }
   { const fc = document.getElementById('fam-cards'); if (fc) fc.removeAttribute('aria-busy'); homeSk(false); }
