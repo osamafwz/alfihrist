@@ -283,9 +283,7 @@ async function runSearch(q) {
       state.cand = [...r2.cand.entries()]
         .map(([d, meta]) => ({ d, score: meta.score, m: r2.masks.get(d) || 0 }))
         .filter(c => (c.m & FIELD) !== 32);
-      // القائمة اتغيّرت بالكامل بعد _ov: لازم نعيد ترتيب العبارة على المجموعة الكاملة،
-      // وإلا الترتيب كان بيتحسب على أول ١٨٠ سجل بس وبعدها بيتلغى
-      try { await applyPhraseBoost(); } catch (e) {}
+      applyPhraseBoost();
       await renderResults();
     }).catch(() => {});
   }
@@ -365,34 +363,20 @@ function computeCand(plan, buckets, N) {
   return { cand, masks };
 }
 
-async function applyPhraseBoost() {
-  const qn = norm(state.q).trim();
-  if (!qn || state.toks.length < 2) return;
-  // ترتيب المصدر الصح: العبارة كاملة في العنوان، ثم المؤلف، ثم الموضوعات،
-  // ثم كل الكلمات في العنوان/المؤلف، والباقي (بما فيه مطابقة الجامعة/القسم فقط) آخر حاجة.
-  // ترتيب حقول الرسالة: 0 عنوان، 1 باحث، 2 قسم، 3 سنة، 6 جامعة، 8 تخصص دقيق، 9 موضوع.
-  const toks = state.toks.map(t => norm(t)).filter(Boolean);
-  // لازم نختار النافذة بالأعلى تنقيطًا، مش بترتيب الإدخال — وإلا بتتاخد سجلات عشوائية
-  const byScore = [...state.cand].sort((a, b) => b.score - a.score);
-  const head = byScore.slice(0, Math.max(20, state.per || 20));
-  const probe = byScore.filter(c => (c.m & 1) !== 0).slice(0, 250)
-    .concat(byScore.filter(c => (c.m & 2) !== 0).slice(0, 100))
-    .concat(byScore.filter(c => (c.m & 8) !== 0).slice(0, 100));
-  const ids = [...new Set([...head, ...probe].map(c => c.d))];
-  await ensureDocs(ids);
-  const hasAll = txt => toks.length > 0 && toks.every(t => txt.includes(t));
-  for (const c of state.cand) {
-    const doc = state.docMap[c.d];
-    if (!doc) { c.boost = 1; continue; }
-    const t = norm(doc[0] || ''), a = norm(doc[1] || '');
-    const s = norm((doc[9] || '') + ' ' + (doc[8] || ''));
-    c.boost = t.includes(qn) ? 5
-      : a.includes(qn) ? 4
-      : s.includes(qn) ? 3
-      : ((hasAll(t) || hasAll(a)) ? 2 : 1);
-  }
-  const titleHit = c => (c.m & 1) ? 1 : 0;
-  state.cand.sort((x, y) => (y.boost || 0) - (x.boost || 0) || titleHit(y) - titleHit(x) || y.score - x.score);
+function applyPhraseBoost() {
+  // ترتيب عرض بس — ممنوع يلمس العدّاد أو يقلّم النتائج.
+  // أولوية العرض من الحقل اللي طلبت فيه الكلمات: العنوان، ثم المؤلف، ثم الموضوعات، والباقي آخر حاجة
+  // (مطابقة الجامعة/القسم/الملخص بس تبقى تحت). من غير أي تحميل لشظايا كروت.
+  const qn = norm(state.q || '').trim();
+  if (!qn || !state.toks || state.toks.length < 2) return;
+  const tier = c => {
+    const m = c.m & FIELD;
+    if (m & 1) return 4;
+    if (m & 2) return 3;
+    if (m & 8) return 2;
+    return 1;
+  };
+  state.cand.sort((x, y) => tier(y) - tier(x) || y.score - x.score);
 }
 
 function renderNoAll() {
