@@ -123,6 +123,43 @@ function fullHit(fam, r, toks, absText) {
   return toks.every(t => variants(t).some(v => { const n = norm(v); return n && txt.indexOf(n) >= 0; }));
 }
 
+// قانون أسامة: كلمة البحث لازم تطابق فعليًا في أي حقل مفهرس، وإلا القسم
+// يختفي تمامًا ولا يُملأ بكروت بديلة. الفهرس مرشّح فقط، مش حكم نهائي:
+// فهرس المقالات مبني على 627,150 سجلًا بينما السجلات 697,132، فمراجع
+// postings انزاحت ووزن «عنوان» بقى يشير لسجلات لا علاقة لها بالكلمة.
+// الحقول هنا هي المفهرسة فعلًا في أدوات البناء لكل قسم.
+const INDEXED_FIELDS = {
+  books: r => ({ title: [r[1]], author: [r[2]], other: [r[8]] }),
+  articles: r => ({ title: [r[1]], author: [r[2]], other: [] }),
+  patents: r => ({ title: [r[1]], author: [r[2]], other: [r[3], r[8]] }),
+  theses: r => ({ title: [r[0]], author: [r[1]], other: [r[8], r[9], r[6], r[2], r[3]] }),
+  magazines: r => ({ title: [r[0]], author: [], other: [] })
+};
+function fieldTokenSet(texts) {
+  const out = new Set();
+  for (const text of texts || []) {
+    for (const w of tokenize(text || '')) for (const v of variants(w)) out.add(v);
+  }
+  return out;
+}
+function tokenInSet(tok, set) {
+  return variants(tok).some(v => set.has(v));
+}
+// 0 عنوان أساسي، 1 عنوان فرعي/مؤلف، 2 أي حقل مفهرس آخر، -1 لا مطابقة حقيقية.
+// مطابقة كلمة كاملة أو سابقة «ال/وال/بال» فقط: «شعراء» و«الشعرية» لا تطابق «الشعر».
+function verifiedLayer(fam, r, toks) {
+  const pick = INDEXED_FIELDS[fam];
+  if (!pick || !Array.isArray(r) || !toks.length) return -1;
+  const f = pick(r);
+  const title = fieldTokenSet(f.title);
+  const author = fieldTokenSet(f.author);
+  const other = fieldTokenSet(f.other);
+  if (toks.every(t => tokenInSet(t, title))) return 0;
+  if (toks.every(t => tokenInSet(t, author))) return 1;
+  if (toks.every(t => tokenInSet(t, title) || tokenInSet(t, author) || tokenInSet(t, other))) return 2;
+  return -1;
+}
+
 const ABS_CACHE = new Map();
 function thesisIdOf(rec) {
   const m = String((rec && rec[7]) || '').match(/[?&]id=([^&]+)/);
@@ -192,13 +229,13 @@ async function noteFor(fam, r, toks) {
 
 // بيرجّع الكروت القابلة للعرض + عددها الحقيقي (الرقم اللي هيظهر في الزرار)
 async function enrich(fam, recs, toks, limit) {
-  // الفهرس هو المرجع (زي الرسائل بالضبط): كل سجل جاي من الـpostings مطابق فعلًا،
-  // حتى لو الكلمة في الملخص/الموضوع ومش ظاهرة في حقول الكارت. رفض السجلات دي كان
-  // بيفرّغ أقسام كاملة (المقالات خصوصًا) فالبلوكات تنهار والكتب تفيض مكانها.
-  // المقتطف بيتحط لو النص متاح في السجل، وغيابه ما يمنعش العرض.
+  // الفهرس مرشّح فقط: لا كارت يظهر إلا بمطابقة حقيقية في حقل مفهرس،
+  // وطبقته من حقول السجل نفسه لا من وزن posting قد يكون منزاحًا.
   const out = [];
   let count = 0;
   for (const r of recs) {
+    const layer = verifiedLayer(fam, r, toks);
+    if (layer < 0) continue;
     count++;
     if (out.length >= (limit || 24)) continue;
     let note = '';
@@ -206,7 +243,7 @@ async function enrich(fam, recs, toks, limit) {
       const res = await noteFor(fam, r, toks);
       note = res.note || '';
     }
-    out.push({ k: fam, r: r, note: note });
+    out.push({ k: fam, r: r, note: note, layer: layer });
   }
   return { items: out, count: count };
 }
@@ -218,12 +255,31 @@ async function enrichTheses(rows, toks, limit) {
     const r = x && x.r;
     if (!r) continue;
     if (out.length >= (limit || 24)) break;
+    let layer = verifiedLayer('theses', r, toks);
+    if (layer < 0) {
+      // حقول مفهرسة مش على الكارت (مشرف/عنوان إنجليزي/ملخص): نتحقق منها
+      // قبل الرفض، ولا نعرض نتيجة بلا مطابقة في أي حقل مفهرس.
+      const extra = [];
+      try { const abs = await thesisAbs(r); if (abs) extra.push(abs); } catch (e) {}
+      try {
+        const full = await thesisFull(r);
+        if (full && typeof full === 'object') {
+          for (const v of Object.values(full)) {
+            if (typeof v === 'string') extra.push(v);
+            else if (Array.isArray(v)) extra.push(v.filter(y => typeof y === 'string').join(' '));
+          }
+        }
+      } catch (e) {}
+      const set = fieldTokenSet(extra);
+      if (toks.every(t => tokenInSet(t, set))) layer = (x.layer === 0 || x.layer === 1) ? x.layer : 2;
+      else continue;
+    }
     let note = '';
     if (!visibleHit('theses', r, toks)) {
       const res = await noteFor('theses', r, toks);
       note = res.note || '';
     }
-    out.push({ k: 'theses', r: r, note: note, layer: (x.layer === 0 || x.layer === 1) ? x.layer : 2 });
+    out.push({ k: 'theses', r: r, note: note, layer: layer });
   }
   return out;
 }
@@ -268,11 +324,9 @@ async function magazineHits(toks, limit) {
   if (!journalsP) journalsP = loadJSON('data/art/journals.json');
   const list = await journalsP;
   if (!Array.isArray(list)) { journalsP = null; return []; }
-  const perTok = toks.map(t => variants(t).map(v => norm(v)).filter(Boolean));
   const hits = [];
   for (const row of list) {
-    const name = norm(row[0] || '');
-    if (perTok.every(vs => vs.some(v => name.includes(v)))) {
+    if (verifiedLayer('magazines', row, toks) === 0) {
       hits.push(row);
       if (limit && hits.length >= limit) break;
     }
@@ -468,7 +522,8 @@ export async function renderGroups(q) {
     let refs = [];
     try { refs = await refsArr(f.base, toks, await splitFor(f.splitUrl)); } catch (e) { refs = []; }
     if (!refs.length) return;
-    const rows = await titlesFor(f, refs, 24);
+    const toksG = toks;
+    const rows = (await titlesFor(f, refs, 24)).filter(r => verifiedLayer(f.key, r, toksG) >= 0);
     // قاعدة المولى (١٤ ديسمبر + ٢٧ ديسمبر): عناوين عربية فقط، وبلا ذيول لاتينية
     const ARX = /[\u0600-\u06FF]/;
     const cleanAr = v => {
@@ -910,10 +965,20 @@ async function mlLoadChunk(k, want, gen) {
     let added = 0;
     for (let round = 0; round < 8 && added < need && !ML.proven[k]; round++) {
       if (gen !== undefined && gen !== ML.gen) return added;
+      const beforePos = src.pos;
       const got = await window.__thesFetch(src.pos, 24);
       if (gen !== undefined && gen !== ML.gen) return added;
       src.pos = got.next;
-      if (got.rows.length) added += mlAppend(k, await enrichTheses(got.rows, toks, 1000));
+      src.thesMissing = (src.thesMissing || 0) + Math.max(0, (got.next - beforePos) - got.rows.length);
+      if (got.rows.length) {
+        const beforeItems = ML.items[k].length;
+        added += mlAppend(k, await enrichTheses(got.rows, toks, 1000));
+        if (ML.items[k].length - beforeItems < got.rows.length) {
+          // مرشح مرفوض: أعداد الفهرس لم تعد حكمًا على المعروض
+          ML.rows[k] = null; ML.layerCounts[k] = [null, null, null];
+          ML.provenLayer[k] = [false, false, false];
+        }
+      }
       if (got.layerCounts) mlSetLayerCounts(k, got.layerCounts);
       if (ML.layerCounts[k]) {
         const bounds = mlLayerBounds(ML.layerCounts[k]);
@@ -924,12 +989,14 @@ async function mlLoadChunk(k, want, gen) {
         });
       }
       if (src.pos >= got.total) {
-        const cnt = mlCounts()[k];
-        // الاستنفاد المثبت: وصلنا لآخر المصدر وعدد الكروت غطّى المعلن/الكلي.
-        // سجلات ناقصة التحميل ما تعلنش القسم منتهيًا وهو آلاف: نعيد من الأول
-        // لاحقًا (التكرار محجوب بالـseen) والبلوك يفضل محجوزًا.
-        if (ML.items[k].length >= got.total || (cnt !== null && ML.items[k].length >= cnt)) mlProve(k);
-        else src.pos = 0;
+        // سجلات ناقصة التحميل ما تعلنش القسم منتهيًا: نعيد من الأول لاحقًا.
+        // أما مصدر كامل بلا مطابقة حقيقية فقسمه يختفي تمامًا بقانون أسامة.
+        if (src.thesMissing) src.pos = 0;
+        else {
+          if (!ML.items[k].length) { ML.rows[k] = 0; mlSetLayerCounts(k, [0, 0, 0]); }
+          else if (ML.items[k].length < got.total) { ML.rows[k] = null; ML.layerCounts[k] = [null, null, null]; }
+          mlProve(k);
+        }
         break;
       }
       // صفحة فاضية قبل آخر النتائج: سجلاتها مش متاحة، نكمّل من اللي بعدها
@@ -958,16 +1025,16 @@ async function mlLoadChunk(k, want, gen) {
       const sh = ref.slice(0, cut), idx = parseInt(ref.slice(cut + 1), 10);
       try {
         const rows = await loadJSON(src.f.meta + sh + '.json');
-        return (rows && rows[idx]) || null;
-      } catch (e) { return null; }
+        return { rec: (rows && rows[idx]) || null, rows: Array.isArray(rows) ? rows : null, sh: sh };
+      } catch (e) { return { rec: null, rows: null, sh: sh }; }
     };
-    let recs = await Promise.all(refs.map(loadRef));
-    if (recs.some(r => !r)) {
+    let loaded = await Promise.all(refs.map(loadRef));
+    if (loaded.some(x => !x.rec)) {
       // إعادة واحدة للمراجع اللي ما وصلتش قبل تجاوزها
       await mlSleep(700);
-      const retry = await Promise.all(refs.map((ref, i) => recs[i] ? Promise.resolve(recs[i]) : loadRef(ref)));
-      recs = retry;
+      loaded = await Promise.all(refs.map((ref, i) => loaded[i].rec ? Promise.resolve(loaded[i]) : loadRef(ref)));
     }
+    const recs = loaded.map(x => x.rec);
     if (gen !== undefined && gen !== ML.gen) return added;
     src.pos += refs.length;
     src.failedRefs = src.failedRefs || new Set();
@@ -982,9 +1049,36 @@ async function mlLoadChunk(k, want, gen) {
     }
     deadBatches = 0;
     const en = await enrich(k, found, toks, 1000);
-    en.items.forEach((it, i) => { it.layer = foundEntries[i] ? foundEntries[i].layer : 2; });
+    const rejected = found.length - en.count;
+    if (rejected > 0) {
+      // posting كاذب/منزاح: عدد القسم وطبقاته من الفهرس باطلان كحكم،
+      // فيبقيا مجهولين لحد الاستنفاد، ولا يظهر إلا المتحقق منه.
+      src.rejected = (src.rejected || 0) + rejected;
+      ML.rows[k] = null;
+      ML.layerCounts[k] = [null, null, null];
+      ML.provenLayer[k] = [false, false, false];
+    }
     added += mlAppend(k, en.items);
-    if (src.layerBounds) {
+    // حصاد المطابقات الحقيقية من شظايا meta المحملة نفسها: مرجع المقالات
+    // المنزاح بيفتح شظية فيها السجلات الحقيقية قريبة، فنعرض الحقيقي بدل
+    // انتظار آلاف المراجع الكاذبة. كل محصود متحقق منه بحقوله المفهرسة.
+    src.scannedShards = src.scannedShards || new Set();
+    const harvest = [];
+    const seenShard = new Set();
+    for (const x of loaded) {
+      if (!x.rows || seenShard.has(x.sh) || src.scannedShards.has(x.sh)) continue;
+      seenShard.add(x.sh); src.scannedShards.add(x.sh);
+      for (const r of x.rows) {
+        const layer = verifiedLayer(k, r, toks);
+        if (layer >= 0) harvest.push({ r: r, layer: layer });
+      }
+    }
+    if (harvest.length) {
+      harvest.sort((a, b) => a.layer - b.layer);
+      const hen = await enrich(k, harvest.slice(0, 60).map(x => x.r), toks, 1000);
+      added += mlAppend(k, hen.items);
+    }
+    if (src.layerBounds && !src.rejected) {
       ML.provenLayer[k] = ML.provenLayer[k] || [false, false, false];
       src.layerBounds.forEach((bound, layer) => {
         const failedInLayer = [...(src.failedRefs || [])].some(ref => {
@@ -998,7 +1092,11 @@ async function mlLoadChunk(k, want, gen) {
       const cnt = mlCounts()[k];
       // مثبت فقط لو كل مرجع اتحلّ لسجل (التكرار/التجميع ساعتها حساب مغلق)
       // أو الكروت غطّت العدد المعلن. مراجع فاشلة = إعادة لاحقة وحجز ثابت.
-      if (!src.failedRefs.size || (cnt !== null && ML.items[k].length >= cnt)) mlProve(k);
+      if (!src.failedRefs.size || (cnt !== null && ML.items[k].length >= cnt)) {
+        if (!ML.items[k].length) { ML.rows[k] = 0; mlSetLayerCounts(k, [0, 0, 0]); }
+        else if (src.rejected) { ML.rows[k] = null; ML.layerCounts[k] = [null, null, null]; }
+        mlProve(k);
+      }
       else {
         const failed = new Set(src.failedRefs);
         src.refs = (src.refs || []).filter(e => failed.has(e.ref));
@@ -1229,7 +1327,9 @@ export async function loadMergedHome(q, rows) {
           // أو أقل من المراجع، المراجع تصحّحه فورًا فالقسم ما يختفيش من السرد.
           if (f.key !== 'books') ML.rows[f.key] = Math.max(ML.rows[f.key] || 0, refs.length);
           await mlLoadChunk(f.key, 5, gen);
-          if (ML.items[f.key].length || ML.proven[f.key]) {
+          if (ML.items[f.key].length || ML.proven[f.key] || (ML.src[f.key] && ML.src[f.key].pos > 0)) {
+            // صفر كروت مع تقدم في مسح مراجع كاذبة مش فشل تحميل ولا صفر مثبت:
+            // mlEnsure يكمل المسح، والقسم يختفي فقط عند استنفاد المصدر بلا حقيقي.
             ML.failed = ML.failed.filter(x => x !== f.key);
             return;
           }
