@@ -709,6 +709,7 @@ export async function renderTypeBar(q, cur) {
 // ترتيب كروت نتائج الرئيسية من المنبع (أمر المولى ٢٧ ديسمبر): بلوكات ثابتة —
 // ٥ كتب، ٥ رسائل، ٥ مقالات، ٥ مجلات، ٥ براءات (إن وجدت)، ثم تتكرر الدورة.
 // القسم اللي نتائجه أقل من ٥ يظهر اللي عنده بس، والدورة تكمّل من القسم اللي بعده.
+// زر «المزيد» يضيف ٢٠ كارتاً كل مرة بنفس تسلسل البلوكات.
 const ML_ORDER = ['books', 'theses', 'articles', 'magazines', 'patents'];
 const ML = { q: '', items: { books: [], theses: [], articles: [], magazines: [], patents: [] }, filter: 'all', shown: 25, rows: null };
 const ML_LABEL = { books: 'كتاب', theses: 'رسالة', articles: 'مقالة', magazines: 'مجلة', patents: 'براءة' };
@@ -788,7 +789,7 @@ function mlPaint() {
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('#typebar .tchip[data-k]');
   if (b) { ML.filter = b.getAttribute('data-k'); ML.shown = 25; mlPaint(); return; }
-  if (e.target.id === 'ml-more') { ML.shown += 25; mlPaint(); }
+  if (e.target.id === 'ml-more') { ML.shown += 20; mlPaint(); }
 });
 
 document.addEventListener('thes-list', async () => {
