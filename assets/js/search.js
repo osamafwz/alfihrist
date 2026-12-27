@@ -137,6 +137,16 @@ function homeSk(on) {
 async function famLive(q) {
   const isHome = document.body.classList.contains('home');
   const v = String(q || '').trim();
+  // قاعدة المولى (١٦ ديسمبر): صفحة النتائج = مربع البحث + أزرار الأقسام + النتائج، من غير الكروت الكبيرة.
+  // فأثناء البحث على الرئيسية: نخفي كروت العائلات وما نحسبش أي عائلات — النتائج بس.
+  if (isHome && v) {
+    const fc = document.getElementById('fam-cards'); if (fc) { fc.hidden = true; fc.setAttribute('aria-busy', 'false'); }
+    const tb = document.getElementById('typebar'); if (tb) tb.remove();
+    const ml = document.getElementById('mlist-wrap'); if (ml) ml.remove();
+    const em = document.getElementById('fam-empty'); if (em) em.remove();
+    return;
+  }
+  if (isHome && !v) { const fc = document.getElementById('fam-cards'); if (fc) fc.hidden = false; }
   // حساب العائلات ممنوع يزاحم شظايا البحث: بنستنى البحث يخلص رسمه بالكامل
   // (علامة __searchIdle بتتكتب في آخر renderResults) — بحد أقصى ٢٠ ثانية
   { const mark = window.__searchIdle || 0; const t0 = Date.now();
@@ -573,10 +583,7 @@ async function renderResults() {
   clearTimeout(progT);
   if (rseq !== state.rseq) { paintShown(); return; }   // رسم أحدث بدأ — ما نكتبش نتيجة قديمة
   renderGroups(state.q);
-  if (document.body.classList.contains('home') && state.q.trim()) {
-    // بلا انتظار: شريط العائلات بيتحسب في الخلفية، والكروت تظهر فورًا
-    Promise.resolve().then(() => renderTypeBar(state.q, 'all')).catch(() => {});
-  }
+  // الرئيسية أثناء البحث: مفيش شريط عائلات (قاعدة ١٦ ديسمبر) — النتائج بس
   renderFilters();
   const list = $('#res-list');
   const cardsOut = [];
