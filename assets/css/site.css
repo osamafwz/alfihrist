@@ -1007,8 +1007,8 @@ body.cs-closed #filters{display:none !important}
 
 /* نتائج بحث الرئيسية (ديسكتوب فقط): عرض مقروء متوسط، والموبايل زي ما هو */
 @media(min-width:721px){
-  /* حدود النتائج = حدود الكتلة الخضراء فوقها بالضبط */
-  #search-results-wrap{width:min(var(--wrap-max),calc(100% - 2*var(--hero-pad-x)));max-width:var(--wrap-max);margin-inline:auto;padding-inline:0;box-sizing:border-box}
+  /* حدود النتائج = حدود الكتلة الخضراء فوقها بالضبط: 594px (208-801 عند عرض 1024) */
+  #search-results-wrap,.mlist-wrap,.tbar{width:min(594px,calc(100vw - 52px));max-width:594px;margin-inline:auto;padding-inline:0;box-sizing:border-box}
   body.searching main.wrap{padding-inline:0}
-  .mlist-wrap,.tbar{width:min(var(--wrap-max),calc(100% - 2*var(--hero-pad-x)));max-width:var(--wrap-max);margin-inline:auto;padding-inline:0;box-sizing:border-box}
+  .mlist-wrap .isced-list{width:100%;box-sizing:border-box}
 }
