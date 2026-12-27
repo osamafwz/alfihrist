@@ -137,9 +137,10 @@ function homeSk(on) {
 async function famLive(q) {
   const isHome = document.body.classList.contains('home');
   const v = String(q || '').trim();
-  // حساب العائلات ممنوع يزاحم شظايا البحث: بنستنى أول كروت النتائج (٦ ثواني كحد أقصى)
-  { const t0 = Date.now();
-    while (Date.now() - t0 < 6000 && document.querySelectorAll('#res-list .card').length === 0) {
+  // حساب العائلات ممنوع يزاحم شظايا البحث: بنستنى البحث يخلص رسمه بالكامل
+  // (علامة __searchIdle بتتكتب في آخر renderResults) — بحد أقصى ٢٠ ثانية
+  { const mark = window.__searchIdle || 0; const t0 = Date.now();
+    while ((window.__searchIdle || 0) === mark && Date.now() - t0 < 20000) {
       await new Promise(r => setTimeout(r, 150));
     } }
   try { await renderFamCards(v); } catch (e) {}
@@ -625,6 +626,7 @@ async function renderResults() {
   }
   if (window.FHLOAD) window.FHLOAD.end(); else $('#loadbar').classList.remove('on');
   clearHint();
+  window.__searchIdle = Date.now();   // البحث خلص رسمه — حساب العائلات يقدر يبدأ
   if (!document.body.classList.contains('home')) renderTypeBar(state.q, 'theses');
   // بعد كل التعديلات المتأخرة على القائمة: نكتب العدّاد من الواقع، ثم نعيده مرة تانية بعد إطار
   syncShown();
