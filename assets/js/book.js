@@ -1,5 +1,6 @@
 // صفحة تفاصيل كتاب واحد: book.html?id=...
 import { esc, nf, cleanTitle, cleanPublisher, cleanDate, fileLabel } from './bookdata.js?v=20261226c';
+import { md5hex } from './md5.js';
 import { setJsonLd, peopleList, langCode } from './jsonld.js';
 import { srcChip } from './srcbox.js';
 
@@ -15,6 +16,32 @@ async function main() {
   const r0 = document.getElementById('rows');
   if (r0 && !r0.children.length) r0.innerHTML = '<div class="bk-row"><dt>الحالة</dt><dd>جارٍ تحميل بيانات الكتاب…</dd></div>';
   if (!id) { $('title').textContent = 'لم يُحدَّد كتاب'; return; }
+  // عنوان عربي فوري من ميتاداتا السجل الواحد: idmap (ملف صغير) ثم شظية meta (~٢٥٠ كيلو).
+  // مش بنستنى فهرس ١٩ ميجا، وبنكتب بس لو العنوان لسه «…» — ومفيش أي نص لاتيني.
+  (async function quickTitle() {
+    try {
+      const h = md5hex(id).slice(0, 2);
+      const mr = await fetch('data/books/idmap/' + h + '.json');
+      if (!mr.ok) return;
+      const map = await mr.json();
+      const ref = map && map[id];
+      if (!ref) return;
+      const shard = String(ref).split(':')[0];
+      const sr = await fetch('data/books/meta/' + shard + '.json');
+      if (!sr.ok) return;
+      const arr = await sr.json();
+      if (!Array.isArray(arr)) return;
+      const row = arr.find(x => Array.isArray(x) && String(x[0]) === String(id));
+      const t = row && row[1] ? cleanTitle(row[1]) : '';
+      if (!t) return;
+      const el = $('title');
+      if (el && (el.textContent || '').trim() === '…') {
+        el.innerHTML = '<bdi>' + esc(t) + '</bdi>';
+        document.title = t + ' · الفهرست';
+        const cr = $('crumb'); if (cr) cr.textContent = t.slice(0, 40);
+      }
+    } catch (e) { /* نسيب «…» زي ما هي */ }
+  })();
   // سقف زمني للبحث: الفهرس الكامل ١٩ ميجا، ولو التحميل علّق كانت الصفحة تفضل على «…» للأبد.
   const withLimit = (pr, ms) => Promise.race([pr, new Promise(r => setTimeout(() => r('__timeout__'), ms))]);
   // الفهرس الكامل ١٩ ميجا: بدل ما نطلع «تعذّر» بعد ٩ ثواني والسجل يوصل بعدها،
