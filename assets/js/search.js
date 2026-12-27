@@ -283,6 +283,9 @@ async function runSearch(q) {
       state.cand = [...r2.cand.entries()]
         .map(([d, meta]) => ({ d, score: meta.score, m: r2.masks.get(d) || 0 }))
         .filter(c => (c.m & FIELD) !== 32);
+      // القائمة اتغيّرت بالكامل بعد _ov: لازم نعيد ترتيب العبارة على المجموعة الكاملة،
+      // وإلا الترتيب كان بيتحسب على أول ١٨٠ سجل بس وبعدها بيتلغى
+      try { await applyPhraseBoost(); } catch (e) {}
       await renderResults();
     }).catch(() => {});
   }
