@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-# فحص بناء: ممنوع أي صفحة فيها عدد جامعات غير stats.universities،
+# فحص بناء: ممنوع أي صفحة جذر فيها عدد جامعات غير stats.universities،
 # أو عدد سجلات مرتبطة غير مجموع data/uni/index.json. بيفشل البناء لو لقى اختلاف.
 import json, os, re, sys
 
 ROOT = '/downloads/alfihrist2'
-SKIP_DIRS = {'rec', 'node_modules', '.git', 'build', 'assets', 'data', 'search', 'isced', 'uni', 'topic'}
+NUM = r'([0-9][0-9,]*)'
+GAP = r'((?:\s*</?[a-zA-Z][^>]*>|\s)*)'
 
 def read_json(p, fb):
     try:
@@ -18,33 +19,26 @@ U = int(stats.get('universities') or len(unis) or 0)
 L = sum(int(r[1]) for r in unis if isinstance(r, list) and len(r) > 1) if isinstance(unis, list) else 0
 UF, LF = format(U, ',d'), format(L, ',d')
 
-pat_u = re.compile(r'([0-9][0-9,]*)\s*جامعة(?!\s*ومصدر)')
-pat_l = re.compile(r'([0-9][0-9,]*)\s*سجل مرتبط')
-bad = []
+pat_u = re.compile(NUM + GAP + r'جامعة(?!\s*ومصدر)')
+pat_l = re.compile(NUM + GAP + r'سجل مرتبط')
+bad, seen = [], set()
 
 for name in sorted(os.listdir(ROOT)):
     if not name.endswith('.html'):
         continue
-    p = os.path.join(ROOT, name)
     try:
-        s = open(p, encoding='utf-8').read()
+        s = open(os.path.join(ROOT, name), encoding='utf-8').read()
     except Exception:
         continue
-    for m in pat_u.finditer(s):
-        if m.group(1) != UF:
-            bad.append((name, 'جامعة', m.group(1), UF))
-    for m in pat_l.finditer(s):
-        if m.group(1) != LF:
-            bad.append((name, 'سجل مرتبط', m.group(1), LF))
+    for pat, kind, want in ((pat_u, 'جامعة', UF), (pat_l, 'سجل مرتبط', LF)):
+        for m in pat.finditer(s):
+            if m.group(1) != want and (name, kind, m.group(1)) not in seen:
+                seen.add((name, kind, m.group(1)))
+                bad.append((name, kind, m.group(1), want))
 
 if bad:
-    print('FAIL: أرقام جامعات مخالفة لـ stats.json (المطلوب %s جامعة · %s سجل مرتبط):' % (UF, LF))
-    seen = set()
+    print('FAIL: أرقام مخالفة لـ stats.json (المطلوب %s جامعة · %s سجل مرتبط):' % (UF, LF))
     for name, kind, got, want in bad:
-        k = (name, kind, got)
-        if k in seen:
-            continue
-        seen.add(k)
         print('  %-28s %-12s %s (المطلوب %s)' % (name, kind, got, want))
     sys.exit(1)
 

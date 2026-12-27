@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-# أرقام الجامعات في universities.html (ووسومها) تتولد من stats.json + data/uni/index.json
+# أرقام الجامعات في صفحات الجذر (ووسوم meta/og/twitter) تتولد من stats.json + data/uni/index.json
 # بدل ما تكون مكتوبة بالإيد وقيمها قديمة (كانت 2,282 جامعة / 430,228 سجل).
 import json, os, re, sys
 
 ROOT = '/downloads/alfihrist2'
+NUM = r'([0-9][0-9,]*)'
+GAP = r'((?:\s*</?[a-zA-Z][^>]*>|\s)*)'   # وسم/مسافة بين الرقم والكلمة
 
 def read_json(p, fb):
     try:
@@ -19,22 +21,27 @@ if not U or not L:
     print('SKIP: مفيش أرقام جامعة (stats.universities=%s, linked=%s)' % (U, L))
     sys.exit(0)
 
-UF = format(U, ',d')
-LF = format(L, ',d')
+F = {k: format(int(v or 0), ',d') for k, v in
+     [('u', U), ('l', L), ('r', stats.get('repositories')), ('t', stats.get('theses'))]}
+F['f'] = str(int(stats.get('fields') or 0))
 
-RF = format(int(stats.get('repositories') or 0), ',d')
-FF = str(int(stats.get('fields') or 0))
-TH = format(int(stats.get('theses') or 0), ',d')
+def swap(text, word, value, guard=None):
+    pat = re.compile(NUM + GAP + word + (guard or ''))
+    def rep(m):
+        if m.group(1) == value:
+            return m.group(0)
+        return value + m.group(2) + word
+    return pat.sub(rep, text)
 
 def fix_file(p):
     s = open(p, encoding='utf-8').read()
     o = s
-    s = re.sub(r'([0-9][0-9,]*)\s*جامعة(?!\s*ومصدر)', UF + ' جامعة', s)
-    s = re.sub(r'([0-9][0-9,]*)\s*جامعات', UF + ' جامعات', s)
-    s = re.sub(r'([0-9][0-9,]*)\s*سجل مرتبط', LF + ' سجل مرتبط', s)
-    s = re.sub(r'([0-9][0-9,]*)\s*رسالة جامعية', TH + ' رسالة جامعية', s)
-    s = re.sub(r'([0-9][0-9,]*)\s*مستودعًا', RF + ' مستودعًا', s)
-    s = re.sub(r'([0-9][0-9,]*)\s*مجالًا', FF + ' مجالًا', s)
+    s = swap(s, 'جامعة', F['u'], r'(?!\s*ومصدر)')
+    s = swap(s, 'جامعات', F['u'])
+    s = swap(s, 'سجل مرتبط', F['l'])
+    s = swap(s, 'رسالة جامعية', F['t'])
+    s = swap(s, 'مستودعًا', F['r'])
+    s = swap(s, 'مجالًا', F['f'])
     if s != o:
         open(p, 'w', encoding='utf-8').write(s)
         return True
@@ -46,5 +53,5 @@ for name in sorted(os.listdir(ROOT)):
         if fix_file(os.path.join(ROOT, name)):
             changed.append(name)
 
-print('أرقام: %s جامعة · %s سجل مرتبط · %s مستودعًا · %s مجالًا' % (UF, LF, RF, FF))
+print('أرقام: %s جامعة · %s سجل مرتبط · %s مستودعًا · %s مجالًا' % (F['u'], F['l'], F['r'], F['f']))
 print('صفحات اتحدثت (%d): %s' % (len(changed), ', '.join(changed) if changed else 'مفيش — كله مطابق'))
