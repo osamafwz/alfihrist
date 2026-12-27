@@ -304,18 +304,19 @@ async function booksCounts(f, toks, q) {
       byShard.get(sh).push(idx);
     }
     const entries = [...byShard.entries()];
-    for (let j = 0; j < entries.length; j += 24) {
-      const chunk = entries.slice(j, j + 24);
-      const maps = await Promise.all(chunk.map(([sh]) => loadJSON('data/books/work/' + sh + '.json', WORKS_V).catch(() => null)));
-      chunk.forEach(([, idxs], k) => {
-        const map = maps[k];
-        if (!Array.isArray(map)) return;
-        for (const i of idxs) {
-          if (map[i] == null) continue;
-          works.add(map[i]);
-        }
-      });
-    }
+    // كل خرائط الأعمال بالتوازي مرة واحدة: دفعات ٢٤ المتسلسلة على ٢٥٦ شظية
+    // كانت بتعدّي مهلة العدّ فيفضل عدد الكتب «…» دقائق (النحو).
+    const maps = await Promise.all(entries.map(([sh]) => loadJSON('data/books/work/' + sh + '.json', WORKS_V).catch(() => null)));
+    let incomplete = false;
+    entries.forEach(([, idxs], k) => {
+      const map = maps[k];
+      if (!Array.isArray(map)) { incomplete = true; return; }
+      for (const i of idxs) {
+        if (map[i] == null) { incomplete = true; continue; }
+        works.add(map[i]);
+      }
+    });
+    if (incomplete) throw new Error('books work maps incomplete');
   }
   return { n: works.size, copies: refs.length };
 }
@@ -588,22 +589,35 @@ const ZERO_TEXT = {
   magazines: 'لا توجد مجلات علمية في هذا الموضوع'
 };
 
-export async function countsAll(q) {
-  const toks = [...new Set(tokenize(q))].filter(Boolean);
-  const out = CARD_KEYS.map(k => ({ ...FAM.find(f => f.key === k), n: 0 }));
-  if (!toks.length) return out;
-  const withCap = p => Promise.race([
-    p,
-    new Promise((_, reject) => setTimeout(() => reject(new Error('count timeout')), 60000))
-  ]);
-  await Promise.all(out.map(async f => {
-    try {
-      if (f.kind === 'mag') f.n = await withCap(countMagazines(toks));
-      else if (f.key === 'books') { const bc = await withCap(booksCounts(f, toks, q)); f.n = bc.n; f.copies = bc.copies; }
-      else f.n = await withCap(countFam(f, toks));
-    } catch (e) { f.n = null; f.unknown = true; }
-  }));
-  return out;
+const countsAllInFlight = new Map();
+export function countsAll(q) {
+  const key = String(q || '').trim();
+  // عدّ واحد جارٍ لكل كلمة: إعادة العدّ كل ٥ ثوانٍ كانت بتكدّس عدّات كتب
+  // متنافسة على الشبكة فلا واحد فيهم يخلص، ويفضل العدد «…» فوق الدقيقة.
+  if (countsAllInFlight.has(key)) return countsAllInFlight.get(key);
+  const p = (async () => {
+    const toks = [...new Set(tokenize(q))].filter(Boolean);
+    const out = CARD_KEYS.map(k => ({ ...FAM.find(f => f.key === k), n: 0 }));
+    if (!toks.length) return out;
+    const withCap = pr => Promise.race([
+      pr,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('count timeout')), 60000))
+    ]);
+    await Promise.all(out.map(async f => {
+      try {
+        if (f.kind === 'mag') f.n = await withCap(countMagazines(toks));
+        else if (f.key === 'books') { const bc = await withCap(booksCounts(f, toks, q)); f.n = bc.n; f.copies = bc.copies; }
+        else f.n = await withCap(countFam(f, toks));
+      } catch (e) { f.n = null; f.unknown = true; }
+    }));
+    return out;
+  })();
+  countsAllInFlight.set(key, p);
+  // بعد الحسم: لو فيه مجهول نسمح بإعادة لاحقة واحدة، ولو كله معروف يفضل
+  // الوعد نفسه مرجعًا فلا عدّ يتكرر ولا عدد معروف يرجع مجهولًا.
+  p.then(rows => { if (rows.some(r => r.n === null)) countsAllInFlight.delete(key); },
+         () => countsAllInFlight.delete(key));
+  return p;
 }
 
 // مكان شريط البحث: الكروت (شريط الأقسام + كروت التصنيفات) بتتحط تحته مباشرة وقبل النتائج
@@ -701,17 +715,17 @@ export async function worksFromRefs(refs) {
   }
   const works = new Set();
   const shards = [...byShard.keys()];
-  // بالتوازي على دفعات — التحميل المتسلسل كان بيعلّق البحث على الكلمات الشائعة
-  for (let i = 0; i < shards.length; i += 24) {
-    const chunk = shards.slice(i, i + 24);
-    const maps = await Promise.all(chunk.map(sh => loadJSON('data/books/work/' + sh + '.json', WORKS_V).catch(() => null)));
-    for (let j = 0; j < chunk.length; j++) {
-      const map = maps[j];
-      if (!Array.isArray(map)) continue;
-      for (const idx of byShard.get(chunk[j])) { if (map[idx] != null) works.add(map[idx]); }
+  // كل الشظايا بالتوازي مرة واحدة، لا دفعات متسلسلة تعلّق العدّ
+  const maps = await Promise.all(shards.map(sh => loadJSON('data/books/work/' + sh + '.json', WORKS_V).catch(() => null)));
+  let complete = true;
+  for (let j = 0; j < shards.length; j++) {
+    const map = maps[j];
+    if (!Array.isArray(map)) { complete = false; continue; }
+    for (const idx of byShard.get(shards[j])) {
+      if (map[idx] != null) works.add(map[idx]); else complete = false;
     }
   }
-  return { works: works.size, copies };
+  return { works: works.size, copies, complete };
 }
 
 
@@ -924,9 +938,25 @@ function mlLayerBounds(counts) {
 }
 function mlSetLayerCounts(k, counts) {
   if (!Array.isArray(counts)) return;
-  ML.layerCounts[k] = [counts[0] || 0, counts[1] || 0, counts[2] || 0];
+  const prev = ML.layerCounts[k] || [null, null, null];
+  // عدد طبقة معروف لا يرجع مجهولًا أبدًا بسبب سباق/رفض لاحق
+  ML.layerCounts[k] = [0, 1, 2].map(layer =>
+    counts[layer] === null || counts[layer] === undefined ? prev[layer] : counts[layer]);
   ML.provenLayer[k] = ML.provenLayer[k] || [false, false, false];
-  ML.layerCounts[k].forEach((n, layer) => { if (!n) ML.provenLayer[k][layer] = true; });
+  ML.layerCounts[k].forEach((n, layer) => { if (n === 0) ML.provenLayer[k][layer] = true; });
+}
+// العدد المعروف حكم نهائي: لا يُكتب فوقه مجهول، ولا ينقص. المجهول يُعلَّم
+// فقط لو العدد أصلًا غير معروف، فلا يختفي رقم ظهر للزائر (الزبير).
+function mlSetKnownCount(k, n) {
+  if (n === null || n === undefined || !(n >= 0)) return;
+  ML.rows = ML.rows || {};
+  ML.rows[k] = Math.max(ML.rows[k] || 0, n);
+}
+function mlMarkUnknown(k) {
+  ML.rows = ML.rows || {};
+  if (ML.rows[k] === undefined) ML.rows[k] = null;
+  // طبقات معروفة تبقى معروفة؛ الاستنفاد يُثبت عند تجاوز حدودها في المسح
+  if (!ML.layerCounts[k]) ML.layerCounts[k] = [null, null, null];
 }
 
 function mlKey(it) {
@@ -984,9 +1014,8 @@ async function mlLoadChunk(k, want, gen) {
         const beforeItems = ML.items[k].length;
         added += mlAppend(k, await enrichTheses(got.rows, toks, 1000));
         if (ML.items[k].length - beforeItems < got.rows.length) {
-          // مرشح مرفوض: أعداد الفهرس لم تعد حكمًا على المعروض
-          ML.rows[k] = null; ML.layerCounts[k] = [null, null, null];
-          ML.provenLayer[k] = [false, false, false];
+          // مرشح مرفوض لا يمحو عددًا معروفًا ظهر للزائر
+          mlMarkUnknown(k);
         }
       }
       if (got.layerCounts) mlSetLayerCounts(k, got.layerCounts);
@@ -994,8 +1023,7 @@ async function mlLoadChunk(k, want, gen) {
         const bounds = mlLayerBounds(ML.layerCounts[k]);
         ML.provenLayer[k] = ML.provenLayer[k] || [false, false, false];
         bounds.forEach((bound, layer) => {
-          const have = ML.items[k].filter(it => it.layer === layer).length;
-          if (src.pos >= bound && have >= ML.layerCounts[k][layer]) ML.provenLayer[k][layer] = true;
+          if (src.pos >= bound) ML.provenLayer[k][layer] = true;
         });
       }
       if (src.pos >= got.total) {
@@ -1004,7 +1032,7 @@ async function mlLoadChunk(k, want, gen) {
         if (src.thesMissing) src.pos = 0;
         else {
           if (!ML.items[k].length) { ML.rows[k] = 0; mlSetLayerCounts(k, [0, 0, 0]); }
-          else if (ML.items[k].length < got.total) { ML.rows[k] = null; ML.layerCounts[k] = [null, null, null]; }
+          else if (ML.items[k].length < got.total) mlMarkUnknown(k);
           mlProve(k);
         }
         break;
@@ -1064,11 +1092,12 @@ async function mlLoadChunk(k, want, gen) {
       // posting كاذب/منزاح: عدد القسم وطبقاته من الفهرس باطلان كحكم،
       // فيبقيا مجهولين لحد الاستنفاد، ولا يظهر إلا المتحقق منه.
       src.rejected = (src.rejected || 0) + rejected;
-      ML.rows[k] = null;
-      ML.layerCounts[k] = [null, null, null];
-      ML.provenLayer[k] = [false, false, false];
+      // رفض مرشح لا يمحو عددًا معروفًا (فهرس المقالات أعيد بناؤه ومراجعه
+      // صحيحة)؛ المجهول يبقى مجهولًا فقط لو لم يُعرف أصلًا
+      mlMarkUnknown(k);
     }
     added += mlAppend(k, en.items);
+    try { mlPaint(); } catch (e) {}
     // حصاد المطابقات الحقيقية من شظايا meta المحملة نفسها: مرجع المقالات
     // المنزاح بيفتح شظية فيها السجلات الحقيقية قريبة، فنعرض الحقيقي بدل
     // انتظار آلاف المراجع الكاذبة. كل محصود متحقق منه بحقوله المفهرسة.
@@ -1092,13 +1121,15 @@ async function mlLoadChunk(k, want, gen) {
       added += mlAppend(k, hen.items);
     }
     }
-    if (src.layerBounds && !src.rejected) {
+    if (src.layerBounds) {
       ML.provenLayer[k] = ML.provenLayer[k] || [false, false, false];
       src.layerBounds.forEach((bound, layer) => {
         const failedInLayer = [...(src.failedRefs || [])].some(ref => {
           const e = (src.refs || []).find(x => x.ref === ref);
           return e && e.layer === layer;
         });
+        // تجاوز حد الطبقة = مسح كل مراجعها: طبقة مثبتة حتى لو رُفض بعضها
+        // أو تكرر، فلا ينتظر البلوك كروت لن تأتي (تعليق المزيد)
         if (src.pos >= bound && !failedInLayer) ML.provenLayer[k][layer] = true;
       });
     }
@@ -1108,7 +1139,7 @@ async function mlLoadChunk(k, want, gen) {
       // أو الكروت غطّت العدد المعلن. مراجع فاشلة = إعادة لاحقة وحجز ثابت.
       if (!src.failedRefs.size || (cnt !== null && ML.items[k].length >= cnt)) {
         if (!ML.items[k].length) { ML.rows[k] = 0; mlSetLayerCounts(k, [0, 0, 0]); }
-        else if (src.rejected) { ML.rows[k] = null; ML.layerCounts[k] = [null, null, null]; }
+        else if (src.rejected) mlMarkUnknown(k);
         mlProve(k);
       }
       else {
@@ -1140,8 +1171,6 @@ function mlScheduleRetry(gen) {
 
 async function mlEnsure() {
   if (!ML.q) return;
-  // المعروض مكتمل أو مستقر (مفيش قسم حاجز بلوك ناقص): مفيش تحميل خلفي
-  // ولا إعادة مجدولة تسيب ملحوظة/زر تحميل بعد اكتمال البلوك المعروض.
   if (!mlCurrentDisplay().state.waiting) {
     if (ML.retryTimer) { clearTimeout(ML.retryTimer); ML.retryTimer = null; }
     ML.ensureQueued = false;
@@ -1153,40 +1182,35 @@ async function mlEnsure() {
   ML.busy = true; mlPaint();
   let short = false;
   try {
-    const keys = ML_ORDER.filter(k => ML.rows && (ML.rows[k] === null || ML.rows[k] > 0) && (ML.filter === 'all' || ML.filter === k));
-    await Promise.all(keys.map(async k => {
-      const need = mlNeedFor(k);
-      if (!ML.src[k] && ML.reloaders[k] && !ML.proven[k]) {
+    // القسم الحاجز وحده أولًا وبالتسلسل: تحميل كل الأقسام بالتوازي كان
+    // يزاحم المقالات المطلوبة للبلوك، والرسم لا يحدث إلا بعد انتهاء الكل
+    // فيقف «المزيد» عند +17 وملحوظة التحميل معلقة رغم وصول الكروت.
+    for (let round = 0; round < 12; round++) {
+      if (gen !== ML.gen) return;
+      const waiting = mlCurrentDisplay().state.waiting;
+      if (!waiting) break;
+      const k = ML.filter === 'all' ? waiting : ML.filter;
+      if (ML.proven[k]) { short = true; break; }
+      if (!ML.src[k] && ML.reloaders[k]) {
         try { await ML.reloaders[k](); } catch (e) { /* إعادة لاحقة */ }
         if (gen !== ML.gen) return;
       }
-      const display0 = mlCurrentDisplay().state;
-      const waitingHere = display0.waiting === k;
-      for (let i = 0; i < 6 && !ML.proven[k] && (ML.items[k].length < need || waitingHere); i++) {
-        if (gen !== ML.gen) return;
-        const before = ML.items[k].length;
-        const beforePos = ML.src[k] ? ML.src[k].pos : 0;
-        try { await mlLoadChunk(k, Math.max(5, need - ML.items[k].length), gen); }
-        catch (e) { /* فشل تحميل مش استنفاد: إعادة لاحقة والحجز ثابت */ break; }
-        if (ML.items[k].length === before && (!ML.src[k] || ML.src[k].pos === beforePos)) break;
-        if (!waitingHere) continue;
-        const now = mlCurrentDisplay().state;
-        if (now.waiting !== k) break;
-      }
-      if ((ML.items[k].length >= need && mlCurrentDisplay().state.waiting !== k) || ML.proven[k]) {
-        ML.failed = (ML.failed || []).filter(x => x !== k);
-      } else {
-        short = true;
-        if (!ML.failed.includes(k)) ML.failed.push(k);
-      }
-    }));
+      // حاجة الحاجز = بلوك خمسة على الأقل، لا تعتمد على محاكاة عدد مجهول
+      const need = Math.max(mlNeedFor(k), ML.items[k].length + 5);
+      const before = ML.items[k].length;
+      const beforePos = ML.src[k] ? ML.src[k].pos : 0;
+      try { await mlLoadChunk(k, Math.max(5, need - ML.items[k].length), gen); }
+      catch (e) { short = true; break; }
+      if (gen !== ML.gen) return;
+      mlPaint();
+      if (ML.items[k].length === before && (!ML.src[k] || ML.src[k].pos === beforePos)) { short = true; break; }
+    }
+    short = short || !!mlCurrentDisplay().state.waiting;
   } finally {
     if (gen === ML.gen) { ML.busy = false; mlPaint(); }
   }
   if (gen !== ML.gen) return;
   if (ML.ensureQueued) { ML.ensureQueued = false; mlEnsure(); return; }
-  // إعادة التحميل فقط لو المعروض الحالي لسه ناقص ومنتظر قسمًا حاجزًا؛
-  // اكتمال المعروض يلغي أي إعادة حتى لو قسم عنده نقص لبلوك لاحق.
   if (short && mlCurrentDisplay().state.waiting) mlScheduleRetry(gen);
   else if (ML.retryTimer) { clearTimeout(ML.retryTimer); ML.retryTimer = null; }
 }
@@ -1301,7 +1325,7 @@ document.addEventListener('thes-list', async () => {
     const bounds = mlLayerBounds(ML.layerCounts.theses);
     ML.provenLayer.theses = ML.provenLayer.theses || [false, false, false];
     bounds.forEach((bound, layer) => {
-      if (ML.src.theses.pos >= bound && ML.items.theses.filter(it => it.layer === layer).length >= ML.layerCounts.theses[layer]) ML.provenLayer.theses[layer] = true;
+      if (ML.src.theses.pos >= bound) ML.provenLayer.theses[layer] = true;
     });
   }
   ML.rows = ML.rows || {};
@@ -1316,12 +1340,10 @@ export async function loadMergedHome(q, rows) {
   const query = String(q || '').trim();
   const list = document.getElementById('mlist-wrap');
   if (!query) { ML.q = ''; if (list) list.remove(); return; }
-  if (ML.q === query && ML.loading && Date.now() - ML.loading < 30000) {
-    // نداء تاني لنفس الكلمة بأعداد أكمل (عدّ أول كان مجهولًا): ندمجها بدل
-    // تجاهلها، وإلا فضل السرد شغال بأعداد ناقصة والشريط بأعداد صحيحة.
-    rows.forEach(r => {
-      if (r.n !== null && ML.rows) ML.rows[r.key] = Math.max(ML.rows[r.key] || 0, r.n);
-    });
+  if (ML.q === query && ML.rows && Object.keys(ML.rows).length) {
+    // نداء تاني لنفس الكلمة: دمج رتيب فقط. إعادة التهيئة بعد ٣٠ ثانية كانت
+    // تمحو أعدادًا معروفة وتعيدها «…» (الزبير ظهر كاملًا ثم رجع مجهولًا).
+    rows.forEach(r => mlSetKnownCount(r.key, r.n));
     mlPaint(); mlEnsure();
     return;
   }
@@ -1355,13 +1377,15 @@ export async function loadMergedHome(q, rows) {
           ML.src[f.key] = { f: f, refs: refs, pos: 0, failedRefs: new Set(), layerBounds: mlLayerBounds(layerCounts) };
           // مقالات/براءات: العدد المعلن = عدد المراجع نفسه؛ لو العدّ كان مجهولًا
           // أو أقل من المراجع، المراجع تصحّحه فورًا فالقسم ما يختفيش من السرد.
-          if (f.key !== 'books') ML.rows[f.key] = Math.max(ML.rows[f.key] || 0, refs.length);
+          if (f.key !== 'books') mlSetKnownCount(f.key, refs.length);
           else {
-            // عدد الأعمال من أرقام الأعمال داخل postings المحملة نفسها:
-            // العدّ المنفصل كان يعدّي مهلته على الكلمات الشائعة فيفضل «…».
-            const works = new Set(); let allKnown = true;
-            for (const e of refs) { const w = WORKID.get(e.ref); if (w === undefined || w < 0) { allKnown = false; break; } works.add(w); }
-            if (allKnown && works.size) ML.rows.books = Math.max(ML.rows.books || 0, works.size);
+            // عدد الأعمال يحسم من refs المحملة نفسها بخرائط الأعمال بالتوازي،
+            // لا ينتظر عدًّا منفصلًا يكدّس طلبات ويفضل «…» (النحو).
+            const refStrs = refs.map(e => e.ref);
+            worksFromRefs(refStrs).then(wr => {
+              if (gen !== ML.gen) return;
+              if (wr.complete && wr.works) { mlSetKnownCount('books', wr.works); paintProgress(); }
+            }).catch(() => {});
           }
           await mlLoadChunk(f.key, 5, gen);
           if (ML.items[f.key].length || ML.proven[f.key] || (ML.src[f.key] && ML.src[f.key].pos > 0)) {
@@ -1428,7 +1452,7 @@ export async function loadMergedHome(q, rows) {
           const bounds = mlLayerBounds(ML.layerCounts.theses);
           ML.provenLayer.theses = ML.provenLayer.theses || [false, false, false];
           bounds.forEach((bound, layer) => {
-            if (ML.src.theses.pos >= bound && ML.items.theses.filter(it => it.layer === layer).length >= ML.layerCounts.theses[layer]) ML.provenLayer.theses[layer] = true;
+            if (ML.src.theses.pos >= bound) ML.provenLayer.theses[layer] = true;
           });
         }
         if (ML.items.theses.length >= ML.rows.theses) mlProve('theses');
@@ -1448,9 +1472,7 @@ export async function loadMergedHome(q, rows) {
     try {
       const rows2 = await countsAll(query);
       if (gen !== ML.gen || ML.q !== query) return;
-      rows2.forEach(r => {
-        if (r.n !== null) ML.rows[r.key] = Math.max(ML.rows[r.key] || 0, r.n);
-      });
+      rows2.forEach(r => mlSetKnownCount(r.key, r.n));
       const tc = window.__thesCounts;
       if (tc && String(tc.q || '').trim() === query) ML.rows.theses = Math.max(ML.rows.theses || 0, Number(tc.total) || 0);
       paintProgress(); mlEnsure();
