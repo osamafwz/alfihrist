@@ -15,14 +15,6 @@ async function main() {
   const r0 = document.getElementById('rows');
   if (r0 && !r0.children.length) r0.innerHTML = '<div class="bk-row"><dt>الحالة</dt><dd>جارٍ تحميل بيانات الكتاب…</dd></div>';
   if (!id) { $('title').textContent = 'لم يُحدَّد كتاب'; return; }
-  // عنوان مؤقت من المعرّف فورًا: الصفحة كانت تفضل على «…» لحد ما الفهرس الكبير (١٩ ميجا) يوصل،
-  // وممكن توصل ٤٥ ثانية. بنكتب عنوان مقروء من الـslug، ويتستبدل بالعنوان الحقيقي أول ما السجل يوصل.
-  (function provisional() {
-    const raw = String(id).replace(/^[A-Za-z0-9]+-/, '').replace(/[-_]+/g, ' ').trim();
-    const words = raw.split(/\s+/).filter(w => /[A-Za-z\u0600-\u06FF]{3,}/.test(w));
-    const t = words.length >= 2 ? raw : '';
-    if (t) { $('title').innerHTML = '<bdi>' + esc(t) + '</bdi>'; document.title = t + ' · الفهرست'; }
-  })();
   // سقف زمني للبحث: الفهرس الكامل ١٩ ميجا، ولو التحميل علّق كانت الصفحة تفضل على «…» للأبد.
   const withLimit = (pr, ms) => Promise.race([pr, new Promise(r => setTimeout(() => r('__timeout__'), ms))]);
   // الفهرس الكامل ١٩ ميجا: بدل ما نطلع «تعذّر» بعد ٩ ثواني والسجل يوصل بعدها،
