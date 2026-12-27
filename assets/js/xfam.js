@@ -265,7 +265,7 @@ async function booksCounts(f, toks, q) {
 async function magazineHits(toks, limit) {
   if (!journalsP) journalsP = loadJSON('data/art/journals.json');
   const list = await journalsP;
-  if (!Array.isArray(list)) return [];
+  if (!Array.isArray(list)) { journalsP = null; return []; }
   const perTok = toks.map(t => variants(t).map(v => norm(v)).filter(Boolean));
   const hits = [];
   for (const row of list) {
@@ -739,10 +739,38 @@ export async function renderTypeBar(q, cur) {
 // القسم اللي نتائجه أقل من ٥ يظهر اللي عنده بس، والدورة تكمّل من القسم اللي بعده.
 // زر «المزيد» يضيف ٢٠ كارتاً كل مرة بنفس تسلسل البلوكات.
 const ML_ORDER = ['books', 'theses', 'articles', 'magazines', 'patents'];
-const ML = { q: '', items: { books: [], theses: [], articles: [], magazines: [], patents: [] }, filter: 'all', shown: 25, rows: null, src: {}, seen: new Set(), done: {}, busy: false, thesQ: '' };
+const ML = { q: '', gen: 0, items: { books: [], theses: [], articles: [], magazines: [], patents: [] }, filter: 'all', shown: 25, rows: null, src: {}, seen: new Set(), done: {}, busy: false, thesQ: '', waiting: null, retryTimer: null };
 const ML_LABEL = { books: 'كتاب', theses: 'رسالة', articles: 'مقالة', magazines: 'مجلة', patents: 'براءة' };
 const ML_TITLE = { books: 'الكتب والمخطوطات', theses: 'الرسائل العلمية', articles: 'المقالات العلمية', magazines: 'المجلات العلمية', patents: 'براءات الاختراع' };
 const mlEsc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const mlSleep = ms => new Promise(r => setTimeout(r, ms));
+
+// بناء تسلسل البلوكات من الأعداد المعلنة لكل قسم، مهما اختلفت بين كلمات البحث.
+// قسم عدده المعلن أكبر مما وصل من كروته ولم يثبت استنفاده (done) يحجز بلوكه:
+// البناء يقف عنده ولا يتجاوزه لقسم بعده، فلا يملأ مكانه قسم آخر أبدًا.
+// الاستنفاد المثبت فقط (done: جُرّبت كل مراجع المصدر) يسمح للدورة أن تكمل بعده.
+function mlBuildRows(use, items, done, cnt) {
+  const rows = [];
+  const idx = use.map(() => 0);
+  let waiting = null;
+  let stop = false;
+  while (!stop) {
+    let progressed = false;
+    for (let i = 0; i < use.length && !stop; i++) {
+      const k = use[i];
+      let took = 0;
+      for (let n = 0; n < 5; n++) {
+        const r = items[k][idx[i]];
+        if (!r) break;
+        rows.push(r); idx[i]++; took++; progressed = true;
+      }
+      if (took < 5 && !done[k] && cnt[k] > idx[i]) { waiting = k; stop = true; }
+    }
+    if (!progressed) break;
+  }
+  return { rows, waiting };
+}
 
 function mlCounts() {
   const c = {};
@@ -766,46 +794,122 @@ function mlAppend(k, items) {
   }
   return added;
 }
-// تحميل دفعة جديدة من مصدر القسم نفسه (الفهرس) — بدل رابط «مش ظاهرة هنا»
-async function mlLoadChunk(k) {
+// تحميل كروت قسم حتى يكتمل المطلوب (want) أو يثبت استنفاد مصدره.
+// «done» تعني الاستنفاد المثبت فقط: جُرّبت كل مراجع المصدر. البطء أو فشل
+// طلب أو مهلة لا تعني انتهاء القسم أبدًا — كانت المهلة تعلّمه منتهيًا وهو
+// لم يصل، فيتحرر حجز بلوكه وتفيض الكتب مكانه (النحو/الشعر).
+async function mlLoadChunk(k, want, gen) {
   const src = ML.src[k];
   if (!src || ML.done[k]) return 0;
+  const need = Math.max(1, want || 5);
   const toks = [...new Set(tokenize(ML.q))].filter(Boolean);
   if (k === 'magazines') {
-    const part = (src.hits || []).slice(src.pos, src.pos + 60);
+    const part = (src.hits || []).slice(src.pos, src.pos + Math.max(need, 25));
     src.pos += part.length;
     if (src.pos >= (src.hits || []).length) ML.done[k] = true;
     return mlAppend(k, part.map(x => ({ k: 'magazines', r: x })));
   }
   if (k === 'theses') {
-    if (!window.__thesFetch) { ML.done[k] = true; return 0; }
-    const got = await window.__thesFetch(src.pos, 60);
-    src.pos = got.next;
-    if (src.pos >= got.total || !got.rows.length) ML.done[k] = true;
-    return mlAppend(k, await enrichTheses(got.rows, toks, 1000));
+    if (!window.__thesFetch) return 0; // لسه ما وصلش: انتظار وإعادة، مش انتهاء
+    let added = 0;
+    for (let round = 0; round < 8 && added < need && !ML.done[k]; round++) {
+      if (gen !== undefined && gen !== ML.gen) return added;
+      const got = await window.__thesFetch(src.pos, 24);
+      if (gen !== undefined && gen !== ML.gen) return added;
+      src.pos = got.next;
+      if (src.pos >= got.total) ML.done[k] = true;
+      if (got.rows.length) added += mlAppend(k, await enrichTheses(got.rows, toks, 1000));
+      // صفحة فاضية قبل آخر النتائج: سجلاتها مش متاحة، نكمّل من اللي بعدها
+      // بدل إعلان انتهاء الرسائل كلها وهي آلاف.
+    }
+    return added;
   }
-  const refs = (src.refs || []).slice(src.pos, src.pos + 80);
-  src.pos += refs.length;
-  if (!refs.length || src.pos >= (src.refs || []).length) ML.done[k] = true;
-  if (!refs.length) return 0;
-  const recs = await titlesFor(src.f, refs, refs.length);
-  const en = await enrich(k, recs, toks, 1000);
-  return mlAppend(k, en.items);
+  // كتب/مقالات/براءات: دفعات صغيرة على قد البلوك المطلوب، مش ٨٠ مرجعًا
+  // وشظايا meta بتاعتهم مرة واحدة — ده كان بيعدّي مهلة العائلة في الكلمات
+  // الشائعة فالقسم يتعلم منتهيًا قبل ما يوصل منه كارت واحد.
+  let added = 0;
+  let deadBatches = 0;
+  while (added < need && !ML.done[k]) {
+    if (gen !== undefined && gen !== ML.gen) return added;
+    const refs = (src.refs || []).slice(src.pos, src.pos + 12);
+    if (!refs.length) { ML.done[k] = true; break; }
+    const loadRef = async ref => {
+      const cut = ref.lastIndexOf(':');
+      const sh = ref.slice(0, cut), idx = parseInt(ref.slice(cut + 1), 10);
+      try {
+        const rows = await loadJSON(src.f.meta + sh + '.json');
+        return (rows && rows[idx]) || null;
+      } catch (e) { return null; }
+    };
+    let recs = await Promise.all(refs.map(loadRef));
+    if (recs.some(r => !r)) {
+      // إعادة واحدة للمراجع اللي ما وصلتش قبل تجاوزها
+      await mlSleep(700);
+      const retry = await Promise.all(refs.map((ref, i) => recs[i] ? Promise.resolve(recs[i]) : loadRef(ref)));
+      recs = retry;
+    }
+    if (gen !== undefined && gen !== ML.gen) return added;
+    src.pos += refs.length;
+    if (src.pos >= (src.refs || []).length) ML.done[k] = true;
+    const found = recs.filter(Boolean);
+    if (!found.length) {
+      // دفعة ميتة كاملة: ممكن شبكة واقعة. بعد ٣ دفعات نرجع ونعيد المحاولة
+      // لاحقًا من حيث وقفنا، من غير إعلان استنفاد كاذب.
+      if (++deadBatches >= 3) break;
+      continue;
+    }
+    deadBatches = 0;
+    const en = await enrich(k, found, toks, 1000);
+    added += mlAppend(k, en.items);
+  }
+  return added;
 }
+
+function mlNeedFor(k) {
+  const cnt = mlCounts();
+  if (ML.filter !== 'all') return Math.min(ML.shown, cnt[k] || ML.shown);
+  const use = ML_ORDER.filter(x => cnt[x] > 0);
+  const cycles = Math.max(1, Math.ceil(ML.shown / (5 * Math.max(1, use.length))));
+  return Math.min(cycles * 5, cnt[k] || cycles * 5);
+}
+
+function mlScheduleRetry(gen) {
+  if (ML.retryTimer) return;
+  ML.retryTimer = setTimeout(() => {
+    ML.retryTimer = null;
+    if (gen === ML.gen && ML.q) mlEnsure();
+  }, 2500);
+}
+
 async function mlEnsure() {
   if (ML.busy || !ML.q) return;
+  const gen = ML.gen;
   ML.busy = true; mlPaint();
+  let short = false;
   try {
     const keys = ML_ORDER.filter(k => (ML.rows && ML.rows[k] > 0) && (ML.filter === 'all' || ML.filter === k));
-    const need = ML.filter === 'all' ? Math.ceil(ML.shown / 25) * 5 + 5 : ML.shown;
     await Promise.all(keys.map(async k => {
-      for (let i = 0; i < 12 && ML.items[k].length < need && !ML.done[k]; i++) {
+      const need = mlNeedFor(k);
+      for (let i = 0; i < 6 && ML.items[k].length < need && !ML.done[k]; i++) {
+        if (gen !== ML.gen) return;
         const before = ML.items[k].length;
-        try { await mlLoadChunk(k); } catch (e) { ML.done[k] = true; break; }
-        if (ML.items[k].length === before && ML.done[k]) break;
+        try { await mlLoadChunk(k, need - ML.items[k].length, gen); }
+        catch (e) { /* فشل تحميل مش استنفاد: إعادة لاحقة والحجز ثابت */ break; }
+        if (ML.items[k].length === before) break;
+      }
+      if (ML.items[k].length >= need || ML.done[k]) {
+        ML.failed = (ML.failed || []).filter(x => x !== k);
+      } else {
+        short = true;
+        if (!ML.failed.includes(k)) ML.failed.push(k);
       }
     }));
-  } finally { ML.busy = false; mlPaint(); }
+  } finally {
+    if (gen === ML.gen) { ML.busy = false; mlPaint(); }
+  }
+  // قسم لسه ناقص وعدده المعلن أكبر: نعيد التحميل فعليًا لحد ما يكتمل
+  // بلوكه أو يثبت استنفاده — الحجز في mlPaint ثابت طول الانتظار.
+  if (short && gen === ML.gen) mlScheduleRetry(gen);
 }
 
 function mlPaint() {
@@ -828,27 +932,9 @@ function mlPaint() {
     host.insertAdjacentElement('afterend', list);
   }
   const use = ML.filter === 'all' ? keys : keys.filter(k => k === ML.filter);
-  const rows = [];
-  const idx = use.map(() => 0);
-  // حجز خانات البلوك: قسم لسه بيحمّل ونتائجه المعلنة أكتر من اللي وصل،
-  // ما نخليش الأقسام اللي بعده تملأ مكانه في أول المعروض — وإلا البلوكات
-  // تنهار والكتب تفيض (حصل في «النحو»: ٢٤ كتاب + مقالة، والرسائل غايبة).
-  // بنوقف البناء عند بلوك القسم المنتظر، والسرد يكمل أول ما يوصل.
-  let stop = false;
-  while (!stop) {
-    let progressed = false;
-    for (let i = 0; i < use.length && !stop; i++) {
-      const k = use[i];
-      let took = 0;
-      for (let n = 0; n < 5; n++) {
-        const r = ML.items[k][idx[i]];
-        if (!r) break;
-        rows.push(r); idx[i]++; took++; progressed = true;
-      }
-      if (took < 5 && !ML.done[k] && cnt[k] > idx[i]) stop = true;
-    }
-    if (!progressed) break;
-  }
+  const built = mlBuildRows(use, ML.items, ML.done, cnt);
+  const rows = built.rows;
+  ML.waiting = built.waiting;
   const shown = rows.slice(0, ML.shown);
   const toks = [...new Set(tokenize(ML.q))].filter(Boolean);
   const cardOf = it => {
@@ -865,8 +951,8 @@ function mlPaint() {
   // فيه نتائج في السرد الموحّد → نشيل رسالة «لا توجد نتائج» اللي ممكن تكون جاية من مسار الرسائل
   const rc = document.getElementById('res-count');
   // أقسام اتأخرت أو فشلت: سطر واضح + عرض اللي وصل — «جارٍ…» ممنوع يفضل للأبد
-  const failNote = (ML.failed && ML.failed.length)
-    ? ' — تعذّر تحميل ' + ML.failed.map(k => ML_TITLE[k]).join('، ') + '، والنتائج المعروضة من باقي الأقسام'
+  const failNote = ML.waiting
+    ? ' — جارٍ تحميل ' + ML_TITLE[ML.waiting] + '…'
     : '';
   if (rc) {
     if (total) rc.innerHTML = '<b>' + nf(total) + '</b> نتيجة في جميع الأقسام لـ <span class="q">«' + mlEsc(ML.q) + '»</span>' + failNote;
@@ -885,10 +971,13 @@ function mlPaint() {
     });
   }
   const hasMore = rows.length > shown.length || use.some(k => !ML.done[k] && ML.src[k]);
+  const waitNote = ML.waiting
+    ? '<div class="mlist-zero">جارٍ تحميل ' + ML_TITLE[ML.waiting] + '…</div>'
+    : '';
   list.innerHTML = shown.length
-    ? '<div class="cards">' + shown.map(cardOf).join('') + '</div>'
+    ? '<div class="cards">' + shown.map(cardOf).join('') + '</div>' + waitNote
       + (hasMore ? '<div class="more-wrap"><button class="res-more" id="ml-more" type="button" style="display:block"' + (ML.busy ? ' disabled' : '') + '>' + (ML.busy ? 'جارٍ التحميل…' : 'المزيد') + '</button></div>' : '')
-    : (ML.busy ? '<div class="mlist-zero">جارٍ تحميل النتائج من جميع الأقسام…</div>' : '');
+    : (waitNote || (ML.busy ? '<div class="mlist-zero">جارٍ تحميل النتائج من جميع الأقسام…</div>' : ''));
 }
 
 document.addEventListener('click', e => {
@@ -908,7 +997,9 @@ document.addEventListener('thes-list', async () => {
   ML.src.theses = ML.src.theses || { pos: 20 };
   if (t.total <= ML.items.theses.length) ML.done.theses = true;
   ML.rows = Object.assign(ML.rows || {}, { theses: (t && t.total) || ML.items.theses.length });
+  ML.failed = (ML.failed || []).filter(x => x !== 'theses');
   mlPaint();
+  mlEnsure();
 });
 
 export async function loadMergedHome(q, rows) {
@@ -919,64 +1010,97 @@ export async function loadMergedHome(q, rows) {
   ML.loading = Date.now(); ML.q = query; ML.filter = 'all'; ML.shown = 25; ML.rows = {};
   const stale = document.getElementById('mlist-wrap'); if (stale) stale.innerHTML = '';
   const tb0 = document.getElementById('typebar'); if (tb0) tb0.innerHTML = '';
-  ML.items = { books: [], theses: [], articles: [], magazines: [], patents: [] }; ML.src = {}; ML.seen = new Set(); ML.done = {}; ML.busy = false; ML.thesQ = '';
+  ML.gen++; const gen = ML.gen;
+  if (ML.retryTimer) { clearTimeout(ML.retryTimer); ML.retryTimer = null; }
+  ML.items = { books: [], theses: [], articles: [], magazines: [], patents: [] }; ML.src = {}; ML.seen = new Set(); ML.done = {}; ML.busy = false; ML.thesQ = ''; ML.waiting = null;
   const cnt = {}; rows.forEach(r => { cnt[r.key] = r.n; });
   ML.rows = { books: cnt.books || 0, theses: cnt.theses || 0, articles: cnt.articles || 0, magazines: cnt.magazines || 0, patents: cnt.patents || 0 };
   ML.found = { books: cnt.books || 0, theses: cnt.theses || 0, articles: cnt.articles || 0, magazines: cnt.magazines || 0, patents: cnt.patents || 0 };
   const toks = [...new Set(tokenize(query))].filter(Boolean);
-  // كل عائلة ليها مهلة مستقلة (١٥ ث): عائلة بطيئة ما توقفش الباقي، ومفيش قطع كلي للبحث
   ML.failed = [];
-  const FAMILY_MS = 15000;
-  const withCap = p => new Promise(res => {
-    let done = false;
-    const tm = setTimeout(() => { if (!done) { done = true; res('__timeout__'); } }, FAMILY_MS);
-    p.then(v => { if (!done) { done = true; clearTimeout(tm); res(v); } },
-           () => { if (!done) { done = true; clearTimeout(tm); res('__error__'); } });
-  });
+  // مفيش مهلة تعلن قسمًا منتهيًا: البطء في الكلمات الشائعة (شظايا meta
+  // كتيرة) كان بيعدّي ١٥ ثانية فيتعلم القسم done وهو لم يصل، ويتحرر حجز
+  // بلوكه فتفيض الكتب. القسم يفضل محجوزًا لحد ما كروته توصل أو يثبت
+  // استنفاد مصدره، وإعادة المحاولة شغالة طول الانتظار.
+  const paintProgress = () => { if (gen === ML.gen) { try { mlPaint(); } catch (e) {} } };
+  const markFailed = k => { if (!ML.failed.includes(k)) ML.failed.push(k); };
   const loadGroup = async f => {
-    const r = await withCap((async () => {
-      const refs = await refsArr(f.base, toks, await splitFor(f.splitUrl));
-      ML.src[f.key] = { f: f, refs: refs, pos: 0 };
-      if (!refs.length) ML.done[f.key] = true;
-      for (let i = 0; i < 16 && ML.items[f.key].length < 10 && !ML.done[f.key]; i++) await mlLoadChunk(f.key);
-      return ML.items[f.key];
-    })());
-    if (r === '__timeout__' || r === '__error__') { ML.failed.push(f.key); ML.done[f.key] = true; return; }
-    if (ML.rows[f.key] == null) ML.rows[f.key] = ML.items[f.key].length;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (gen !== ML.gen) return;
+      try {
+        const refs = await refsArr(f.base, toks, await splitFor(f.splitUrl));
+        if (gen !== ML.gen) return;
+        if (refs.length) {
+          ML.src[f.key] = { f: f, refs: refs, pos: 0 };
+          await mlLoadChunk(f.key, 5, gen);
+          if (ML.items[f.key].length || ML.done[f.key]) {
+            ML.failed = ML.failed.filter(x => x !== f.key);
+            return;
+          }
+        } else if (!ML.rows[f.key]) { ML.done[f.key] = true; return; }
+        // العدد المعلن أكبر من صفر والمراجع ما وصلتش: فشل تحميل، مش صفر
+      } catch (e) { /* إعادة تحت */ }
+      if (attempt < 2) await mlSleep(1500);
+    }
+    if (gen !== ML.gen) return;
+    markFailed(f.key);
+    // إعادة كاملة لاحقًا لحد ما القسم يوصل أو يثبت استنفاده
+    setTimeout(() => {
+      if (gen === ML.gen && ML.q === query && !ML.done[f.key] && ML.items[f.key].length < mlNeedFor(f.key)) {
+        loadGroup(f).then(() => { paintProgress(); mlEnsure(); });
+      }
+    }, 4000);
   };
-  // رسم تدريجي: أول ما عائلة توصل بنرسم — الزائر يشوف نتايج في ثواني بدل شاشة واقفة
-  const paintProgress = () => { try { mlPaint(); } catch (e) {} };
-  const watchdog = setTimeout(paintProgress, 4000);
-  ML.busy = true;
-  // الرسائل بالتوازي من الأول، مش بعد ما كل العائلات تخلص: تأخيرها لآخر
-  // Promise.all كان بيخلي بلوكها فاضي طول التحميل فباقي الأقسام تفيض مكانه.
+  const loadMagazines = async () => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (gen !== ML.gen) return;
+      try {
+        const hits = await magazineHits(toks);
+        if (gen !== ML.gen) return;
+        if (hits.length) {
+          ML.src.magazines = { hits: hits, pos: 0 };
+          mlAppend('magazines', hits.slice(0, 25).map(x => ({ k: 'magazines', r: x })));
+          ML.src.magazines.pos = Math.min(25, hits.length);
+          if (ML.src.magazines.pos >= hits.length) ML.done.magazines = true;
+          ML.failed = ML.failed.filter(x => x !== 'magazines');
+          return;
+        }
+        if (!ML.rows.magazines) { ML.done.magazines = true; return; }
+      } catch (e) { /* إعادة تحت */ }
+      if (attempt < 2) await mlSleep(1500);
+    }
+    if (gen !== ML.gen) return;
+    markFailed('magazines');
+    setTimeout(() => {
+      if (gen === ML.gen && ML.q === query && !ML.done.magazines) loadMagazines().then(() => { paintProgress(); mlEnsure(); });
+    }, 4000);
+  };
+  // الرسائل تُنتظر فعليًا مهما طال تجهيز كروتها في الكلمات الشائعة:
+  // الانتظار القديم ١٢ ثانية كان بيعلنها فاشلة ومنتهية وهي آلاف،
+  // فيتحرر بلوكها وتفيض الكتب. الانتظار ينتهي بوصولها أو بتغيّر البحث.
   const loadTheses = async () => {
-    for (let i = 0; i < 80; i++) {
+    while (gen === ML.gen && ML.q === query) {
       const t = window.__thesList;
-      if (t && t.q === ML.q) {
-        if (ML.thesQ !== ML.q || !ML.items.theses.length) {
-          ML.thesQ = ML.q;
+      if (t && t.q === query) {
+        if (ML.thesQ !== query || !ML.items.theses.length) {
+          ML.thesQ = query;
           mlAppend('theses', await enrichTheses(t.rows, toks, 1000));
         }
         ML.src.theses = ML.src.theses || { pos: (t.rows || []).length };
         if (t.total <= ML.items.theses.length) ML.done.theses = true;
+        ML.failed = ML.failed.filter(x => x !== 'theses');
         return;
       }
-      if (ML.q !== query) return;
-      await new Promise(r => setTimeout(r, 150));
+      await mlSleep(200);
     }
-    if (!ML.items.theses.length && ML.rows.theses > 0) { ML.failed.push('theses'); ML.done.theses = true; }
   };
+  ML.busy = true;
+  paintProgress();
   await Promise.all(
-    GROUPS.map(f => loadGroup(f).then(paintProgress, () => { ML.failed.push(f.key); paintProgress(); }))
-      .concat([(async () => {
-        const r = await withCap(magazineHits(toks).then(hits => { ML.src.magazines = { hits: hits, pos: 0 }; if (!hits.length) ML.done.magazines = true; mlAppend('magazines', hits.slice(0, 25).map(x => ({ k: 'magazines', r: x }))); ML.src.magazines.pos = Math.min(25, hits.length); if (ML.src.magazines.pos >= hits.length) ML.done.magazines = true; return ML.items.magazines; }));
-        if (r === '__timeout__' || r === '__error__') ML.failed.push('magazines');
-        else { /* اتضافت في mlAppend */ }
-      })().then(paintProgress, () => { ML.failed.push('magazines'); paintProgress(); }),
-      loadTheses().then(paintProgress, () => { ML.failed.push('theses'); ML.done.theses = true; paintProgress(); })])
+    GROUPS.map(f => loadGroup(f).then(paintProgress))
+      .concat([loadMagazines().then(paintProgress), loadTheses().then(paintProgress)])
   );
-  clearTimeout(watchdog);
+  if (gen !== ML.gen) return;
   ML.busy = false;
   ML.loading = 0;
   mlPaint();
