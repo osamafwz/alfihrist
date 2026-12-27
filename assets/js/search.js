@@ -145,6 +145,8 @@ async function famLive(q) {
     const ml = document.getElementById('mlist-wrap'); if (ml) ml.remove();
     const em = document.getElementById('fam-empty'); if (em) em.remove();
     homeSk(false);   // نطفي هياكل التحميل — من غيرها النتائج تفضل مخفية
+    const rs = document.getElementById('results');
+    if (rs) { rs.hidden = false; rs.style.display = ''; }   // قسم النتائج يظهر دايمًا وقت البحث
     return;
   }
   if (isHome && !v) { const fc = document.getElementById('fam-cards'); if (fc) fc.hidden = false; }
@@ -184,7 +186,7 @@ async function runSearch(q) {
   document.body.classList.toggle('searching', toks.length > 0);
   const rsEl = document.getElementById('results');
   const isHome = document.body.classList.contains('home');
-  if (rsEl) rsEl.hidden = isHome ? true : toks.length === 0;
+  if (rsEl) rsEl.hidden = toks.length === 0;   // ممنوع نخفي قسم النتائج على الرئيسية وقت البحث — كان بيطلع صفحة فاضية
   const tpEl2 = document.getElementById('topics'); if (tpEl2) tpEl2.hidden = toks.length > 0;
   if (isHome && toks.length) homeSk(true);
   famLive(q);
