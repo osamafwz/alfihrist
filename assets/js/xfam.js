@@ -1,6 +1,6 @@
 // عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
 import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=9c589e3f8a';
-import { loadJSON } from './gz.js';
+import { loadJSON } from './gz.js?v=20261227definite';
 import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=9c589e3f8a';
 import { abstractOf } from './artdata.js';
 
@@ -42,11 +42,13 @@ async function postingsUnion(f, split, tok, relax) {
   // الوزن جوه الـposting نفسه، فتصنيف الطبقة عالمي من الفهرس قبل تحميل أي كارت.
   const set = new Map();
   let vars = variants(tok);
-  // كتب/مقالات: الفهرس نفسه بيضيف الصورة المجردة من «ال» لكل كلمة، فـpostings
-  // المجردة مجموعة فوقية من postings المعرفة وبنفس الأوزان. تحميل شظية «ال»
-  // (١٢ ميجا مضغوطة في الكتب) كان بيعلّق العدّ كله لحد ما يعدّي المهلة ويرجع
-  // العدد «…»، رغم إن الشظية الصغيرة للمجردة فيها كل المراجع أصلًا.
-  if (vars.length > 1 && /data\/(books|art)\//.test(f.base || '')) vars = [vars[vars.length - 1]];
+  // كتب/مقالات: بحث معرّف بـ«ال» يعني الصورة المعرّفة نفسها فقط. الفهرس
+  // بيضيف الصورة المجردة لكل كلمة، فـpostings المجردة مجموعة فوقية تضم
+  // «نحو» بمعنى باتجاه في بحث «النحو» وتضخّم العدد عشرة أضعاف (كتب النحو
+  // 6,525 بدل ~866). تخطي شظية «ال» الضخمة وفّر التحميل لكنه غيّر معنى
+  // المطابقة، فالحل تحميلها بمهلة أوسع وكاش (gz.js) لا توسيع المطابقة.
+  // البحث المجرد نفسه («نحو») يفضل على postings المجردة كما هو.
+  if (vars.length > 1 && tok.startsWith('ال') && /data\/(books|art)\//.test(f.base || '')) vars = [tok];
   for (const v of vars) {
     const k = keyFor(v, split);
     const d = await loadJSON(f.base + shardFile(k) + '.json');
@@ -149,6 +151,10 @@ function fieldTokenSet(texts) {
   return out;
 }
 function tokenInSet(tok, set) {
+  // بحث معرّف بـ«ال» لا تطابقه الصورة المجردة في السجل: «نحو» باتجاه
+  // لا تحقق بحث «النحو» لا في كارت ولا في حصاد شظية. المجموعة فيها
+  // بدائل كلمات الحقل، فالمعرّفة الحقيقية موجودة بنفسها فيها.
+  if (tok.startsWith('ال') && variants(tok).length > 1) return set.has(tok);
   return variants(tok).some(v => set.has(v));
 }
 // 0 عنوان أساسي، 1 عنوان فرعي/مؤلف، 2 أي حقل مفهرس آخر، -1 لا مطابقة حقيقية.

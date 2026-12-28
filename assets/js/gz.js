@@ -11,7 +11,12 @@ const PLAIN_TIMEOUT = 9000;
 const TOTAL_DEADLINE = 10000;   // سقف كلي للطلب الصغير
 // شظايا البحث الكبيرة (مثال حقيقي: 6.3MB = 10.4 ثانية) لازم مهلة أوسع،
 // وإلا الطلب بيتقتل ويرجع «صفر نتائج» بدل النتائج.
-const BIG_PATH = /(^|\/)idx\/|\/search\/|cards\/|data\/art\/f\//;   // ملفات الفلاتر (سنة/مجلة) بتبقى ميجا+
+const BIG_PATH = /(^|\/)idx\/|\/search\/|cards\/|data\/art\/f\/|data\/(books|art)\/ix\//;   // ملفات الفلاتر (سنة/مجلة) بتبقى ميجا+
+// شظية «ال» في فهرس الكتب ١٢ ميجا مضغوطة: بحث معرّف («النحو») لازم يقراها
+// هي نفسها، وتخطيها للصورة المجردة غيّر معنى المطابقة. مهلة جلب وفك
+// أوسع لها، والنتيجة في كاش الجلسة فتتقرا مرة واحدة لكل زيارة.
+const IX_PATH = /data\/(books|art)\/ix\//;
+const IX_TIMEOUT = 30000;
 const TOTAL_DEADLINE_BIG = 45000;
 
 function withTimeout(p, ms, onTimeout) {
@@ -42,12 +47,12 @@ async function fetchBytes(url, ms) {
   return withTimeout(req, ms, () => { try { ctl && ctl.abort(); } catch (e) {} });
 }
 
-async function gunzip(res) {
+async function gunzip(res, ms) {
   if (typeof DecompressionStream === 'undefined' || !res.body) return null;
   try {
     const ds = new DecompressionStream('gzip');
     const stream = res.body.pipeThrough(ds);
-    return await withTimeout(new Response(stream).text(), GZ_TIMEOUT, () => {
+    return await withTimeout(new Response(stream).text(), ms || GZ_TIMEOUT, () => {
       // إلغاء آمن: لو الجسم اتقفل خلاص، cancel بترفض بوعد مرفوض وده كان بيطلّع TypeError في الكونسول
       try { if (res.body && !res.body.locked) { const cp = res.body.cancel(); if (cp && cp.catch) cp.catch(() => {}); } } catch (e) {}
     });
@@ -86,11 +91,11 @@ async function attemptOnce(url, bust) {
       let gzMissing = false;
       let gzSlow = false;   // طلب .gz علّق: منستناش إعادة، نروح للعادي فورًا
       try {
-        const gzMs = MANIFEST_PATH.test(base) ? MANIFEST_TIMEOUT : (SMALL_PATH.test(base) ? GZ_TIMEOUT_SMALL : GZ_TIMEOUT);
+        const gzMs = IX_PATH.test(base) ? IX_TIMEOUT : (MANIFEST_PATH.test(base) ? MANIFEST_TIMEOUT : (SMALL_PATH.test(base) ? GZ_TIMEOUT_SMALL : GZ_TIMEOUT));
         const gzRes = await fetchRes(base + '.gz' + (bust ? '?v=' + bust : ''), gzMs);
         if (!gzRes) gzSlow = true;
         if (gzRes && gzRes.ok) {
-          const txt = await gunzip(gzRes);
+          const txt = await gunzip(gzRes, gzMs);
           if (txt != null) return JSON.parse(txt);
         } else if (gzRes && (gzRes.status === 404 || gzRes.status === 410)) {
           gzMissing = true;   // المضغوط مش موجود — منستناش إعادة، نروح للعادي فورًا
@@ -102,9 +107,9 @@ async function attemptOnce(url, bust) {
       try {
         if (gzMissing || gzSlow) throw new Error('gz skip');
         await new Promise(r => setTimeout(r, 1200));
-        const gz2 = await fetchBytes(base + '.gz' + (bust ? '?v=' + bust : ''), GZ_TIMEOUT);
+        const gz2 = await fetchBytes(base + '.gz' + (bust ? '?v=' + bust : ''), IX_PATH.test(base) ? IX_TIMEOUT : GZ_TIMEOUT);
         if (gz2) {
-          const txt2 = await gunzip(gz2);
+          const txt2 = await gunzip(gz2, IX_PATH.test(base) ? IX_TIMEOUT : GZ_TIMEOUT);
           if (txt2 != null) return JSON.parse(txt2);
         }
       } catch (e) { /* نكمل */ }
