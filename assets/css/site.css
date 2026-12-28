@@ -1015,3 +1015,7 @@ body.cs-closed #filters{display:none !important}
   body.searching main.wrap{padding-inline:0}
   .mlist-wrap .isced-list{width:100%;box-sizing:border-box}
 }
+
+/* بوابة هيكل بحث الرئيسية: النتائج الوسيطة محجوبة لحد اكتمال كل الأقسام */
+body.fh-gating #typebar,body.fh-gating #mlist-wrap,body.fh-gating #results .result-top,body.fh-gating #results .sh,body.fh-gating #res-list,body.fh-gating #filters,body.fh-gating #res-pager,body.fh-gating #res-more,body.fh-gating #fam-empty{display:none!important}
+body.fh-gating #fh-sk-host{display:block}

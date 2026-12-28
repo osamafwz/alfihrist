@@ -1,12 +1,23 @@
 import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=9c589e3f8a';
 import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=9c589e3f8a';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=20261227definite';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=20261228skeleton';
 import { thesisCard } from './rcard.js?v=9c589e3f8a';
 
 window.__SEARCH_BUILD = 'ov-progress-8-mergeq';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cache = new Map();
+// بحث الرئيسية محجوب بالهيكل لحد اكتمال جميع الأقسام في xfam؛ أي إنهاء
+// وسيط من مسار الرسائل ممنوع يكشف النتائج أو يقفل الهيكل بدري.
+function endLoad() {
+  if (document.body.classList.contains('home') && document.body.classList.contains('fh-gating')) return;
+  endLoad();
+}
+function releaseLoad() {
+  document.body.classList.remove('fh-gating');
+  if (window.FHLOAD && window.FHLOAD.release) window.FHLOAD.release();
+  else if (window.FHLOAD) window.FHLOAD.end();
+}
 const WEIGHT = { title: 8, subjects: 4, author: 3, supervisor: 3, college: 2, year: 2, abstract: 1 };
 const FIELD = 0x7f;
 const maskWeight = m => {
@@ -198,6 +209,7 @@ async function runSearch(q) {
   if (isHome && toks.length) homeSk(true);
   famLive(q);
   if (!toks.length) {
+    releaseLoad();
     ['res-list', 'filters', 'res-pager', 'res-more'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = ''; });
     const ml0 = document.getElementById('mlist-wrap'); if (ml0) ml0.remove();
     const tb0 = document.getElementById('typebar'); if (tb0) tb0.remove();
@@ -211,6 +223,7 @@ async function runSearch(q) {
     return;
   }
   const t0 = performance.now();
+  if (isHome && window.FHLOAD && window.FHLOAD.hold) window.FHLOAD.hold();
   if (window.FHLOAD) window.FHLOAD.begin(document.getElementById('res-list')); else $('#loadbar').classList.add('on');
   const N = (state.manifest && state.manifest.count) || 0;
   const keys = new Set();
@@ -303,7 +316,7 @@ async function runSearch(q) {
       const rt0 = $('#res-time'); if (rt0) rt0.textContent = '';
       const rl0 = $('#res-list'); if (rl0) rl0.innerHTML = '';
       window.__searchIdle = Date.now();   // famLive هيكمل ويرسم السرد الموحّد (مصدر واحد للنداء)
-      if (window.FHLOAD) window.FHLOAD.end(); else { const lb0 = $('#loadbar'); if (lb0) lb0.classList.remove('on'); }
+      endLoad();
       return;
     }
     // مطابقة تامة: كل الكلمات بس — مفيش بادئة ولا «أي كلمة»
@@ -473,7 +486,7 @@ async function applyPhraseBoost() {
 }
 
 function renderNoAll() {
-  if (window.FHLOAD) window.FHLOAD.end(); else $('#loadbar').classList.remove('on');
+  endLoad();
   const rsBox2 = document.getElementById('results');
   if (rsBox2) { rsBox2.hidden = false; setTimeout(function(){ if (rsBox2.hidden) rsBox2.hidden = false; }, 500); }
   const words = state.q.trim();
@@ -737,7 +750,7 @@ async function renderResults() {
       more.onclick = null;
     }
   }
-  if (window.FHLOAD) window.FHLOAD.end(); else $('#loadbar').classList.remove('on');
+  endLoad();
   clearHint();
   window.__searchIdle = Date.now();   // البحث خلص رسمه — حساب العائلات يقدر يبدأ
   if (!document.body.classList.contains('home')) renderTypeBar(state.q, 'theses');
@@ -748,7 +761,7 @@ async function renderResults() {
 }
 
 function renderHomeZero() {
-  if (window.FHLOAD) window.FHLOAD.end(); else $('#loadbar').classList.remove('on');
+  endLoad();
   const rc = $('#res-count');
   if (rc) rc.innerHTML = '0 نتيجة لـ <span class="q">«' + esc(state.q.trim()) + '»</span>';
   const rt = $('#res-time'); if (rt) rt.textContent = '';
@@ -759,7 +772,7 @@ function renderHomeZero() {
 }
 
 function renderLoadFail() {
-  if (window.FHLOAD) window.FHLOAD.end(); else $('#loadbar').classList.remove('on');
+  releaseLoad();
   $('#res-count').textContent = '';
   $('#res-list').innerHTML = '<li class="res-empty"><strong>تعذّر تحميل نتائج البحث</strong>'
     + '<span>الطلب ما وصلش كامل — دي مش «صفر نتائج»، دي مشكلة تحميل. جرّب تاني.</span>'
@@ -767,7 +780,7 @@ function renderLoadFail() {
 }
 
 function renderEmpty() {
-  if (window.FHLOAD) window.FHLOAD.end(); else $('#loadbar').classList.remove('on');
+  endLoad();
   const rsBox = document.getElementById('results');
   if (rsBox) { rsBox.hidden = false; setTimeout(function(){ if (rsBox.hidden) rsBox.hidden = false; }, 500); }
   const onHome = /(^\/|index\.html)$/.test(location.pathname);
@@ -905,7 +918,7 @@ function boot() {
       ? 'فهرس البحث مش متاح دلوقتي — بنعرض ' + out.length.toLocaleString('en-US') + ' سجل من الأرشيف'
       : 'تعذّر تحميل فهرس البحث دلوقتي — <a href="">إعادة المحاولة</a>';
     const rt = $('#res-title'); if (rt) rt.textContent = 'نتائج البحث';
-    if (window.FHLOAD) window.FHLOAD.end(); else { const lb = $('#loadbar'); if (lb) lb.classList.remove('on'); }
+    releaseLoad();
   }
   const manifestOk = m => !!(m && m.docShards && Array.isArray(m.keys) && m.keys.length && Array.isArray(m.split));
   MANIFEST_READY = (async () => {

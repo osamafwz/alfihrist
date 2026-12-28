@@ -777,6 +777,7 @@ export async function renderTypeBar(q, cur) {
   const total = have.some(r => r.n === null) ? null : have.reduce((n, r) => n + (r.n || 0), 0);
   const nf = n => Number(n).toLocaleString('en-US');
   if (!total && !have.some(r => r.n === null)) {
+    if (isHome() && window.FHLOAD && window.FHLOAD.release) window.FHLOAD.release();
     if (old) old.remove();
     const ml0 = document.getElementById('mlist-wrap');
     if (isHome()) {
@@ -1313,6 +1314,17 @@ function mlPaint() {
     ? '<div class="cards">' + shownHtml.join('') + '</div>' + waitNote
       + (hasMore ? '<div class="more-wrap"><button class="res-more" id="ml-more" type="button" style="display:block"' + (ML.busy && ML.waiting ? ' disabled' : '') + '>' + (ML.busy && ML.waiting ? 'جارٍ التحميل…' : 'المزيد') + '</button></div>' : '')
     : (waitNote || (ML.busy ? '<div class="mlist-zero">جارٍ تحميل النتائج من جميع الأقسام…</div>' : ''));
+  // بوابة الهيكل: لا كشف إلا بعد حسم أعداد كل الأقسام وتجهيز أول ٢٥
+  // مرتبة وزر المزيد؛ قبلها الرسم موجود لكنه محجوب بـCSS والهيكل ظاهر.
+  if (document.body.classList.contains('fh-gating') && ML.filter === 'all' && ML.shown === 25) {
+    const countsReady = ML_ORDER.every(k => ML.rows && ML.rows[k] !== null && ML.rows[k] !== undefined);
+    const target = total === null ? 0 : Math.min(25, total);
+    const moreReady = total !== null && (total <= shownHtml.length || hasMore);
+    if (countsReady && total !== null && !ML.waiting && shownHtml.length >= target && moreReady) {
+      if (window.FHLOAD && window.FHLOAD.release) window.FHLOAD.release();
+      else document.body.classList.remove('fh-gating');
+    }
+  }
 }
 
 document.addEventListener('click', e => {

@@ -1,19 +1,26 @@
 // هيكل عظمي للبحث — أمر المولى: يظهر فورًا تحت السيرش بار مع سطر «انتظر، جاري البحث في <العدد> سجل»،
 // ويختفي في نفس لحظة ظهور النتائج أو «لا توجد نتائج» أو الخطأ. مفيش تأخير ومفيش مدة حدّية.
 (function () {
-  var el = null, line = null, total = null, totalReq = null;
+  var el = null, line = null, total = null, totalReq = null, held = false;
   var SK_CARDS = 5;
 
   function num(n) { return Number(n || 0).toLocaleString('en-US'); }
 
   // العدد الإجمالي الحيّ للموقع — من نفس مصدر أرقام الموقع، مش رقم مكتوب في الكود.
+  function domTotal() {
+    var n = document.querySelector('.sc-total .n');
+    var v = n ? Number(String(n.textContent || '').replace(/[^0-9]/g, '')) : 0;
+    return v > 0 ? v : 0;
+  }
   function fetchTotal() {
-    if (total !== null) return Promise.resolve(total);
+    if (total !== null && total > 0) return Promise.resolve(total);
+    var dt = domTotal();
+    if (dt > 0) { total = dt; return Promise.resolve(total); }
     if (totalReq) return totalReq;
     totalReq = fetch('data/grand_total.json?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { total = d && d.total ? Number(d.total) : 0; return total; })
-      .catch(function () { total = 0; return 0; });
+      .then(function (d) { total = d && d.total ? Number(d.total) : domTotal(); return total; })
+      .catch(function () { total = domTotal(); return total; });
     return totalReq;
   }
 
@@ -32,7 +39,7 @@
   function paint() {
     if (!el) return;
     var t = total && total > 0 ? num(total) : '';
-    var txt = t ? ('انتظر، جاري البحث في ' + t + ' سجل') : 'انتظر، جاري البحث';
+    var txt = t ? ('انتظر .. جاري البحث في ' + t + ' سجل') : 'انتظر .. جاري البحث';
     el.innerHTML = '<div class="fh-sk"><div class="fh-sk-line">' + txt + '</div>' + skeleton() + '</div>';
     line = el.querySelector('.fh-sk-line');
   }
@@ -55,7 +62,7 @@
     if (!el) return;
     var host = el;
     try {
-      if (el.closest && el.closest('[hidden]')) {
+      if (document.body.classList.contains('home') || (el.closest && el.closest('[hidden]'))) {
         var vh = visibleHost();
         if (vh) host = vh;
       }
@@ -71,7 +78,14 @@
     }
   }
 
+  function hold() { held = true; document.body.classList.add('fh-gating'); }
+  function release() {
+    held = false;
+    document.body.classList.remove('fh-gating');
+    end();
+  }
   function end() {
+    if (held) return;
     bar(false);
     var host = document.getElementById('fh-sk-host');
     if (host) { host.innerHTML = ''; host.remove(); }
@@ -82,7 +96,7 @@
     line = null;
   }
 
-  window.FHLOAD = { begin: begin, start: begin, end: end, total: fetchTotal };
+  window.FHLOAD = { begin: begin, start: begin, end: end, hold: hold, release: release, held: function () { return held; }, total: fetchTotal };
 
   // ===== حراسة ضد نافذة النشر =====
   // أثناء إعادة بناء الصفحات، ملفات الـJS/البيانات بترجع 404 لحظيًا، فالصفحة تفضل
@@ -109,13 +123,13 @@
       var barEl = document.getElementById('loadbar');
       var list = document.getElementById('res-list');
       if (!barEl || !barEl.classList.contains('on')) return;
-      if (list && list.querySelector('.card')) return;
+      if (list && list.querySelector('.card') && !held) return;
       var rc2 = document.getElementById('res-count');
       if (rc2) rc2.innerHTML = 'تعذّر إكمال البحث دلوقتي (غالبًا أثناء تحديث الموقع) — '
         + '<a href="" onclick="location.reload();return false;">إعادة المحاولة</a>';
       if (list) list.innerHTML = '';
-      if (window.FHLOAD) window.FHLOAD.end(); else barEl.classList.remove('on');
-    }, 45000);
+      if (window.FHLOAD) window.FHLOAD.release(); else barEl.classList.remove('on');
+    }, 180000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchdog);
   else watchdog();
