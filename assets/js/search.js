@@ -1,6 +1,6 @@
 import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=9c589e3f8a';
 import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=9c589e3f8a';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar, loadMergedHome } from './xfam.js?v=20261228zero-clear';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar, loadMergedHome } from './xfam.js?v=20261228seven';
 import { thesisCard } from './rcard.js?v=9c589e3f8a';
 
 window.__SEARCH_BUILD = 'ov-progress-8-mergeq';
@@ -332,7 +332,7 @@ async function runSearch(q) {
     // الرئيسية: مطابقة تامة ١٠٠٪ — مفيش بادئة ولا «أي كلمة» ولا أي توسيع
     if (document.body.classList.contains('home')) {
       // صفر في الرسائل مش صفر في الفهرست: السرد الموحّد لازم يفضل يدوّر في باقي العائلات
-      window.__thesList = { q: state.q.trim(), total: 0, rows: [], layerCounts: [0, 0, 0] };
+      window.__thesList = { q: state.q.trim(), total: 0, rows: [], layerCounts: [0, 0, 0, 0] };
       window.__thesCounts = { q: state.q, total: 0, ma: 0, phd: 0 };
       document.dispatchEvent(new CustomEvent('thes-list'));
       document.dispatchEvent(new CustomEvent('thes-counts'));
@@ -387,7 +387,7 @@ async function runSearch(q) {
         .map(([d, meta]) => ({ d, score: meta.score, m: r2.masks.get(d) || 0, layer: r2.layers.get(d) ?? 2 }))
         .filter(c => (c.m & FIELD) !== 32);
       if (document.body.classList.contains('home')) {
-        state.cand.sort((x, y) => (x.layer ?? 2) - (y.layer ?? 2) || (y.boost || 0) - (x.boost || 0) || y.score - x.score);
+        state.cand.sort((x, y) => (x.layer ?? 3) - (y.layer ?? 3) || (y.boost || 0) - (x.boost || 0) || y.score - x.score);
       }
       if (state.page !== 1) { try { paintShown(); } catch (e) {} return; }
       await renderResults();
@@ -477,12 +477,14 @@ function computeCand(plan, buckets, N) {
     });
   }
   // طبقة الرسالة من ماسك كل كلمة على حدة: كل الكلمات في العنوان (1) أولًا،
-  // ثم كلها في المؤلف (2)، ثم الباقي — مش OR يخلط كلمة عنوان بكلمة مؤلف.
+  // ثم كلها في المؤلف (2)، ثم عنوان+مؤلف، ثم الباقي (موضوع/كلية/جامعة/
+  // ملخص) أخيرًا — مش OR يخلط كلمة عنوان بكلمة مؤلف في طبقة العنوان.
   const layers = new Map();
   for (const d of cand.keys()) {
     if (perTokenMasks.every(m => (m.get(d) || 0) & 1)) layers.set(d, 0);
     else if (perTokenMasks.every(m => (m.get(d) || 0) & 2)) layers.set(d, 1);
-    else layers.set(d, 2);
+    else if (perTokenMasks.every(m => (m.get(d) || 0) & 3)) layers.set(d, 2);
+    else layers.set(d, 3);
   }
   return { cand, masks, layers };
 }
@@ -490,8 +492,10 @@ function computeCand(plan, buckets, N) {
 async function applyPhraseBoost() {
   const qn = norm(state.q).trim();
   if (qn && state.toks.length >= 2) {
-    // تعزيز العبارة محتاج شظايا كروت: نحدّه بأول صفحة، عشان ما نستناش عشرات الشظايا قبل أي رسم
-    const subset = state.cand.slice(0, Math.max(20, state.per || 20));
+    // تعزيز العبارة محتاج شظايا كروت: نرتّب بالطبقة/الصلة أولًا ثم نحدّه
+    // بأول ٦٠، عشان العبارة الدقيقة تطلع قبل المتفرقة من غير انتظار الكل
+    state.cand.sort((x, y) => (x.layer ?? 3) - (y.layer ?? 3) || y.score - x.score);
+    const subset = state.cand.slice(0, Math.max(60, state.per || 20));
     await ensureDocs(subset.map(c => c.d));
     for (const c of state.cand) {
       const doc = state.docMap[c.d];
@@ -503,7 +507,7 @@ async function applyPhraseBoost() {
   if (document.body.classList.contains('home')) {
     // الرئيسية: طبقة العنوان الأساسي عالميًا، ثم المؤلف، ثم الباقي؛
     // وداخل الطبقة الصلة الحالية. ده ترتيب مصدر الرسائل قبل بلوكات الأقسام.
-    state.cand.sort((x, y) => (x.layer ?? 2) - (y.layer ?? 2) || (y.boost || 0) - (x.boost || 0) || y.score - x.score);
+    state.cand.sort((x, y) => (x.layer ?? 3) - (y.layer ?? 3) || (y.boost || 0) - (x.boost || 0) || y.score - x.score);
   } else if (state.toks.length >= 2) {
     const titleHit = c => (c.m & 1) ? 1 : 0;   // مطابقة العنوان تسبق دائمًا
     state.cand.sort((x, y) => titleHit(y) - titleHit(x) || (y.boost || 0) - (x.boost || 0) || y.score - x.score);
@@ -732,13 +736,13 @@ async function renderResults() {
   const html = cardsOut.join('');
   // شظايا _ov لسه بتوصل: أعداد طبقات الرسائل مجهولة، فالسرد الموحّد يحجز
   // بلوك الرسائل ولا يعرض طبقة أدنى قبل حسم طبقة العنوان في الفهرس كله.
-  const layerCounts = ovWait ? null : [0, 1, 2].map(layer => rows.filter(r => (r.layer ?? 2) === layer).length);
-  window.__thesList = { q: state.q.trim(), total: rows.length, layerCounts, rows: display.map(r => { const rec = state.docMap[r.d]; return rec ? { k: 'theses', r: rec, t: rec[0], s: rec[3] || rec[1] || '', h: rec[7], layer: r.layer ?? 2 } : null; }).filter(Boolean).slice(0, 24) };
+  const layerCounts = ovWait ? null : [0, 1, 2, 3].map(layer => rows.filter(r => (r.layer ?? 3) === layer).length);
+  window.__thesList = { q: state.q.trim(), total: rows.length, layerCounts, rows: display.map(r => { const rec = state.docMap[r.d]; return rec ? { k: 'theses', r: rec, t: rec[0], s: rec[3] || rec[1] || '', h: rec[7], layer: r.layer ?? 3 } : null; }).filter(Boolean).slice(0, 24) };
   // الرئيسية: «المزيد» يجيب دفعات رسائل تانية من نفس النتائج المرتبة، بدل رابط يودّي بره
   window.__thesFetch = async (offset, limit) => {
     const part = rows.slice(offset, offset + limit);
     await ensureDocs(part.map(r => r.d));
-    return { total: rows.length, layerCounts, next: offset + part.length, rows: part.map(r => { const rec = state.docMap[r.d]; return rec ? { k: 'theses', r: rec, t: rec[0], s: rec[3] || rec[1] || '', h: rec[7], layer: r.layer ?? 2 } : null; }).filter(Boolean) };
+    return { total: rows.length, layerCounts, next: offset + part.length, rows: part.map(r => { const rec = state.docMap[r.d]; return rec ? { k: 'theses', r: rec, t: rec[0], s: rec[3] || rec[1] || '', h: rec[7], layer: r.layer ?? 3 } : null; }).filter(Boolean) };
   };
   try { document.dispatchEvent(new CustomEvent('thes-list')); } catch (e) {}
   if (list) list.innerHTML = html || '<li class="res-empty"><strong>لا توجد نتائج مطابقة</strong><span>جرّب كلمة أوسع، أو اكتب المصطلح بالإنجليزية، أو أزل عوامل التصفية.</span></li>';
