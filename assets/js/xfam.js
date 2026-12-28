@@ -1,6 +1,6 @@
 // عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
 import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=9c589e3f8a';
-import { loadJSON, cancelLowQueue } from './gz.js?v=20261228priority4';
+import { loadJSON, cancelLowQueue } from './gz.js?v=20261228parallel';
 import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=9c589e3f8a';
 import { abstractOf } from './artdata.js';
 
@@ -833,7 +833,17 @@ async function tryRelaxZero(query) {
 
 let tbarSeq = 0;
 const tbarCache = new Map();
-export async function renderTypeBar(q, cur) {
+const tbarInFlight = new Map();
+export function renderTypeBar(q, cur) {
+  // نداءان متزامنان لنفس البحث (مبكر + بعد الرسائل) كانا يسبّقان بعضهما
+  // في إعادة الصفر فيضيع سرد الكلمات المخففة. نداء واحد جارٍ لكل بحث.
+  const key = String(q || '').trim() + '|' + cur;
+  if (tbarInFlight.has(key)) return tbarInFlight.get(key);
+  const p = renderTypeBarInner(q, cur).finally(() => tbarInFlight.delete(key));
+  tbarInFlight.set(key, p);
+  return p;
+}
+async function renderTypeBarInner(q, cur) {
   const query = String(q || '').trim();
   const old = document.getElementById('typebar');
   const seq = ++tbarSeq;
@@ -854,16 +864,8 @@ export async function renderTypeBar(q, cur) {
   }
   let rows = tbarCache.get(query);
   if (!rows) {
-    // الشريط ما يبدأش حساب العائلات قبل ما نتايج الرسائل ترسم — الحساب المتوازي كان
-    // بيزاحم شظايا الرسائل ويطوّل البحث من ثانية لـ١٠٠ ثانية على الرئيسية.
-    if (isHome() && !window.__thesCounts) {
-      await new Promise(res => {
-        const t0 = Date.now();
-        const iv = setInterval(() => {
-          if (window.__thesCounts || Date.now() - t0 > 5000) { clearInterval(iv); res(); }
-        }, 120);
-      });
-    }
+    // العدّ يمشي بالتوازي مع بحث الرسائل وكروت أول بلوك؛ انتظار رسم
+    // الرسائل كان يضيف ثوانيَ تسلسلية قبل بدء الكتب/المقالات أصلًا.
     try { rows = await countsAll(query); } catch (e) { console.warn('[alfihrist] countsAll failed', e); rows = []; }
     if (!rows.some(r => r.n === null)) tbarCache.set(query, rows);
   }
@@ -1485,6 +1487,13 @@ function mlPaint() {
   const relaxNote = relax && relax.to === ML.q
     ? '<div class="mlist-zero">لا توجد نتائج لكل كلمات «' + mlEsc(relax.from) + '» — عرضنا نتائج أهم الكلمات: «' + mlEsc(relax.to) + '».</div>'
     : '';
+  // عدد موجب لكن كل الكروت رُفضت بالمطابقة الحقيقية: العدد وحده لا يكفي،
+  // نكمل إسقاط الكلمات من العبارة الأصلية بدل تنبيه بلا نتائج.
+  if (!shown.length && !ML.waiting && !ML.busy && total > 0 && relax && relax.to === ML.q
+      && window.__relaxEmptyRetry !== ML.q) {
+    window.__relaxEmptyRetry = ML.q;
+    setTimeout(() => { tryRelaxZero(ML.q).catch(() => {}); }, 50);
+  }
   list.innerHTML = shown.length
     ? relaxNote + '<div class="cards">' + shownHtml.join('') + '</div>' + waitNote
       + (hasMore ? '<div class="more-wrap"><button class="res-more" id="ml-more" type="button" style="display:block"' + (ML.busy && ML.waiting ? ' disabled' : '') + '>' + (ML.busy && ML.waiting ? 'جارٍ التحميل…' : 'المزيد') + '</button></div>' : '')
@@ -1495,10 +1504,21 @@ function mlPaint() {
     const countsReady = ML_ORDER.every(k => ML.rows && ML.rows[k] !== null && ML.rows[k] !== undefined);
     const target = total === null ? 0 : Math.min(25, total);
     const moreReady = total !== null && (total <= shownHtml.length || hasMore);
-    const gateExpired = ML.gateStart && Date.now() - ML.gateStart > 20000;
+    const gateExpired = ML.gateStart && Date.now() - ML.gateStart > 12000;
     if (gateExpired || (countsReady && total !== null && !ML.waiting && shownHtml.length >= target && moreReady)) {
       if (window.FHLOAD && window.FHLOAD.release) window.FHLOAD.release();
       else document.body.classList.remove('fh-gating');
+    } else if (!ML.gateTimer) {
+      // انتهاء السقف يُفحص عند الرسم فقط: بلا مؤقّت تفضل الكروت محجوبة
+      // خلف الهيكل رغم وصولها، لو مفيش رسم جديد بعد لحظة الانتهاء.
+      ML.gateTimer = setTimeout(() => {
+        ML.gateTimer = null;
+        if (document.body.classList.contains('fh-gating')) {
+          if (window.FHLOAD && window.FHLOAD.release) window.FHLOAD.release();
+          else document.body.classList.remove('fh-gating');
+          mlPaint();
+        }
+      }, Math.max(50, 12000 - (Date.now() - (ML.gateStart || Date.now()))));
     }
   }
 }
@@ -1562,7 +1582,9 @@ export async function loadMergedHome(q, rows) {
     return;
   }
   if (window.__relaxNotice && window.__relaxNotice.to !== query) window.__relaxNotice = null;
-  ML.loading = Date.now(); ML.gateStart = Date.now(); ML.q = query; ML.filter = 'all'; ML.shown = 25; ML.rows = {};
+  ML.loading = Date.now(); ML.gateStart = Date.now();
+  if (ML.gateTimer) { clearTimeout(ML.gateTimer); ML.gateTimer = null; }
+  ML.q = query; ML.filter = 'all'; ML.shown = 25; ML.rows = {};
   const stale = document.getElementById('mlist-wrap'); if (stale) stale.innerHTML = '';
   const tb0 = document.getElementById('typebar'); if (tb0) tb0.innerHTML = '';
   ML.gen++; const gen = ML.gen;

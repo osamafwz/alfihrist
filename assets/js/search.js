@@ -1,6 +1,6 @@
 import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=9c589e3f8a';
-import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=20261228priority4';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar, loadMergedHome } from './xfam.js?v=20261228priority4';
+import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=20261228parallel';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar, loadMergedHome } from './xfam.js?v=20261228parallel';
 import { thesisCard } from './rcard.js?v=9c589e3f8a';
 
 window.__SEARCH_BUILD = 'ov-progress-8-mergeq';
@@ -168,9 +168,11 @@ async function famLive(q) {
     window.__mergedTotal = null;
   }
   if (isHome && !v) { const fc = document.getElementById('fam-cards'); if (fc) fc.hidden = false; }
-  // حساب العائلات ممنوع يزاحم شظايا البحث: بنستنى البحث يخلص رسمه بالكامل
-  // (علامة __searchIdle بتتكتب في آخر renderResults) — بحد أقصى ٢٠ ثانية
-  if (v) { const mark = window.__searchIdle || 0; const t0 = Date.now();
+  // السرد الموحّد (كتب/مقالات/مجلات/براءات) يبدأ فورًا بالتوازي مع بحث
+  // الرسائل: انتظاره انتهاء رسم الرسائل كان يعلّق كروت الكتب/المقالات
+  // ٣٠-٩٠ ثانية رغم وصول الأعداد. الطابور ذو الأولوية ينظّم المزاحمة.
+  if (isHome && v) { renderTypeBar(v, 'all').catch(e => console.warn('[alfihrist] renderTypeBar early failed', e)); }
+  if (v && !isHome) { const mark = window.__searchIdle || 0; const t0 = Date.now();
     const thesReady = () => {
       const tc = window.__thesCounts, tl = window.__thesList;
       return (tc && String(tc.q || '').trim() === v) || (tl && String(tl.q || '').trim() === v);

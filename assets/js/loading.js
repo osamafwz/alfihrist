@@ -83,7 +83,7 @@
     held = true; document.body.classList.add('fh-gating');
     if (holdTimer) clearTimeout(holdTimer);
     // سقف مطلق للحجب: مهما علّق العدّ أو قسم، بعد ٢٥ ثانية يظهر ما وصل
-    holdTimer = setTimeout(function () { if (held) release(); }, 25000);
+    holdTimer = setTimeout(function () { if (held) release(); }, 15000);
   }
   function release() {
     held = false;
