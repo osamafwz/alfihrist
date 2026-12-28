@@ -388,14 +388,12 @@ function head({ title, desc, canonical, rel, ogType = 'website', jsonld = '', ex
 <link rel="icon" href="${rel}assets/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="${rel}assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="${rel}assets/favicon-16.png">
-<link rel="apple-touch-icon" href="${rel}assets/apple-touch-icon.png">
 <link rel="preload" as="font" type="font/woff2" href="${rel}assets/fonts/plex-ar-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="${rel}assets/fonts/kufi-ar.woff2" crossorigin>
 <link rel="stylesheet" href="${rel}assets/css/theme.css?v=${ASSET_V}">
 <link rel="stylesheet" href="${rel}assets/css/site.css?v=${ASSET_V}">
 ${jsonld ? `<script type="application/ld+json">${jsonld}</script>` : ''}
 ${extra}
-<!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "610dcd6d4e8945fea90446efaf796e2f"}'></script><!-- End Cloudflare Web Analytics -->
 </head>
 <body>`;
 }
@@ -428,6 +426,53 @@ const FIELDS = (() => {
     return Object.keys((ic.taxonomy || {}).broad || {}).length || 11;
   } catch { return 11; }
 })();
+// المصدر الواحد للأرقام: data/stats.json يُكتب هنا — قبل توليد أي صفحة —
+// عشان home.mjs وlists.mjs يقرآ أرقام البناء الحالي مش السابق.
+// التعريف: grand_total = رسائل + كتب + مقالات + براءات (المجلات حاويات، خارج الجمع).
+// عالم ISCED = مصنّف + غير مصنّف (رسائل+كتب+مقالات)؛ البراءات خارجه،
+// وpending = سجلات أُضيفت بعد آخر تشغيل تصنيف.
+function writeStats() {
+  const mf = p => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8')); } catch { return {}; } };
+  const booksMf = mf('data/books/manifest.json'), artMf = mf('data/art/manifest.json'),
+        patMf = mf('data/patents/manifest.json'), ic = mf('data/isced.json');
+  const counts = ic.counts || {};
+  const famTotal = f => Number((counts[f] || {}).total || 0);
+  const universe = famTotal('theses') + famTotal('books') + famTotal('articles');
+  const classified = ['theses', 'books', 'articles']
+    .reduce((a, f) => a + Number((counts[f] || {}).classified || 0), 0);
+  const ledger = mf('data/added-ledger.json');
+  const stats = {
+    total: RECS.length,
+    grand_total: GRAND(),
+    theses: RECS.length,
+    books: BOOKS_TOTAL,
+    articles: ART_TOTAL,
+    patents: PATENTS_TOTAL,
+    magazines: MAG_TOTAL,
+    languages: LANG_COUNT,
+    universities: PUB_UNIS,
+    repositories: REPOS,
+    fields: FIELDS,
+    topics: topics.length,
+    books_with_pdf: Number(booksMf.withPdf || 0),
+    articles_with_pdf: Number(artMf.withPdf || 0),
+    patents_with_doc: Number(patMf.withDoc || patMf.withPdf || 0),
+    added_today: Object.values(ledger).filter(d => d === BUILD_DATE).length,
+    isced: {
+      classified, unclassified: universe - classified, universe,
+      patents_excluded: PATENTS_TOTAL,
+      pending: GRAND() - PATENTS_TOTAL - universe,
+      by_family: { theses: famTotal('theses'), books: famTotal('books'), articles: famTotal('articles') },
+    },
+    updated: BUILD_DATE,
+  };
+  if (stats.theses + stats.books + stats.articles + stats.patents !== stats.grand_total)
+    throw new Error('stats: مجموع العائلات لا يساوي grand_total — البناء متوقف');
+  fs.writeFileSync(path.join(ROOT, 'data', 'stats.json'), JSON.stringify(stats, null, 1));
+  fs.writeFileSync(path.join(ROOT, 'data', 'grand_total.json'), JSON.stringify({ total: stats.grand_total }));
+  return stats;
+}
+writeStats();
 const YEAR_RANGE = (() => { const y = YEARS.map(v => Number(String(v).replace(/[^0-9]/g, ''))).filter(n => Number.isFinite(n) && n > 1800 && n < 2100); return y.length ? `${Math.min(...y)}–${Math.max(...y)}` : ''; })();
 
 function header(rel, current) {
@@ -614,6 +659,7 @@ function heroBlock(action, ph, iid) {
   </section>`;
 }
 
+writeStats(); // تحديث كتلة ISCED بعد runIsced، قبل أي صفحة
 // الرئيسية: تُولَّد من build/home.mjs (قالب المولى، نسخة إنتاج) بنفس أرقام البناء.
 const homeRaw = renderHome({
   ROOT, BASE, SLOGAN, BUILD_DATE, OG_IMAGE, jsonld: homeJson,
@@ -1245,24 +1291,7 @@ console.log(JSON.stringify({
   } : {}),
 }, null, 1));
 
-// single source of truth for public counts
-try {
-  fs.writeFileSync(path.join(ROOT, 'data', 'stats.json'), JSON.stringify({
-    total: RECS.length,
-    grand_total: GRAND_TOTAL(),
-    theses: RECS.length,
-    books: BOOKS_TOTAL,
-    articles: ART_TOTAL,
-    patents: PATENTS_TOTAL,
-    magazines: MAG_TOTAL,
-    languages: LANG_COUNT,
-    universities: PUB_UNIS,
-    repositories: REPOS,
-    fields: FIELDS,
-    topics: topics.length,
-    updated: new Date().toISOString().slice(0, 10)
-  }, null, 1));
-} catch (e) { console.error('stats.json failed', e.message); }
+// stats.json اتكتب مبكرًا في writeStats() قبل توليد الصفحات (انظر أعلى)
 
 // ── elements.json: كل عنصر ظاهر ليه data-el، بمعرّفه واسمه العربي ونصه ──
 try {

@@ -3,7 +3,7 @@
 # بدل ما تكون مكتوبة بالإيد وقيمها قديمة (كانت 2,282 جامعة / 430,228 سجل).
 import json, os, re, sys
 
-ROOT = '/downloads/alfihrist2'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NUM = r'([0-9][0-9,]*)'
 GAP = r'((?:\s*</?[a-zA-Z][^>]*>|\s)*)'   # وسم/مسافة بين الرقم والكلمة
 

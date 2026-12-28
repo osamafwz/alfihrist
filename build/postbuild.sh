@@ -32,6 +32,9 @@ python3 build/check-cards-coverage.py || echo "FAIL: فجوة بين idx وال�
 node build/check-ov-parts.mjs
 python3 build/fix-uni-numbers.py
 python3 build/check-uni-numbers.py
+# مصدر واحد للأرقام: مزامنة كل المعروض من stats.json ثم بوابة تفشل النشر عند أي فرق
+python3 build/sync-stats.py
+python3 build/check-stats.py
 python3 build/inject-rec-link.py
 # مزامنة مانيفست البحث مع المنشور على موقع البيانات (العميل بيقرا من هناك)
 python3 build/sync-main-manifest.py

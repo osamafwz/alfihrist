@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # يحقن سكربت Cloudflare Web Analytics (beacon) قبل </body> في كل صفحات HTML الحقيقية.
 # لا يمسّ صفحات إعادة التوجيه في thesis/ (stubs) ولا ملفات البيانات.
-import os, sys
+import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TOKEN = '610dcd6d4e8945fea90446efaf796e2f'
+TOKEN = '9fd57f338b1b45b494280feaf9ad9aae'
 SNIPPET = ("<!-- Cloudflare Web Analytics --><script type='module' "
            "src='https://static.cloudflareinsights.com/beacon.min.js' "
            "data-cf-beacon='{\"token\": \"" + TOKEN + "\"}'></script>"
@@ -18,7 +18,7 @@ def targets():
     for f in sorted(os.listdir(ROOT)):
         if f.endswith('.html') and f not in SKIP:
             out.append(os.path.join(ROOT, f))
-    for d in ('topic', 'uni'):
+    for d in ('topic', 'uni', 'isced'):
         p = os.path.join(ROOT, d)
         if os.path.isdir(p):
             for f in sorted(os.listdir(p)):
@@ -33,7 +33,14 @@ def main():
         with open(path, encoding='utf-8') as f:
             html = f.read()
         if 'cloudflareinsights.com' in html:
-            skipped += 1
+            # توكن قديم؟ يُستبدل بالجديد بدل تخطيه (وإلا فضل العدّاد القديم للأبد)
+            fixed = re.sub(r'"token": "[0-9a-f]+"', '"token": "' + TOKEN + '"', html)
+            if fixed != html:
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(fixed)
+                stamped += 1
+            else:
+                skipped += 1
             continue
         i = html.rfind('</body>')
         if i < 0:

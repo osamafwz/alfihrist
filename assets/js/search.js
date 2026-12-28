@@ -1,6 +1,6 @@
 import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=9c589e3f8a';
-import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=20261228thesfix';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar, loadMergedHome } from './xfam.js?v=20261228thesfix';
+import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=20261228bundles';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar, loadMergedHome } from './xfam.js?v=20261228bundles';
 import { thesisCard } from './rcard.js?v=9c589e3f8a';
 
 window.__SEARCH_BUILD = 'ov-progress-8-mergeq';
@@ -229,7 +229,7 @@ async function runSearch(q) {
   // المانيفست بيوصل بعد التحميل؛ أي بحث بيبدأ قبل وصوله لازم يستناه
   if (!state.manifest && MANIFEST_READY) { try { await MANIFEST_READY; } catch {} }
   const seq = ++state.seq;
-  const toks = tokenize(q);
+  const toks = tokenize(q).filter(t => !['ال','وال','بال','كال','فال','لل'].includes(t));
   state.q = q;
   // الرئيسية: مطابقة تامة بس
   if (document.body.classList.contains('home')) { state.mode = 'all'; state.relax = ''; }

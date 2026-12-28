@@ -34,10 +34,10 @@ export function writeListPages(ctx) {
   const journals = readJSON(path.join(ROOT, 'data/art/journals.json'), []);
   const journalsAll = readJSON(path.join(ROOT, 'data/art/journals.json'), []);
 
-  const booksCount = Number(booksMf.count || 0);
-  const artCount = Number(artMf.count || 0);
-  const patCount = Number(patMf.count || 0);
-  const magCount = Array.isArray(journals) ? journals.length : 0;
+  const booksCount = Number(stats.books || booksMf.groups || booksMf.count || 0);
+  const artCount = Number(stats.articles || artMf.count || 0);
+  const patCount = Number(stats.patents || patMf.count || 0);
+  const magCount = Number(stats.magazines || (Array.isArray(journals) ? journals.length : 0));
   const journalNames = Number(artMf.journalCount || 0);
   const repos = Number(stats.repositories || new Set(RECS.map(r => r.source || r.provider).filter(Boolean)).size);
   const fields = Number(stats.fields || 11);

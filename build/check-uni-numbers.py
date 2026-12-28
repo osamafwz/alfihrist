@@ -3,7 +3,7 @@
 # أو عدد سجلات مرتبطة غير مجموع data/uni/index.json. بيفشل البناء لو لقى اختلاف.
 import json, os, re, sys
 
-ROOT = '/downloads/alfihrist2'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NUM = r'([0-9][0-9,]*)'
 GAP = r'((?:\s*</?[a-zA-Z][^>]*>|\s)*)'
 

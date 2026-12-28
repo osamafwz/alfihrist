@@ -168,13 +168,11 @@ export function renderHome(ctx) {
 <link rel="icon" href="assets/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/plex-ar-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/kufi-ar.woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/theme.css?v=${ASSET_V}">
 <link rel="stylesheet" href="assets/css/site.css?v=${ASSET_V}">
 <script type="application/ld+json">${ctx.jsonld || ''}</script>
-<!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "610dcd6d4e8945fea90446efaf796e2f"}'></script><!-- End Cloudflare Web Analytics -->
 </head>
 <body class="home">
 
@@ -328,7 +326,7 @@ ${items.slice(0, HOME_BATCH).map(feedCard).join('\n')}
       <li><a href="about.html">تحميل من المصدر</a></li>
     </ul></div>
   </div>
-  <div class="fbot"><span>© الفهرست — ${esc(SLOGAN)}</span>${SHARE_HTML}<span>${num(unisCount)} جامعة · ${num(new Set((ctx.providers || [])).size || 21)} مستودعًا · 11 مجالًا · آخر تحديث ${BUILD_DATE}</span></div>
+  <div class="fbot"><span>© الفهرست</span>${SHARE_HTML}<span>${num(unisCount)} جامعة · ${num(stats.repositories || new Set((ctx.providers || [])).size || 21)} مستودعًا · 11 مجالًا · آخر تحديث ${BUILD_DATE}</span></div>
 </div></footer>
 
 <nav class="bbar" aria-label="تنقل الموبايل">

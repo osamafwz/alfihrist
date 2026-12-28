@@ -1,6 +1,6 @@
 // عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
 import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=9c589e3f8a';
-import { loadJSON, cancelLowQueue } from './gz.js?v=20261228thesfix';
+import { loadJSON, cancelLowQueue } from './gz.js?v=20261228bundles';
 import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=9c589e3f8a';
 import { abstractOf } from './artdata.js';
 
@@ -38,6 +38,8 @@ async function splitFor(url) {
 const WORKID = new Map();  // ref -> رقم العمل (من الـposting نفسه، مفيش طلبات work)
 
 async function postingsUnion(f, split, tok, relax) {
+  // كلمات وقف وحدها لا تُطلب شظيتها الضخمة أبدًا (حزمة ٢)
+  if (['ال','وال','بال','كال','فال','لل'].includes(tok)) return new Map();
   // ref -> أعلى وزن حقل ظهرت فيه الكلمة (عنوان 8، مؤلف 3، غيرهما 2/1).
   // الوزن جوه الـposting نفسه، فتصنيف الطبقة عالمي من الفهرس قبل تحميل أي كارت.
   const set = new Map();

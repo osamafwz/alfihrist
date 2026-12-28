@@ -15,5 +15,21 @@
  "repositories": 315,
  "fields": 11,
  "topics": 15,
- "updated": "2026-12-27"
+ "updated": "2026-12-27",
+ "books_with_pdf": 746457,
+ "articles_with_pdf": 533250,
+ "patents_with_doc": 5607,
+ "added_today": 96716,
+ "isced": {
+  "classified": 772818,
+  "unclassified": 1217648,
+  "universe": 1990466,
+  "patents_excluded": 20498,
+  "pending": 6387,
+  "by_family": {
+   "theses": 536371,
+   "books": 760283,
+   "articles": 693812
+  }
+ }
 }
