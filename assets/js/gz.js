@@ -1,74 +1,62 @@
 // تحميل JSON مضغوط من غير سيرفر: نجيب الملف .gz ونفكّه بـ DecompressionStream.
-// لو المتصفح مش بيدعم الفك أو الملف المضغوط مش موجود، بنرجع للملف العادي.
+// أولوية صارمة: شظايا الكروت/الفهرس أولًا، وخرائط أعمال الكتب (٢٥٦ طلبًا)
+// أخيرًا بتزامن ٢ ولا تبدأ إلا وطابور الأولوية فاضٍ — قياس حي ٢٨ ديسمبر:
+// المضيف ~٢.٤ طلب/ثانية، فالخرائط وحدها ~١٠٦ ثوانٍ وكانت تخنق الكروت.
 const cache = new Map();
-const GZ_TIMEOUT = 9000;   // الملفات الكبيرة: الشظايا الباردة بتاخد ١٠-١٢ ثانية
-const GZ_TIMEOUT_SMALL = 3000;   // ملفات صغيرة (isced/manifest/counts): لو المضغوط اتأخر نروح للعادي فورًا
+const GZ_TIMEOUT = 12000;
+const GZ_TIMEOUT_SMALL = 4000;
 const SMALL_PATH = /(isced\/|manifest|counts|taxonomy|facets|isced\.json)/;
-// مانيفست البحث: مصدره مضيف البيانات بس، ومهلته ١٠ ث (كان ٣ فكان بيسقط ويرجع لنسخة الرئيسي القديمة)
 const MANIFEST_PATH = /(^|\/)search\/manifest\.json$/;
 const MANIFEST_TIMEOUT = 10000;
 const PLAIN_TIMEOUT = 9000;
-const TOTAL_DEADLINE = 10000;   // سقف كلي للطلب الصغير
-// شظايا البحث الكبيرة (مثال حقيقي: 6.3MB = 10.4 ثانية) لازم مهلة أوسع،
-// وإلا الطلب بيتقتل ويرجع «صفر نتائج» بدل النتائج.
-const BIG_PATH = /(^|\/)idx\/|\/search\/|cards\/|data\/art\/f\/|data\/(books|art)\/ix\//;   // ملفات الفلاتر (سنة/مجلة) بتبقى ميجا+
-// شظية «ال» في فهرس الكتب ١٢ ميجا مضغوطة: بحث معرّف («النحو») لازم يقراها
-// هي نفسها، وتخطيها للصورة المجردة غيّر معنى المطابقة. مهلة جلب وفك
-// أوسع لها، والنتيجة في كاش الجلسة فتتقرا مرة واحدة لكل زيارة.
 const IX_PATH = /data\/(books|art)\/ix\//;
 const IX_TIMEOUT = 30000;
-const TOTAL_DEADLINE_BIG = 45000;
+const LOW_PATH = /data\/books\/work\//;
 
-function withTimeout(p, ms, onTimeout) {
-  return new Promise(resolve => {
-    let done = false;
-    const tm = setTimeout(() => {
-      if (done) return;
-      done = true;
-      try { onTimeout && onTimeout(); } catch (e) {}
-      resolve(null);
-    }, ms);
-    p.then(v => { if (!done) { done = true; clearTimeout(tm); resolve(v); } },
-           () => { if (!done) { done = true; clearTimeout(tm); resolve(null); } });
+// طابور تزامن بأولوية: عالٍ حتى ٦، منخفض حتى ٢ وبشرط لا عالٍ منتظر
+let hiActive = 0, loActive = 0;
+const hiQueue = [], loQueue = [];
+function pumpQueue() {
+  while (hiActive < 6 && hiQueue.length) { hiActive++; hiQueue.shift()(); }
+  while (loActive < 2 && !hiQueue.length && loQueue.length) { loActive++; loQueue.shift()(); }
+}
+function queued(prio, fn) {
+  return new Promise((resolve, reject) => {
+    const run = () => {
+      fn().then(resolve, reject).finally(() => {
+        if (prio === 'low') loActive--; else hiActive--;
+        pumpQueue();
+      });
+    };
+    if (prio === 'low') loQueue.push(run); else hiQueue.push(run);
+    pumpQueue();
   });
 }
 
-async function fetchRes(url, ms) {
+// طلب واحد بمهلة تشمل الترويسات والجسم والفك، وإجهاض حقيقي عند المهلة:
+// الإجهاض القديم كان بعد وصول الترويسات فقط، وفك الضغط لا يُلغى لأن
+// الجسم مقفل بـpipeThrough، فالطلبات المعلقة تفضل ماسكة الاتصالات.
+async function fetchText(url, ms, gz) {
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const req = fetch(url, ctl ? { signal: ctl.signal } : undefined)
-    .then(r => (r || null)).catch(() => null);
-  return withTimeout(req, ms, () => { try { ctl && ctl.abort(); } catch (e) {} });
-}
-
-async function fetchBytes(url, ms) {
-  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const req = fetch(url, ctl ? { signal: ctl.signal } : undefined)
-    .then(r => (r && r.ok ? r : null)).catch(() => null);
-  return withTimeout(req, ms, () => { try { ctl && ctl.abort(); } catch (e) {} });
-}
-
-async function gunzip(res, ms) {
-  if (typeof DecompressionStream === 'undefined' || !res.body) return null;
+  const tm = setTimeout(() => { try { ctl && ctl.abort(); } catch (e) {} }, ms);
   try {
-    const ds = new DecompressionStream('gzip');
-    const stream = res.body.pipeThrough(ds);
-    return await withTimeout(new Response(stream).text(), ms || GZ_TIMEOUT, () => {
-      // إلغاء آمن: لو الجسم اتقفل خلاص، cancel بترفض بوعد مرفوض وده كان بيطلّع TypeError في الكونسول
-      try { if (res.body && !res.body.locked) { const cp = res.body.cancel(); if (cp && cp.catch) cp.catch(() => {}); } } catch (e) {}
-    });
-  } catch (e) { return null; }
+    const res = await fetch(url, ctl ? { signal: ctl.signal } : undefined);
+    if (!res || !res.ok) return { status: res ? res.status : 0, text: null };
+    if (gz) {
+      if (typeof DecompressionStream === 'undefined' || !res.body) return { status: 0, text: null };
+      const stream = res.body.pipeThrough(new DecompressionStream('gzip'));
+      return { status: 200, text: await new Response(stream).text() };
+    }
+    return { status: 200, text: await res.text() };
+  } catch (e) {
+    return { status: 0, text: null }; // مهلة/إجهاض/شبكة: الطلب مات فعلًا
+  } finally { clearTimeout(tm); }
 }
 
-// شاردات المقالات (abs/meta/ix/f) بقت على موقع بيانات مستقل؛ أي مسار منها بيتحوّل تلقائيًا
 const DATA_HOST = 'https://osamafwz.github.io/alfihrist-data/';
-// كل مسارات فهرس البحث بقت على موقع البيانات: الموقع الرئيسي عنده نسخة قديمة
-// (516,395 سجل / 8,069 شظية) بينما الصح 520,869 / 8,139، والكروت ٥١٩ ميجا مستحيل تتدفع في الريبو الرئيسي.
 const MOVED = ['data/art/', 'data/books/', 'data/patents/', 'data/rec/', 'data/uni1/', 'data/uni/', 'data/isced/', 'search/'];
 function candidates(url) {
-  // مسار نسبي زي '../data/uni/x.json' (صفحات الجامعات) لازم يتطبَّع قبل مطابقة MOVED،
-  // وإلا الطلب يروح للرئيسي ويرجع 404 ومفيش ملف هناك بعد التسطيح.
   const norm = String(url).replace(/^(\.\.?\/)+/, '');
-  // مانيفست البحث من مضيف البيانات فقط: نسخة الرئيسي بتبقى قديمة وبتودّي الزائر على شظايا مش موجودة
   if (MANIFEST_PATH.test(norm)) return [DATA_HOST + norm];
   for (const m of MOVED) {
     if (norm.indexOf(m) === 0) return [DATA_HOST + norm, norm];
@@ -76,94 +64,61 @@ function candidates(url) {
   return [url];
 }
 
-// ملفات معروفة إنها مش منشورة مضغوطة: نطلبها عادية من الأول بدل ما نضرب 404 كل مرة
 const PLAIN_ONLY = /(^|\/)data\/books\/ix\/manifest\.json$|(^|\/)data\/isced\.json$|(^|\/)data\/stats\.json$/;
-const NO_GZ = new Set();   // مسارات رجّعت 404 مضغوط في نفس الجلسة
+const NO_GZ = new Set();
 
 async function attemptOnce(url, bust) {
   for (const base of candidates(url)) {
-      if (PLAIN_ONLY.test(base) || NO_GZ.has(base)) {
-        try {
-          const plain0 = await fetchBytes(base + (bust ? '?v=' + bust : ''), PLAIN_TIMEOUT);
-          if (plain0) return JSON.parse(await plain0.text());
-        } catch (e) { /* نكمل للطريق العادي */ }
-      }
-      let gzMissing = false;
-      let gzSlow = false;   // طلب .gz علّق: منستناش إعادة، نروح للعادي فورًا
-      try {
-        const gzMs = IX_PATH.test(base) ? IX_TIMEOUT : (MANIFEST_PATH.test(base) ? MANIFEST_TIMEOUT : (SMALL_PATH.test(base) ? GZ_TIMEOUT_SMALL : GZ_TIMEOUT));
-        const gzRes = await fetchRes(base + '.gz' + (bust ? '?v=' + bust : ''), gzMs);
-        if (!gzRes) gzSlow = true;
-        if (gzRes && gzRes.ok) {
-          const txt = await gunzip(gzRes, gzMs);
-          if (txt != null) return JSON.parse(txt);
-        } else if (gzRes && (gzRes.status === 404 || gzRes.status === 410)) {
-          gzMissing = true;   // المضغوط مش موجود — منستناش إعادة، نروح للعادي فورًا
-          NO_GZ.add(base);
-        }
-      } catch (e) { /* نكمل */ }
-      // إعادة محاولة واحدة بعد مهلة قصيرة: أثناء نشر الصفحات بيرجع 404/503 لحظي،
-      // ومن غير المحاولة دي الزائر بيشوف «صفر سجلات» بدل البيانات.
-      try {
-        if (gzMissing || gzSlow) throw new Error('gz skip');
-        await new Promise(r => setTimeout(r, 1200));
-        const gz2 = await fetchBytes(base + '.gz' + (bust ? '?v=' + bust : ''), IX_PATH.test(base) ? IX_TIMEOUT : GZ_TIMEOUT);
-        if (gz2) {
-          const txt2 = await gunzip(gz2, IX_PATH.test(base) ? IX_TIMEOUT : GZ_TIMEOUT);
-          if (txt2 != null) return JSON.parse(txt2);
-        }
-      } catch (e) { /* نكمل */ }
-      try {
-        const plain = await fetchBytes(base + (bust ? '?v=' + bust : ''), MANIFEST_PATH.test(base) ? MANIFEST_TIMEOUT : PLAIN_TIMEOUT);
-        if (plain) return JSON.parse(await plain.text());
-      } catch (e) { /* نكمل للمصدر التاني */ }
+    const gzMs = IX_PATH.test(base) ? IX_TIMEOUT : (MANIFEST_PATH.test(base) ? MANIFEST_TIMEOUT : (SMALL_PATH.test(base) ? GZ_TIMEOUT_SMALL : GZ_TIMEOUT));
+    if (PLAIN_ONLY.test(base) || NO_GZ.has(base)) {
+      const p = await fetchText(base + (bust ? '?v=' + bust : ''), MANIFEST_PATH.test(base) ? MANIFEST_TIMEOUT : PLAIN_TIMEOUT, false);
+      if (p.text != null) { try { return JSON.parse(p.text); } catch (e) {} }
+      continue;
     }
-  return null;
-}
-
-// بعض الملفات المضغوطة على الموقع بتطلع نسخة قديمة/ناقصة (manifest البحث: ٦٨ بايت بس).
-// لما نكتشف إن المضغوط ناقص، بنجيب الملف العادي مباشرة من غير ما نعدّي على .gz تاني.
-export async function loadJSONPlain(url, bust) {
-  for (const base of candidates(url)) {
-    try {
-      const res = await fetchBytes(base + (bust ? '?v=' + bust : ''), MANIFEST_PATH.test(base) ? MANIFEST_TIMEOUT : PLAIN_TIMEOUT);
-      if (res) return JSON.parse(await res.text());
-    } catch (e) { /* نكمل */ }
+    const g = await fetchText(base + '.gz' + (bust ? '?v=' + bust : ''), gzMs, true);
+    if (g.text != null) { try { return JSON.parse(g.text); } catch (e) {} }
+    if (g.status === 404 || g.status === 410) {
+      NO_GZ.add(base);
+      const p = await fetchText(base + (bust ? '?v=' + bust : ''), PLAIN_TIMEOUT, false);
+      if (p.text != null) { try { return JSON.parse(p.text); } catch (e) {} }
+      continue; // المصدر التالي
+    }
+    // مهلة/بطء: لا سقوط للعادي (٤٠٤ مضمون لشظايا meta/work) ولا مصدر
+    // ثانٍ يضاعف الطلبات المعلقة؛ إعادة gz واحدة في loadJSON تكفي.
+    return null;
   }
   return null;
 }
 
-export function loadJSON(url, bust) {
-  // المفتاح = المسار بس. الـbust بيروح في اسم الطلب عشان المتصفح ما يستخدمش كاش قديم،
-  // لكن الكاش بتاعنا بيفضل واحد لكل مسار — من غير كده كل زيارة بتنزّل 12 ميجا من جديد.
-  const ck = url + (bust ? '#' + bust : '');   // مع bust المفتاح بيتغير، فبنضرب الكاش المحلي ونجيب نسخة جديدة
+export async function loadJSONPlain(url, bust) {
+  for (const base of candidates(url)) {
+    const res = await fetchText(base + (bust ? '?v=' + bust : ''), MANIFEST_PATH.test(base) ? MANIFEST_TIMEOUT : PLAIN_TIMEOUT, false);
+    if (res.text != null) { try { return JSON.parse(res.text); } catch (e) {} }
+  }
+  return null;
+}
+
+export function loadJSON(url, bust, prio) {
+  const ck = url + (bust ? '#' + bust : '');
   if (cache.has(ck)) return cache.get(ck);
-  const deadline = BIG_PATH.test(url) ? TOTAL_DEADLINE_BIG : TOTAL_DEADLINE;
-  const p = withTimeout((async () => {
+  const p = queued(prio || (LOW_PATH.test(url) ? 'low' : 'high'), async () => {
     let v = await attemptOnce(url, bust);
-    // محاولة تانية كاملة قبل إعلان الفشل: أول محاولة بتضيع أثناء النشر أو على شبكة بطيئة،
-    // وكانت النتيجة إن الصفحة تفضل فاضية تمامًا بدل ما تعيد المحاولة.
-    if (v == null) { await new Promise(r => setTimeout(r, 1200)); v = await attemptOnce(url, bust); }
+    if (v == null) { await new Promise(r => setTimeout(r, 700)); v = await attemptOnce(url, bust); }
     return v;
-  })(), deadline * 2 + 2000).then(v => { if (v == null) cache.delete(ck); return v; });
+  }).then(v => { if (v == null) cache.delete(ck); return v; });
   cache.set(ck, p);
   return p;
 }
 
-// شظايا الكروت: طلب واحد بمهلة واسعة، من غير إعادة محاولة.
-// الشظايا منشورة مضغوطة بس (الملف العادي مش موجود)، فالسقوط عليه كان بيضيّع وقت في 404.
 export function loadJSONQuick(url, ms) {
   const wait = ms || 20000;
-  return withTimeout((async () => {
+  return queued('high', async () => {
     for (const base of candidates(url)) {
-      const gzRes = await fetchRes(base + '.gz', wait);
-      if (gzRes && gzRes.ok) {
-        const txt = await gunzip(gzRes);
-        if (txt != null) { try { return JSON.parse(txt); } catch (e) {} }
-      }
+      const g = await fetchText(base + '.gz', wait, true);
+      if (g.text != null) { try { return JSON.parse(g.text); } catch (e) {} }
     }
     return null;
-  })(), wait + 2000);
+  });
 }
 
 export const supportsGzip = typeof DecompressionStream !== 'undefined';

@@ -1,6 +1,6 @@
 // عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
 import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=9c589e3f8a';
-import { loadJSON } from './gz.js?v=20261227definite';
+import { loadJSON } from './gz.js?v=20261228priority';
 import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=9c589e3f8a';
 import { abstractOf } from './artdata.js';
 
@@ -345,41 +345,28 @@ async function enrichTheses(rows, toks, limit) {
   return out;
 }
 
-// كتب: نجمّع النسخ في أعمال بفهرس جاهز وقت البناء (data/books/work/<shard>.json)
-async function booksCounts(f, toks, q) {
-  let refs = await refsLadder(f, toks);
-  if (!refs.length) return { n: 0, copies: 0 };
-  // عدّ الأعمال من أرقام الأعمال اللي جوه الـpostings نفسها — من غير أي طلب زيادة
-  const works = new Set();
-  const missing = [];
-  for (const ref of refs) {
-    const w = WORKID.get(ref);
-    if (w !== undefined && w >= 0) works.add(w); else missing.push(ref);
-  }
-  if (missing.length) {
-    const byShard = new Map();
-    for (const ref of missing) {
-      const i = ref.lastIndexOf(':');
-      const sh = ref.slice(0, i), idx = parseInt(ref.slice(i + 1), 10);
-      if (!byShard.has(sh)) byShard.set(sh, []);
-      byShard.get(sh).push(idx);
+// كتب: العدد الفوري = النسخ من الـpostings نفسها بلا أي طلب زيادة،
+// وتنقيح «الأعمال» بخرائط الأعمال (٢٥٦ طلبًا) في الخلفية بأولوية منخفضة
+// بعد ظهور الكروت — قياس حي: المضيف ~٢.٤ طلب/ثانية فالخرائط ~١٠٦ ثوانٍ
+// وكانت تخنق شظايا الكروت وتعلّق أول بلوك فوق الدقيقة.
+const worksRefineInFlight = new Map();
+function refineBooksWorks(refs, q) {
+  const key = String(q || '');
+  if (!key || worksRefineInFlight.has(key)) return;
+  const job = (async () => {
+    const wr = await worksFromRefs(refs);
+    if (wr.complete && wr.works) {
+      document.dispatchEvent(new CustomEvent('books-works', { detail: { q: key, works: wr.works } }));
     }
-    const entries = [...byShard.entries()];
-    // كل خرائط الأعمال بالتوازي مرة واحدة: دفعات ٢٤ المتسلسلة على ٢٥٦ شظية
-    // كانت بتعدّي مهلة العدّ فيفضل عدد الكتب «…» دقائق (النحو).
-    const maps = await Promise.all(entries.map(([sh]) => loadJSON('data/books/work/' + sh + '.json', WORKS_V).catch(() => null)));
-    let incomplete = false;
-    entries.forEach(([, idxs], k) => {
-      const map = maps[k];
-      if (!Array.isArray(map)) { incomplete = true; return; }
-      for (const i of idxs) {
-        if (map[i] == null) { incomplete = true; continue; }
-        works.add(map[i]);
-      }
-    });
-    if (incomplete) throw new Error('books work maps incomplete');
-  }
-  return { n: works.size, copies: refs.length };
+  })().catch(() => {});
+  worksRefineInFlight.set(key, job);
+  job.finally(() => worksRefineInFlight.delete(key));
+}
+async function booksCounts(f, toks, q) {
+  const refs = await refsLadder(f, toks);
+  if (!refs.length) return { n: 0, copies: 0 };
+  refineBooksWorks(refs, q);
+  return { n: refs.length, copies: refs.length };
 }
 
 async function magazineHits(toks, limit) {
@@ -778,7 +765,7 @@ export async function worksFromRefs(refs) {
   const works = new Set();
   const shards = [...byShard.keys()];
   // كل الشظايا بالتوازي مرة واحدة، لا دفعات متسلسلة تعلّق العدّ
-  const maps = await Promise.all(shards.map(sh => loadJSON('data/books/work/' + sh + '.json', WORKS_V).catch(() => null)));
+  const maps = await Promise.all(shards.map(sh => loadJSON('data/books/work/' + sh + '.json', WORKS_V, 'low').catch(() => null)));
   let complete = true;
   for (let j = 0; j < shards.length; j++) {
     const map = maps[j];
@@ -843,6 +830,20 @@ export async function renderTypeBar(q, cur) {
   const old = document.getElementById('typebar');
   const seq = ++tbarSeq;
   if (!query) { if (old) old.remove(); return; }
+  // أولوية مطلقة لكروت أول بلوك: السرد يبدأ فورًا بأعداد مجهولة مؤقتًا،
+  // والعدّ يمشي بالتوازي ويندمج عند وصوله — العدّ قبل الكروت كان
+  // يعلّق أول بلوك فوق الدقيقة رغم وصول الأعداد نفسها.
+  if (isHome() && cur === 'all' && ML.q !== query) {
+    let bar0 = old;
+    if (!bar0) {
+      bar0 = document.createElement('div'); bar0.id = 'typebar'; bar0.className = 'tbar';
+      const hero0 = document.querySelector('.hero');
+      if (hero0 && hero0.parentElement === document.body) hero0.insertAdjacentElement('afterend', bar0);
+      else document.body.appendChild(bar0);
+    }
+    loadMergedHome(query, CARD_KEYS.map(k => ({ key: k, n: null })))
+      .catch(e => console.warn('[alfihrist] loadMergedHome early failed', e));
+  }
   let rows = tbarCache.get(query);
   if (!rows) {
     // الشريط ما يبدأش حساب العائلات قبل ما نتايج الرسائل ترسم — الحساب المتوازي كان
@@ -1223,10 +1224,9 @@ async function mlLoadChunk(k, want, gen) {
       const cut = ref.lastIndexOf(':');
       const sh = ref.slice(0, cut), idx = parseInt(ref.slice(cut + 1), 10);
       try {
-        const rows = await Promise.race([
-          loadJSON(src.f.meta + sh + '.json'),
-          new Promise(res => setTimeout(() => res(null), 8000))
-        ]);
+        // مهلة وإجهاض حقيقيان داخل gz.js؛ سباق ٨ ثوانٍ القديم كان
+        // يترك الطلب حيًا ماسكًا الاتصال وإعادة المحاولة ترجع للوعد نفسه.
+        const rows = await loadJSON(src.f.meta + sh + '.json', null, 'high');
         return { rec: (rows && rows[idx]) || null, rows: Array.isArray(rows) ? rows : null, sh: sh };
       } catch (e) { return { rec: null, rows: null, sh: sh }; }
     };
@@ -1469,7 +1469,7 @@ function mlPaint() {
   list.innerHTML = shown.length
     ? relaxNote + '<div class="cards">' + shownHtml.join('') + '</div>' + waitNote
       + (hasMore ? '<div class="more-wrap"><button class="res-more" id="ml-more" type="button" style="display:block"' + (ML.busy && ML.waiting ? ' disabled' : '') + '>' + (ML.busy && ML.waiting ? 'جارٍ التحميل…' : 'المزيد') + '</button></div>' : '')
-    : (waitNote || (ML.busy ? '<div class="mlist-zero">جارٍ تحميل النتائج من جميع الأقسام…</div>' : ''));
+    : (relaxNote + (waitNote || (ML.busy ? '<div class="mlist-zero">جارٍ تحميل النتائج من جميع الأقسام…</div>' : '')));
   // بوابة الهيكل: لا كشف إلا بعد حسم أعداد كل الأقسام وتجهيز أول ٢٥
   // مرتبة وزر المزيد؛ قبلها الرسم موجود لكنه محجوب بـCSS والهيكل ظاهر.
   if (document.body.classList.contains('fh-gating') && ML.filter === 'all' && ML.shown === 25) {
@@ -1488,6 +1488,14 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('#typebar .tchip[data-k]');
   if (b) { ML.filter = b.getAttribute('data-k'); ML.shown = 25; mlPaint(); mlEnsure(); return; }
   if (e.target.id === 'ml-more' && !(ML.busy && ML.waiting)) { ML.shown += 20; mlPaint(); mlEnsure(); }
+});
+
+document.addEventListener('books-works', e => {
+  const d = e.detail || {};
+  if (!d.q || d.q !== ML.q || !(d.works > 0)) return;
+  ML.rows = ML.rows || {};
+  ML.rows.books = d.works; // تصحيح وحيد نازل: نسخ فورية ← أعمال منقّحة
+  try { mlPaint(); } catch (err) {}
 });
 
 document.addEventListener('thes-list', async () => {
@@ -1565,16 +1573,9 @@ export async function loadMergedHome(q, rows) {
           ML.src[f.key] = { f: f, refs: refs, pos: 0, failedRefs: new Set(), layerBounds: mlLayerBounds(layerCounts) };
           // مقالات/براءات: العدد المعلن = عدد المراجع نفسه؛ لو العدّ كان مجهولًا
           // أو أقل من المراجع، المراجع تصحّحه فورًا فالقسم ما يختفيش من السرد.
-          if (f.key !== 'books') mlSetKnownCount(f.key, refs.length);
-          else {
-            // عدد الأعمال يحسم من refs المحملة نفسها بخرائط الأعمال بالتوازي،
-            // لا ينتظر عدًّا منفصلًا يكدّس طلبات ويفضل «…» (النحو).
-            const refStrs = refs.map(e => e.ref);
-            worksFromRefs(refStrs).then(wr => {
-              if (gen !== ML.gen) return;
-              if (wr.complete && wr.works) { mlSetKnownCount('books', wr.works); paintProgress(); }
-            }).catch(() => {});
-          }
+          mlSetKnownCount(f.key, refs.length);
+          // الكتب: عددها الفوري نسخٌ من العدّ، وتنقيح الأعمال خلفي
+          // منخفض الأولوية يصل بحدث books-works بعد ظهور الكروت.
           await mlLoadChunk(f.key, 5, gen);
           if (ML.items[f.key].length || ML.proven[f.key] || (ML.src[f.key] && ML.src[f.key].pos > 0)) {
             // صفر كروت مع تقدم في مسح مراجع كاذبة مش فشل تحميل ولا صفر مثبت:
