@@ -1,6 +1,6 @@
 // عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
 import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=9c589e3f8a';
-import { loadJSON, cancelLowQueue } from './gz.js?v=20261228priority3';
+import { loadJSON, cancelLowQueue } from './gz.js?v=20261228priority4';
 import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=9c589e3f8a';
 import { abstractOf } from './artdata.js';
 

@@ -1,6 +1,6 @@
 import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=9c589e3f8a';
-import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=20261228priority3';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar, loadMergedHome } from './xfam.js?v=20261228priority3';
+import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=20261228priority4';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar, loadMergedHome } from './xfam.js?v=20261228priority4';
 import { thesisCard } from './rcard.js?v=9c589e3f8a';
 
 window.__SEARCH_BUILD = 'ov-progress-8-mergeq';
@@ -198,6 +198,29 @@ async function famLive(q) {
   msg.textContent = 'لا توجد نتائج للكلمة «' + v + '» في الفهرست. جرّب كلمة أقل أو أعم.';
   const anchorEl = el || document.querySelector('.hero') || document.body;
   anchorEl.insertAdjacentElement('afterend', msg);
+}
+
+async function docsFallback() {
+  const rl = $('#res-list'), rc = $('#res-count');
+  const out = [];
+  for (let n = 0; n < 4 && out.length < 20; n++) {
+    let d = null;
+    try { d = await shardCached('search/docs/' + n + '.json'); } catch (e) { d = null; }
+    if (!d) continue;
+    for (const id in d) {
+      if (out.length >= 20) break;
+      const rec = d[id];
+      if (!rec) continue;
+      try { const h = thesisCard(rec, []); if (h) out.push(h); } catch (e) {}
+    }
+  }
+  state.shown = null;
+  if (rl) rl.innerHTML = out.join('');
+  if (rc) rc.innerHTML = out.length
+    ? 'فهرس البحث مش متاح دلوقتي — بنعرض ' + out.length.toLocaleString('en-US') + ' سجل من الأرشيف'
+    : 'تعذّر تحميل فهرس البحث دلوقتي — <a href="">إعادة المحاولة</a>';
+  const rt = $('#res-title'); if (rt) rt.textContent = 'نتائج البحث';
+  releaseLoad();
 }
 
 async function runSearch(q) {
@@ -930,28 +953,7 @@ function boot() {
   // المانيفست الصح فيه keys وsplit. النسخة المضغوطة على موقع البيانات كانت ٦٨ بايت بس
   // (من غير split) فكل كلمة عربية بتبدأ بـ«ال» كانت بتدور في الشظية الغلط وترجع صفر نتائج.
   // مانيفست مش متاح أو الشظايا مش مطابقة: منسيبش الشاشة فاضية — بنعرض كروت من شظايا docs مباشرة
-  async function docsFallback() {
-    const rl = $('#res-list'), rc = $('#res-count');
-    const out = [];
-    for (let n = 0; n < 4 && out.length < 20; n++) {
-      let d = null;
-      try { d = await shardCached('search/docs/' + n + '.json'); } catch (e) { d = null; }
-      if (!d) continue;
-      for (const id in d) {
-        if (out.length >= 20) break;
-        const rec = d[id];
-        if (!rec) continue;
-        try { const h = thesisCard(rec, []); if (h) out.push(h); } catch (e) {}
-      }
-    }
-    state.shown = null;
-    if (rl) rl.innerHTML = out.join('');
-    if (rc) rc.innerHTML = out.length
-      ? 'فهرس البحث مش متاح دلوقتي — بنعرض ' + out.length.toLocaleString('en-US') + ' سجل من الأرشيف'
-      : 'تعذّر تحميل فهرس البحث دلوقتي — <a href="">إعادة المحاولة</a>';
-    const rt = $('#res-title'); if (rt) rt.textContent = 'نتائج البحث';
-    releaseLoad();
-  }
+
   const manifestOk = m => !!(m && m.docShards && Array.isArray(m.keys) && m.keys.length && Array.isArray(m.split));
   MANIFEST_READY = (async () => {
     let m = await loadJSON('search/manifest.json');
