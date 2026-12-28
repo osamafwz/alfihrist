@@ -55,7 +55,7 @@ function card(b) {
     ? '<a class="mb" href="' + esc(b.url) + '" target="_blank" rel="noopener">صفحة البراءة</a>' : '';
   return patentCard([b.id, b.title || b.id, b.inventors || '', b.assignee || '', b.pubdate || '',
     b.priority || '', b.filing || '', b.language || '', b.abstract || '', b.ipc || '', b.url || '',
-    b.pdf || '', b.source || '', b.country || ''], { btns: pdfBtn + docBtn + srcBtn });
+    b.pdf || '', b.source || '', b.country || ''], { btns: pdfBtn + docBtn + srcBtn, docUrl: b.doc_url || '' });
 }
 
 // لوحة الفلاتر تظهر طول ما فيه نتائج — مش مخفية ورا «البحث المخصص»
@@ -103,13 +103,26 @@ function sortRows(rows) {
   if (s === 'az') rows.sort((a, b) => String(a.title).localeCompare(String(b.title), 'ar'));
 }
 
+
+// Bundle 3: subject filter by IPC section (field r[9], e.g. 'A61K 31/43').
+// 38/120 in latest sample carry IPC; full coverage must be measured in build
+// and published as manifest.ipcSections. Records without IPC stay visible
+// under «كل الموضوعات» only — never guessed into a section.
+const IPC_AR = { A:'الاحتياجات الإنسانية', B:'العمليات والنقل', C:'الكيمياء والتعدين',
+  D:'المنسوجات والورق', E:'الإنشاءات الثابتة', F:'الهندسة الميكانيكية والإضاءة والتدفئة',
+  G:'الفيزياء', H:'الكهرباء' };
+const ipcSection = b => { const m = /^([A-H])/.exec(String(b.ipc || '').trim().toUpperCase());
+  return m ? m[1] : ''; };
+const subjectVal = () => { const e = $('subject'); return e ? e.value : ''; };
+
 async function latest() {
   state.mode = 'latest';
   const pool = (state.mf && state.mf.latest) || [];
   let rows = pool.map(r => (Array.isArray(r) ? toObj(r) : r));
-  const pv = $('provider').value, lv = $('lang').value;
+  const pv = $('provider').value, lv = $('lang').value, sv = subjectVal();
   if (pv) rows = rows.filter(r => r.assignee === pv);
   if (lv) rows = rows.filter(r => r.language === lv);
+  if (sv) rows = rows.filter(r => ipcSection(r) === sv);
   sortRows(rows);
   state.rows = titleFirstRows(rows, q); state.page = PAGE; render();
 }
@@ -157,14 +170,15 @@ async function search(q) {
     if (!cur.size) break;
   }
   // لو فيه فلتر نشط: الفلترة على مستوى الـrefs قبل التحميل، وسقف أعلى للتحميل
-  const filtering = !!($('provider').value || $('lang').value);
+  const filtering = !!($('provider').value || $('lang').value || subjectVal());
   const refs = [...cur].slice(0, filtering ? 3000 : 300).map(d => d.split(':'));
   const recs = await records(refs);
   if (seq !== state.seq) return;
   let rows = recs;
-  const pv = $('provider').value, lv = $('lang').value;
+  const pv = $('provider').value, lv = $('lang').value, sv = subjectVal();
   if (pv) rows = rows.filter(r => r.assignee === pv);
   if (lv) rows = rows.filter(r => r.language === lv);
+  if (sv) rows = rows.filter(r => ipcSection(r) === sv);
   sortRows(rows);
   state.rows = titleFirstRows(rows, q); state.page = PAGE; render();
 }
@@ -173,6 +187,19 @@ async function init() {
   state.mf = await loadJSON(BASE + 'manifest.json');
   if (!state.mf) return;
   state.split = state.mf.split || [];
+  // Bundle 3: standard index-manifest path data/patents/ix/manifest.json
+  // (books/articles already have ix/manifest.json; patents did not).
+  if (!state.split.length) {
+    try { const ixmf = await loadJSON(BASE + 'ix/manifest.json');
+      if (ixmf && Array.isArray(ixmf.split)) state.split = ixmf.split; } catch (e) {}
+  }
+  const subj = $('subject');
+  if (subj) for (const [code, label] of Object.entries(IPC_AR)) {
+    const o = document.createElement('option'); o.value = code;
+    const n = state.mf.ipcSections && state.mf.ipcSections[code];
+    o.textContent = label + ' (' + code + (n ? ' · ' + Number(n).toLocaleString('en-US') : '') + ')';
+    subj.appendChild(o);
+  }
   const counts = {};
   for (const r of (state.mf.latest || [])) {
     const o = Array.isArray(r) ? toObj(r) : r;
@@ -202,7 +229,7 @@ if (pform) pform.addEventListener('submit', e => {
   qv ? search(qv) : latest();
 });
 // تغيير أي فلتر يعيد النتائج فورًا
-['provider','lang','sort'].forEach(id => {
+['provider','lang','sort','subject'].forEach(id => {
   const el = $(id);
   if (!el) return;
   el.addEventListener('change', () => {

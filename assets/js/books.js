@@ -265,8 +265,8 @@ async function search(q, expanded) {
   const finish = (recs) => {
     let rows = recs;
     const pv = $('provider').value, lv = $('lang').value;
-    if (pv) rows = rows.filter(r => r.provider === pv);
-    if (lv) rows = rows.filter(r => r.language === lv);
+    if (pv) rows = rows.filter(r => normProv(r.provider) === pv);
+    if (lv) rows = rows.filter(r => normLang(r.language) === lv);
     sortRows(rows);
     rows = titleFirstRows(rows, q);
     if (filtering) filteredCopies = rows.length;
@@ -339,6 +339,29 @@ function shuffled(a, n) {
   return c.slice(0, n);
 }
 
+
+// Bundle 3: normalize fragmented language/provider values at display+filter
+// time (305 language values -> ~100 ISO codes; archive.org variants merged).
+// Data-side normalization in the build is the durable fix (scripts/books_normalize_dedupe.py);
+// this keeps the UI correct on current data. 'archive' alone is NOT merged
+// into archive.org (ambiguous internal source, 53,047 records — Osama decision).
+const LANG_ISO = { ar:'ar', ara:'ar', arabic:'ar', 'العربية':'ar', 'عربي':'ar',
+  en:'en', eng:'en', english:'en', fr:'fr', fra:'fr', fre:'fr', french:'fr',
+  de:'de', deu:'de', ger:'de', german:'de', es:'es', spa:'es', spanish:'es',
+  it:'it', ita:'it', italian:'it', pt:'pt', por:'pt', nl:'nl', dut:'nl',
+  tr:'tr', tur:'tr', turkish:'tr', fa:'fa', fas:'fa', per:'fa', persian:'fa',
+  ur:'ur', urd:'ur', urdu:'ur', he:'he', heb:'he', hebrew:'he',
+  ru:'ru', rus:'ru', russian:'ru', la:'la', lat:'la', latin:'la',
+  el:'el', gre:'el', greek:'el', ota:'ota', ottoman:'ota', '':'und', und:'und' };
+const LANG_AR = { ar:'العربية', en:'الإنجليزية', fr:'الفرنسية', de:'الألمانية', es:'الإسبانية',
+  it:'الإيطالية', pt:'البرتغالية', nl:'الهولندية', tr:'التركية', fa:'الفارسية', ur:'الأردية',
+  he:'العبرية', ru:'الروسية', la:'اللاتينية', el:'اليونانية', ota:'العثمانية', und:'غير محددة' };
+const normLang = v => { const k = String(v||'').trim().toLowerCase().split(/[;/|]/)[0].trim().split('_')[0];
+  return LANG_ISO[k] || k || 'und'; };
+const normProv = v => { const s = String(v||'').trim();
+  if (/archive\.org|internet archive|أرشيف الإنترنت|ارشيف الانترنت/i.test(s)) return 'archive.org';
+  return s; };
+
 async function latest() {
   const tv0 = $('topic') && $('topic').value;
   if (tv0) {
@@ -356,7 +379,7 @@ async function latest() {
         place: '', date: r[5] || '', language: '', pages: '', subject: '',
         handle: r[7] || '', pdfLo: r[7] || '', pdfHi: r[7] || '',
         provider: r[3] || '', sizes: '', fileKind: ''
-      })).filter(r => !pv0 || r.provider === pv0);
+      })).filter(r => !pv0 || normProv(r.provider) === pv0);
     } catch (e) { rs = []; }
     const tpEl = $('topic');
     state.mode = 'topic';
@@ -377,7 +400,7 @@ async function latest() {
   // التصفح العشوائي ما يعرضش سجلات عنوانها تالف (لو كلهم كده نعرضهم عشان الصفحة ما تفضاش)
   const cleanPool = allRaw.filter(r => !isJunkTitle(r.title));
   const all = cleanPool.length ? cleanPool : allRaw;
-  state.pool = (pv || lv) ? all.filter(r => (!pv || r.provider === pv) && (!lv || r.language === lv)) : all;
+  state.pool = (pv || lv) ? all.filter(r => (!pv || normProv(r.provider) === pv) && (!lv || normLang(r.language) === lv)) : all;
   state.poolIdx = 0; state.shardNext = 0;
   let rows = state.pool.slice(0, 20); state.poolIdx = rows.length;
   state.rows = await filterByTopic(rows); state.page = Math.max(PAGE, state.rows.length); render();
@@ -406,12 +429,17 @@ async function init() {
       state.split = ixmf && arrOf(ixmf.split).length ? arrOf(ixmf.split) : mfSplit;
     } catch (e) { state.split = mfSplit; }
   } else state.split = mfSplit;
-  for (const [name, n] of pairsOf(state.mf.providers)) {
-    const o = document.createElement('option'); o.value = name; o.textContent = name + ' (' + n + ')';
+  // Grouped options: one entry per normalized provider / ISO language, counts summed.
+  const groupPairs = (pairs, norm) => { const m = new Map();
+    for (const [name, n] of pairs) { const k = norm(name); m.set(k, (m.get(k) || 0) + (Number(n) || 0)); }
+    return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+  for (const [name, n] of groupPairs(pairsOf(state.mf.providers), normProv)) {
+    const o = document.createElement('option'); o.value = name; o.textContent = name + ' (' + n.toLocaleString('en-US') + ')';
     $('provider').appendChild(o);
   }
-  for (const [name, n] of pairsOf(state.mf.languages)) {
-    const o = document.createElement('option'); o.value = name; o.textContent = name + ' (' + n + ')';
+  for (const [code, n] of groupPairs(pairsOf(state.mf.languages), normLang)) {
+    const o = document.createElement('option'); o.value = code;
+    o.textContent = (LANG_AR[code] || code) + ' (' + n.toLocaleString('en-US') + ')';
     $('lang').appendChild(o);
   }
   fillTopics();

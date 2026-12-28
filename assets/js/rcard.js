@@ -7,11 +7,18 @@ const has = v => v !== undefined && v !== null && String(v).trim() !== '';
 const first = s => String(s || '').split(';')[0].trim();
 
 // أسماء اللغات: المخزّن في البيانات كود (ar/en) وفي الرسائل الاسم العربي جاهز
-const LANG = { ar: 'العربية', en: 'الإنجليزية', fr: 'الفرنسية', other: '',
-  arabic: 'العربية', english: 'الإنجليزية', french: 'الفرنسية', german: 'الألمانية',
-  spanish: 'الإسبانية', italian: 'الإيطالية', turkish: 'التركية', persian: 'الفارسية',
-  farsi: 'الفارسية', urdu: 'الأردية', russian: 'الروسية', latin: 'اللاتينية',
-  ottoman: 'العثمانية', greek: 'اليونانية', hebrew: 'العبرية' };
+// Bundle 3: ISO-normalized language labels (books had 305 raw values:
+// ar/Arabic/ara/العربية/arabic were separate filter options).
+const LANG = { ar: 'العربية', ara: 'العربية', arabic: 'العربية', 'العربية': 'العربية', 'عربي': 'العربية',
+  en: 'الإنجليزية', eng: 'الإنجليزية', english: 'الإنجليزية', fr: 'الفرنسية', fra: 'الفرنسية', fre: 'الفرنسية',
+  french: 'الفرنسية', de: 'الألمانية', deu: 'الألمانية', german: 'الألمانية',
+  es: 'الإسبانية', spa: 'الإسبانية', spanish: 'الإسبانية', it: 'الإيطالية', ita: 'الإيطالية', italian: 'الإيطالية',
+  pt: 'البرتغالية', por: 'البرتغالية', nl: 'الهولندية', tr: 'التركية', tur: 'التركية', turkish: 'التركية',
+  fa: 'الفارسية', fas: 'الفارسية', per: 'الفارسية', persian: 'الفارسية', farsi: 'الفارسية',
+  ur: 'الأردية', urd: 'الأردية', urdu: 'الأردية', ru: 'الروسية', rus: 'الروسية', russian: 'الروسية',
+  la: 'اللاتينية', lat: 'اللاتينية', latin: 'اللاتينية', ota: 'العثمانية', ottoman: 'العثمانية',
+  el: 'اليونانية', gre: 'اليونانية', greek: 'اليونانية', he: 'العبرية', heb: 'العبرية', hebrew: 'العبرية',
+  und: '', other: 'أخرى', zxx: '' };
 export const langLabel = v => {
   const s = String(v || '').trim();
   if (!s) return '';
@@ -96,7 +103,7 @@ export function patentCard(a, extra) {
 // مجلة: صف واحد في صفحة المجلات (اسم + عدد المقالات)
 export function magCard(o) {
   return recordCard({
-    href: o.href, title: o.name, badges: [['مجلة', 'b-type']],
+    href: o.href, title: o.name, badges: [[o.kind || 'مجلة', 'b-type']],
     meta: [{ t: Number(o.count || 0).toLocaleString('en-US') + ' مقالة' }], source: '', btn: 'عرض المقالات'
   });
 }

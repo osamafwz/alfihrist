@@ -15,7 +15,10 @@ J_PATH = os.path.join(ROOT, 'data', 'art', 'journals.json')
 
 def counts():
     tot, asjp = {}, {}
-    for f in glob.glob(os.path.join(ROOT, 'data', 'art', 'meta', '*.json*')):
+    # FIX (Bundle 3): '*.json' ONLY. Globbing '*.json*' read every shard twice
+    # (.json + .json.gz) and doubled journal counts in magazines.html/mags-all
+    # (5,048 journals exactly x2, sum 911,685 > 697,132 articles).
+    for f in glob.glob(os.path.join(ROOT, 'data', 'art', 'meta', '*.json')):
         raw = open(f, 'rb').read()
         if raw[:2] == b'\x1f\x8b':
             raw = gzip.decompress(raw)
@@ -31,6 +34,12 @@ def counts():
 
 def main():
     tot, asjp = counts()
+    # Guard: counted articles can never exceed the article total.
+    _mf = os.path.join(ROOT, 'data', 'art', 'manifest.json')
+    if os.path.exists(_mf):
+        _total = json.load(open(_mf, encoding='utf-8')).get('count', 0)
+        assert sum(tot.values()) <= _total, \
+            'journal counts %d exceed articles %d (double-count?)' % (sum(tot.values()), _total)
     J = json.load(open(J_PATH, encoding='utf-8'))
     have = [(it[0] if isinstance(it, list) else it.get('name')) for it in J]
     have_set = {n for n in have if n}

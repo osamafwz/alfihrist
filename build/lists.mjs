@@ -195,7 +195,10 @@ ${defaults}
   <div class="sec cards" id="list"></div>
   <div class="more-wrap"><button class="res-more" id="more" type="button">عرض المزيد</button></div>`;
 
-  const artYears = artMf.years ? Object.keys(artMf.years).map(Number).filter(Boolean) : [];
+  // Bundle 3 year quarantine: static meta must not show 1013–2520.
+  const artYears = artMf.years ? Object.keys(artMf.years)
+    .filter(y => /^\d{4}$/.test(y) && +y >= 1500 && +y <= new Date().getFullYear() + 1)
+    .map(Number) : [];
   fs.writeFileSync(path.join(ROOT, 'articles.html'), page({
     file: 'articles.html', h1: 'المقالات العلمية',
     desc: 'مقالات من دوريات ومؤتمرات علمية عبر معرّف DOI أو معرّف ASJP، مع بحث بالعنوان والمؤلفين، وتصفية حسب المجلة والسنة والتخصص، ووصول مباشر إلى الملف عند الناشر.',
@@ -207,11 +210,19 @@ ${defaults}
 
   /* ---------- المجلات العلمية ---------- */
   const magAll = (Array.isArray(journalsAll) ? journalsAll : []).map(([name, n]) => [String(name), String(n)]);
+  // Bundle 3 guard: journal counts can never sum above the article total.
+  const magSum = magAll.reduce((a, [, n]) => a + (Number(n) || 0), 0);
+  if (artCount && magSum > artCount) throw new Error(`journals sum ${magSum} > articles ${artCount}: double-count in journals.json`);
+  const sourceKind = name => /arxiv/i.test(name) ? 'مستودع مسودات'
+    : /who[_ ]?emro/i.test(name) ? 'منظمة دولية'
+    : /^iasj-journal-\d+$/.test(name) ? 'مجلة (معرّف IASJ)'
+    : /^https?:\/\//.test(name) ? 'مصدر إلكتروني'
+    : /university|جامعة|polytechnic/i.test(name) ? 'جامعة/مؤسسة' : 'مجلة';
   const MAG_BATCH = 20;
   // الصف بيتولد بنص ظاهر (نفس شكل كارت magazines.js) — الصفحة تبقى مقروءة قبل/بدون جافاسكريبت
   const fmtN = v => { const k = Number(String(v == null ? '' : v).replace(/[^0-9]/g, '')); return Number.isFinite(k) && k ? k.toLocaleString('en-US') : String(v == null ? '' : v); };
   const magCard = (name, n) => `<div class="ctop"><h4 class="ct"><bdi class="mag-name">${esc(name)}</bdi></h4>`
-    + `<div class="badges"><span class="b b-type">مجلة</span></div></div>`
+    + `<div class="badges"><span class="b b-type">${esc(sourceKind(name))}</span></div></div>`
     + (n ? `<div class="cm"><span class="mag-count">${esc(fmtN(n))} مقالة</span></div>` : '')
     + `<div class="cf"><span class="cs"></span><div class="ca"><a class="mb dl" href="articles.html?journal=${encodeURIComponent(name)}">عرض المقالات</a></div></div>`;
   const magRow = ([name, n]) => `<div class="mag-row card" data-ready="1" data-n="${esc(name)}" data-c="${esc(n)}">${magCard(name, n)}</div>`;
@@ -240,6 +251,7 @@ ${magRows}
   /* ---------- براءات الاختراع ---------- */
   const patentsBody = `  <form class="filters" id="filters" onsubmit="return false">
     <div class="fl"><label for="provider">الجهة المالكة</label><select id="provider"><option value="">كل الجهات المالكة</option></select></div>
+    <div class="fl"><label for="subject">الموضوع (IPC)</label><select id="subject"><option value="">كل الموضوعات</option></select></div>
     <div class="fl"><label for="lang">اللغة</label><select id="lang"><option value="">كل اللغات</option></select></div>
     <div class="fl"><label for="sort">الترتيب</label><select id="sort">
       <option value="new" selected>الأحدث أولاً</option><option value="old">الأقدم أولاً</option><option value="az">أبجديًا بالعنوان</option>

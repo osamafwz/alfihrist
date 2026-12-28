@@ -22,9 +22,20 @@ let VIEW = [];     // بعد فلترة البحث
 let shown = 0;
 let ready = false;
 
+// Bundle 3: not every source is a journal (arXiv, universities, WHO_EMRO,
+// iasj-journal-<id>, URL-as-name). Label honestly instead of «مجلة» for all.
+function sourceKind(name) {
+  const n = String(name || '');
+  if (/arxiv/i.test(n)) return 'مستودع مسودات';
+  if (/who[_ ]?emro|world health organization/i.test(n)) return 'منظمة دولية';
+  if (/^iasj-journal-\d+$/.test(n)) return 'مجلة (معرّف IASJ)';
+  if (/^https?:\/\//.test(n)) return 'مصدر إلكتروني';
+  if (/university|جامعة|polytechnic/i.test(n)) return 'جامعة/مؤسسة';
+  return 'مجلة';
+}
 function cardHtml(name, count) {
   return '<div class="ctop"><h4 class="ct"><bdi class="mag-name">' + escHtml(name) + '</bdi></h4>'
-    + '<div class="badges"><span class="b b-type">مجلة</span></div></div>'
+    + '<div class="badges"><span class="b b-type">' + escHtml(sourceKind(name)) + '</span></div></div>'
     + (count ? '<div class="cm"><span class="mag-count">' + nf(count) + ' مقالة</span></div>' : '')
     + '<div class="cf"><span class="cs"></span><div class="ca"><a class="mb dl" href="articles.html?journal='
     + encodeURIComponent(name) + '">عرض المقالات</a></div></div>';

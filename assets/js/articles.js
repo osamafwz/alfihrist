@@ -336,8 +336,12 @@ async function init() {
   }
   // قائمة السنوات: أرقام صحيحة ١٩٠١–٢٠٢٦ بس. المانيفست فيه قيم مشوّهة
   // («2520»، «211-»، «202-»، «200-»، «-000»، «10-0») وكانت بتظهر للمستخدم في القائمة.
+  // Bundle 3 year quarantine: valid article years 1500..current+1 only.
+  // Manifest also carries 1013/1019/2520/«211-»/«-000» (14 records) and 85,770
+  // empty — quarantined values never reach the filter or the displayed range.
+  const CURY = new Date().getFullYear();
   const years = Object.entries(state.mf.years || {})
-    .filter(([y]) => /^\d{4}$/.test(String(y)) && +y >= 1901 && +y <= 2026)
+    .filter(([y]) => /^\d{4}$/.test(String(y)) && +y >= 1500 && +y <= CURY + 1)
     .sort((a, b) => Number(b[0]) - Number(a[0]));
   for (const [y] of years) {
     // نص الخيار = السنة بس. الرقم اللي كان جنبها (103,896) كان بيتقري كأنه قيمة السنة
