@@ -1,4 +1,4 @@
-import { norm, variants } from './text.js?v=9c589e3f8a';
+import { norm, variants } from './text.js?v=20261228b4';
 
 // كارت السجل الموحّد: نفس مكوّن كارت صفحة الرسائل (article.card) في كل نتائج البحث وكل الأقسام.
 // أي حقل فاضي ما يظهرش: لا سطر فاضي ولا شارة فاضية.
@@ -36,6 +36,15 @@ const cleanAuthor = v => String(v == null ? '' : v)
   .replace(/^[\s,;.]+|[\s,;.]+$/g, '')
   .trim();
 
+
+// عنوان إنجليزي خالص ياخد lang="en" عشان قارئ الشاشة ينطقه صح (حزمة ٤)
+const titleLang = t => {
+  const s = String(t || '');
+  const ar = (s.match(/[\u0600-\u06FF]/g) || []).length;
+  const lat = (s.match(/[A-Za-z]/g) || []).length;
+  return (!ar && lat >= 3) ? ' lang="en"' : '';
+};
+
 // o: { href, title, titleHtml?, badges:[[نص, صنف]], meta:[{t, a?, html?}], source, btn, extra?, after? }
 export function recordCard(o) {
   const badges = (o.badges || []).filter(b => has(b[0]))
@@ -45,7 +54,7 @@ export function recordCard(o) {
       + (has(m.html) ? m.html : '<bdi>' + esc(m.a ? cleanAuthor(m.t) : m.t) + '</bdi>') + '</span>').join('');
   const title = has(o.titleHtml) ? o.titleHtml : '<bdi>' + esc(o.title) + '</bdi>';
   const src = has(o.source) ? '<span class="cs">المصدر: <b dir="auto"><bdi>' + esc(o.source) + '</bdi></b></span>' : '<span class="cs"></span>';
-  return '<article class="card"><div class="ctop"><h4 class="ct"><a href="' + esc(o.href) + '" dir="auto">' + title + '</a></h4>'
+  return '<article class="card"><div class="ctop"><h4 class="ct"><a href="' + esc(o.href) + '" dir="auto"' + titleLang(o.title) + '>' + title + '</a></h4>'
     + (badges ? '<div class="badges">' + badges + '</div>' : '') + '</div>'
     + (meta ? '<div class="cm">' + meta + '</div>' : '')
     + (o.note || '')

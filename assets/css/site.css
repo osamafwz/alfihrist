@@ -1,6 +1,6 @@
-@import url("theme.css");
-@font-face{font-family:'Noto Kufi Arabic';src:url('../fonts/kufi-ar.woff2') format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;}
-@font-face{font-family:'Noto Kufi Arabic';src:url('../fonts/kufi-lat.woff2') format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+/* theme.css تُحمَّل بـ<link> قبل هذا الملف في كل صفحة (كانت @import متسلسلة) */
+@font-face{font-family:'Noto Kufi Arabic';src:url('../fonts/kufi-ar.woff2') format('woff2');font-weight:700 800;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;}
+@font-face{font-family:'Noto Kufi Arabic';src:url('../fonts/kufi-lat.woff2') format('woff2');font-weight:700 800;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
 @font-face{font-family:'IBM Plex Sans Arabic';src:url('../fonts/plex-ar-400.woff2') format('woff2');font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;}
 @font-face{font-family:'IBM Plex Sans Arabic';src:url('../fonts/plex-lat-400.woff2') format('woff2');font-weight:400;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
 @font-face{font-family:'IBM Plex Sans Arabic';src:url('../fonts/plex-ar-500.woff2') format('woff2');font-weight:500;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;}
@@ -93,7 +93,7 @@ h1,h2,h3,h4{font-family:var(--fk);font-weight:800;line-height:1.35}
 .sf{flex:1;display:flex;align-items:center;gap:8px;padding:0 10px;min-width:0}
 .sf svg{width:18px;height:18px;color:var(--soft);flex:0 0 auto}
 .sf input{border:0;outline:0;background:transparent;width:100%;font-size:14px;color:var(--ink);padding:9px 0}
-.sf input::placeholder{color:#93A19A}
+.sf input::placeholder{color:#556B60}
 .sbtn{background:var(--br);color:#1E1504;border:0;font-family:var(--fk);font-weight:700;font-size:13px;padding:11px 19px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .sbtn:hover{background:#C99633}
 
@@ -1016,6 +1016,24 @@ body.cs-closed #filters{display:none !important}
   .mlist-wrap .isced-list{width:100%;box-sizing:border-box}
 }
 
-/* بوابة هيكل بحث الرئيسية: النتائج الوسيطة محجوبة لحد اكتمال كل الأقسام */
-body.fh-gating #typebar,body.fh-gating #mlist-wrap,body.fh-gating #results .result-top,body.fh-gating #results .sh,body.fh-gating #res-list,body.fh-gating #filters,body.fh-gating #res-pager,body.fh-gating #res-more,body.fh-gating #fam-empty{display:none!important}
-body.fh-gating #fh-sk-host{display:block}
+/* ===== حزمة ٤: إمكانية وصول (تباين/تركيز/أهداف لمس) ===== */
+.skip-link{position:absolute;inset-inline-start:12px;top:-60px;z-index:200;background:var(--em2);color:#FFFDF8;padding:12px 18px;border-radius:0 0 10px 10px;font-weight:700;font-size:14px;transition:top .15s}
+.skip-link:focus{top:0;color:#FFFDF8;text-decoration:none}
+:focus-visible{outline:3px solid var(--br);outline-offset:2px;border-radius:4px}
+.sf input:focus-visible,.filters select:focus-visible,.filters input:focus-visible{outline:3px solid var(--br);outline-offset:1px}
+#main:focus{outline:none}
+.search input::placeholder,.searchbox input::placeholder,.sf input::placeholder{color:#556B60;opacity:1}
+.cs-link{opacity:1;font-size:12px;min-height:44px;display:inline-flex;align-items:center;padding:10px 4px}
+.mb,.btn,.bsm,.fchip,.tchip,.src-chip{min-height:44px;align-items:center}
+.mb,.src-chip{display:inline-flex}
+.pager a,.pager span{min-width:44px;height:44px}
+.nav a{min-height:44px;display:inline-flex;align-items:center}
+.fcol a{display:inline-flex;align-items:center;min-height:44px;padding:6px 0}
+.share-btn{min-height:44px;padding:10px 4px}
+.filters select,.fselect{min-height:44px}
+@media(max-width:720px){
+  .bbar a{font-size:12px;min-height:52px;padding:6px 2px;justify-content:center}
+  body{padding-bottom:76px}
+  .pager a,.pager span{min-width:44px;height:44px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

@@ -1,7 +1,7 @@
 // عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
-import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=9c589e3f8a';
-import { loadJSON, cancelLowQueue } from './gz.js?v=20261228bundles';
-import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=9c589e3f8a';
+import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=20261228b4';
+import { loadJSON, cancelLowQueue } from './gz.js?v=20261228b4';
+import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=20261228b4';
 import { abstractOf } from './artdata.js';
 
 const FAM = [
@@ -608,9 +608,10 @@ export async function renderGroups(q) {
       r, t: String(f.titleOf(r) || '').trim(), sub: String(f.subOf(r) || '').trim().slice(0, 80)
     })).filter(x => x.t);
     if (!showRows.length) return;
+    const titleLang = t => (!/[\u0600-\u06FF]/.test(t) && /[A-Za-z]{3}/.test(t)) ? ' lang="en"' : '';
     const items = showRows.map(({ r, t, sub }) => {
       const href = f.link(r);
-      return '<article class="card"><div class="ctop"><h4 class="ct"><a href="' + href + '" dir="auto">' + esc(t.slice(0, 190)) + '</a></h4>'
+      return '<article class="card"><div class="ctop"><h4 class="ct"><a href="' + href + '" dir="auto"' + titleLang(t) + '>' + esc(t.slice(0, 190)) + '</a></h4>'
         + '<div class="badges"><span class="b b-topic">' + esc(f.title) + '</span></div></div>'
         + '<div class="cm">' + (sub ? '<span class="a">' + esc(sub) + '</span>' : '') + '</div>'
         + '<div class="cf"><span class="cs">المصدر: <b>' + esc(f.title) + '</b></span>'

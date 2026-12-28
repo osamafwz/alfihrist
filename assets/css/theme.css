@@ -47,7 +47,7 @@
   --search-border-c:#C6BBA2;
   --search-shadow:0 4px 14px rgba(20,38,31,.08),0 12px 30px rgba(20,38,31,.06);
   --search-font:14px;
-  --search-ph:#889A91;
+  --search-ph:#556B60;
   --btn-bg:#B98524;
   --btn-color:#1E1504;
   --btn-size:13px;
@@ -104,14 +104,14 @@
   /* نتائج البحث */
   --res-title:23px;
   --res-snippet:13px;
-  --hl-color:#B98524;
+  --hl-color:#85600F;
   /* عام */
   --fk:'Noto Kufi Arabic','Segoe UI',Tahoma,Arial,sans-serif;
   --fb:'IBM Plex Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif;
   --body-size:15px;
   --body-lh:1.85;
   --link-c:#1B5E49;
-  --link-hover:#B98524;
+  --link-hover:#85600F;
   --p:#F7F3EA;
   --wrap-max:1180px;
   --r:12px;
@@ -126,11 +126,11 @@
   /* ثوابت */
   --p2:#EFE9DC;
   --p3:#E6DEC9;
-  --mute:#889A91;
+  --mute:#556B60;
   --lnd:#C6BBA2;
   --em2:#124536;
   --ems:#E2EFE9;
-  --br2:#9A6E18;
+  --br2:#85600F;
   --brs:#F6ECD4;
   --rust:#A6422A;
   --rusts:#F1E4DE;
