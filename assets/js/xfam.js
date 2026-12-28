@@ -779,6 +779,20 @@ export async function renderTypeBar(q, cur) {
   if (!total && !have.some(r => r.n === null)) {
     if (isHome() && window.FHLOAD && window.FHLOAD.release) window.FHLOAD.release();
     if (old) old.remove();
+    if (isHome()) {
+      // مسار الصفر ينظّف كل بقايا حالة البحث: لا عنوان «نتائج البحث» ولا سطر
+      // «جارٍ البحث…» ولا فلاتر/قائمة/تلميحات عالقة تحت كارت الصفر.
+      loadMergedHome('');
+      window.__mergedTotal = { q: query, total: 0, done: true, html: 'لا نتائج في جميع الأقسام لـ <span class="q">«' + mlEsc(query) + '»</span>' };
+      const rs = document.getElementById('results');
+      if (rs) { rs.hidden = true; rs.style.display = 'none'; }
+      ['res-title', 'res-sub', 'res-count', 'res-time', 'filters', 'res-list', 'res-pager'].forEach(id => {
+        const e = document.getElementById(id); if (e) e.innerHTML = '';
+      });
+      const more0 = document.getElementById('res-more');
+      if (more0) { more0.style.display = 'none'; more0.onclick = null; }
+      document.querySelectorAll('#fam-empty, .search-hint, #xfam-hint').forEach(e => e.remove());
+    }
     const ml0 = document.getElementById('mlist-wrap');
     if (isHome()) {
       let box = ml0;
@@ -1363,7 +1377,13 @@ document.addEventListener('thes-list', async () => {
 export async function loadMergedHome(q, rows) {
   const query = String(q || '').trim();
   const list = document.getElementById('mlist-wrap');
-  if (!query) { ML.q = ''; if (list) list.remove(); return; }
+  if (!query) {
+    // مسح البحث يلغي أي تحميل/إعادة محاولة من الاستعلام السابق نهائيًا
+    ML.gen++; ML.q = ''; ML.busy = false; ML.waiting = null; ML.ensureQueued = false;
+    if (ML.retryTimer) { clearTimeout(ML.retryTimer); ML.retryTimer = null; }
+    if (list) list.remove();
+    return;
+  }
   if (ML.q === query && ML.rows && Object.keys(ML.rows).length) {
     // نداء تاني لنفس الكلمة: دمج رتيب فقط. إعادة التهيئة بعد ٣٠ ثانية كانت
     // تمحو أعدادًا معروفة وتعيدها «…» (الزبير ظهر كاملًا ثم رجع مجهولًا).

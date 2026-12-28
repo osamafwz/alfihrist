@@ -1,6 +1,6 @@
 import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=9c589e3f8a';
 import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=9c589e3f8a';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar } from './xfam.js?v=20261228skeleton';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar, loadMergedHome } from './xfam.js?v=20261228zero-clear';
 import { thesisCard } from './rcard.js?v=9c589e3f8a';
 
 window.__SEARCH_BUILD = 'ov-progress-8-mergeq';
@@ -147,6 +147,9 @@ function homeSk(on) {
 }
 
 async function famLive(q) {
+  // نداء أحدث (بحث جديد أو مسح) يلغي أي famLive قديم لسه مستني،
+  // فميرسمش نتائج استعلام اتمسح فوق الصفحة المستعادة.
+  const mySeq = (window.__famLiveSeq = (window.__famLiveSeq || 0) + 1);
   const isHome = document.body.classList.contains('home');
   const v = String(q || '').trim();
   // قاعدة المولى (١٦ ديسمبر): صفحة النتائج = مربع البحث + أزرار الأقسام + النتائج، من غير الكروت الكبيرة.
@@ -175,8 +178,11 @@ async function famLive(q) {
     while (!thesReady() && (window.__searchIdle || 0) === mark && Date.now() - t0 < 20000) {
       await new Promise(r => setTimeout(r, 150));
     } }   // البوابة للبحث بس — الرئيسية الفاضية تعرض كروت العائلات فورًا
+  if (mySeq !== window.__famLiveSeq) return;
   try { await renderFamCards(v); } catch (e) {}
+  if (mySeq !== window.__famLiveSeq) return;
   if (isHome) { try { await renderTypeBar(v, 'all'); } catch (e) {} }
+  if (mySeq !== window.__famLiveSeq) return;
   { const fc = document.getElementById('fam-cards'); if (fc) fc.removeAttribute('aria-busy'); homeSk(false); }
   if (!isHome) return;
   const old = document.getElementById('fam-empty');
@@ -184,8 +190,8 @@ async function famLive(q) {
   if (!v) return;
   const el = document.getElementById('fam-cards');
   if (el && !el.hidden && el.querySelector('a.famcard')) return;
-  // لو السرد الموحّد فيه نتائج مش محتاجين رسالة «مفيش نتائج»
-  if (document.querySelectorAll('.mlist-wrap .card').length) return;
+  // لو السرد الموحّد فيه نتائج أو كارت صفر مش محتاجين رسالة «مفيش نتائج» تانية
+  if (document.querySelectorAll('.mlist-wrap .card, .mlist-wrap .mlist-zero').length) return;
   const msg = document.createElement('p');
   msg.id = 'fam-empty';
   msg.style.cssText = 'text-align:center;color:var(--soft,#6b7280);font-size:14.5px;padding:14px 16px;margin:0';
@@ -210,16 +216,34 @@ async function runSearch(q) {
   if (isHome && toks.length) homeSk(true);
   famLive(q);
   if (!toks.length) {
+    // المسح يعيد الرئيسية لحالتها الأولى كاملة: إلغاء أي بحث جارٍ، إزالة
+    // الشريط والسرد وكارت الصفر والتلميحات، واستعادة الأقسام والرابط بلا q.
     releaseLoad();
-    ['res-list', 'filters', 'res-pager', 'res-more'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = ''; });
-    const ml0 = document.getElementById('mlist-wrap'); if (ml0) ml0.remove();
-    const tb0 = document.getElementById('typebar'); if (tb0) tb0.remove();
+    if (state.shownTimer) { clearInterval(state.shownTimer); state.shownTimer = null; }
+    state.ovPending = false; state.ovTimedOut = false; state.ovPartial = 0;
+    state.cand = []; state.toks = []; state.shown = null; state.page = 1;
+    state.lang = ''; state.deg = ''; state.topic = ''; state.uni = ''; state.year = '';
+    state.sort = 'rand'; state.mode = 'all'; state.relax = '';
     window.__mergedTotal = null;
-    $('#res-list').innerHTML = window.__DEFAULT_CARDS || ''; $('#res-count').textContent = ''; $('#filters').innerHTML = '';
+    window.__thesList = null; window.__thesCounts = null;
+    window.__searchIdle = Date.now();
+    renderTypeBar('');
+    loadMergedHome('');
+    ['mlist-wrap', 'typebar', 'fam-empty'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); });
+    document.querySelectorAll('.search-hint, #xfam-hint').forEach(e => e.remove());
+    ['res-list', 'filters', 'res-pager'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = ''; });
+    const more0 = $('#res-more');
+    if (more0) { more0.style.display = 'none'; more0.onclick = null; }
+    $('#res-list').innerHTML = window.__DEFAULT_CARDS || '';
+    $('#res-count').textContent = '';
+    const rt0 = $('#res-time'); if (rt0) rt0.textContent = '';
+    $('#filters').innerHTML = '';
     const pg0 = $('#res-pager'); if (pg0) pg0.innerHTML = '';
     const t0el = $('#res-title'), s0el = $('#res-sub');
-    if (t0el && window.__DEFAULT_TITLE) t0el.textContent = window.__DEFAULT_TITLE;
-    if (s0el && window.__DEFAULT_SUB) s0el.textContent = window.__DEFAULT_SUB;
+    if (t0el) t0el.textContent = window.__DEFAULT_TITLE || '';
+    if (s0el) s0el.textContent = window.__DEFAULT_SUB || '';
+    const fc0 = document.getElementById('fam-cards');
+    if (fc0) { fc0.hidden = false; fc0.removeAttribute('aria-busy'); }
     history.replaceState(null, '', location.pathname);
     return;
   }
@@ -837,14 +861,17 @@ function boot() {
       syncURL();
     }, delay);
   };
-  // مفيش بحث حي: الكتابة بتظهر بس زرار المسح، والبحث بيبدأ بـ«ابحث الآن» أو Enter
-  let famTimer = null;
+  // مفيش بحث حي: الكتابة بتظهر بس زرار المسح، والبحث بيبدأ بـ«ابحث الآن» أو Enter.
+  // لكن تفريغ الخانة (زر × الأصلي في type=search أو حذف النص) يعيد الصفحة
+  // لحالتها الأولى ويمسح q من الرابط — مش يفرّغ الخانة ويسيب النتائج مكانها.
   input.addEventListener('input', () => {
     box.classList.toggle('has-value', !!input.value);
     if (!document.body.classList.contains('home')) return;
-    // لا بحث ولا فرز أثناء الكتابة: النتائج تبدأ بعد «ابحث الآن» أو Enter فقط. التفريغ بس يمسح الكروت.
-    clearTimeout(famTimer);
-    if (!input.value.trim()) famTimer = setTimeout(() => famLive(''), 120);
+    if (!input.value.trim()) kick(0);
+  });
+  input.addEventListener('search', () => {
+    box.classList.toggle('has-value', !!input.value);
+    if (!input.value.trim()) kick(0);
   });
   form.addEventListener('submit', e => { e.preventDefault(); kick(0, false); });
   const clear = $('#clear');
