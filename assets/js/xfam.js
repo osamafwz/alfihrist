@@ -320,9 +320,10 @@ async function enrichTheses(rows, toks, limit) {
       // حقول مفهرسة مش على الكارت (مشرف/عنوان إنجليزي/ملخص): نتحقق منها
       // قبل الرفض، ولا نعرض نتيجة بلا مطابقة في أي حقل مفهرس.
       const extra = [];
-      try { const abs = await thesisAbs(r); if (abs) extra.push(abs); } catch (e) {}
+      const cap3 = p => Promise.race([p, new Promise(res => setTimeout(() => res(null), 3000))]);
+      try { const abs = await cap3(thesisAbs(r)); if (abs) extra.push(abs); } catch (e) {}
       try {
-        const full = await thesisFull(r);
+        const full = await cap3(thesisFull(r));
         if (full && typeof full === 'object') {
           for (const v of Object.values(full)) {
             if (typeof v === 'string') extra.push(v);
@@ -662,7 +663,7 @@ export function countsAll(q) {
     if (!toks.length) return out;
     const withCap = pr => Promise.race([
       pr,
-      new Promise((_, reject) => setTimeout(() => reject(new Error('count timeout')), 60000))
+      new Promise((_, reject) => setTimeout(() => reject(new Error('count timeout')), 25000))
     ]);
     await Promise.all(out.map(async f => {
       try {
@@ -797,7 +798,7 @@ export async function worksFromRefs(refs) {
 // والكلمات العامة القصيرة تدريجيًا) مع تنبيه واضح للزائر، بدل صفر ميت.
 const RELAX_GENERIC = new Set(['اثر','دور','واقع','دراسه','تطوير','استخدام','تطبيق','تحليل','تقويم','تقييم','علاقه','مستوي','مدي','نحو','بين','لدي','عند','خلال','ضمن','حول','عبر','وفق','حسب','بشان','ايضا','فقط','اكثر','اقل','جدا','غير','كل','بعد','قبل','مع','في','من','علي','عن','الي','ان','ما','لا','هو','هي','تم','يتم','كان','كانت','يكون','تكون','هذا','هذه','ذلك','تلك','التي','الذي','الذين']);
 function relaxCandidates(toks) {
-  const scored = toks.map((t, i) => ({ t, i, keep: t.length + (t.startsWith('ال') ? 2 : 0) - (RELAX_GENERIC.has(t) ? 6 : 0) }));
+  const scored = toks.map((t, i) => ({ t, i, keep: t.length + (t.startsWith('ال') ? 2 : 0) + (toks.length - i) * 0.5 - (RELAX_GENERIC.has(t) ? 6 : 0) }));
   const dropOrder = scored.slice().sort((a, b) => a.keep - b.keep).map(x => x.i);
   const out = [];
   const dropped = new Set();
@@ -806,14 +807,17 @@ function relaxCandidates(toks) {
     dropped.add(i);
     const cand = toks.filter((_, j) => !dropped.has(j));
     if (cand.length) out.push(cand);
-    if (out.length >= 4) break;
+    if (out.length >= 10) break;
   }
   return out;
 }
 async function tryRelaxZero(query) {
   const toks = [...new Set(tokenize(query))].filter(Boolean);
   if (toks.length < 2) return false;
-  if (window.__relaxNotice && window.__relaxNotice.to === query) return false;
+  // إعادة سابقة وصلت لصفر آخر: نكمل الإسقاط من العبارة الأصلية،
+  // لا إعادة صامتة تقف عند صفر بلا تنبيه.
+  const origin = (window.__relaxNotice && window.__relaxNotice.to === query)
+    ? window.__relaxNotice.from : query;
   for (const cand of relaxCandidates(toks)) {
     const relaxed = cand.join(' ');
     if (relaxed === query) continue;
@@ -821,7 +825,7 @@ async function tryRelaxZero(query) {
     try { rows = await countsAll(relaxed); } catch (e) { rows = []; }
     const total = rows.some(r => r.n === null) ? null : rows.reduce((n, r) => n + (r.n || 0), 0);
     if (!total) continue;
-    window.__relaxNotice = { from: query, to: relaxed };
+    window.__relaxNotice = { from: origin, to: relaxed };
     const input = document.getElementById('q');
     const form = document.getElementById('search-form');
     if (!input || !form) return false;
@@ -897,7 +901,11 @@ export async function renderTypeBar(q, cur) {
         if (wrap0) wrap0.insertAdjacentElement('beforebegin', box);
         else if (anchor) anchor.insertAdjacentElement('afterend', box);
       }
+      const rn = window.__relaxNotice;
+      const rnNote = rn && (rn.to === query || rn.from === query)
+        ? '<p>لا توجد نتائج لكل كلمات «' + mlEsc(rn.from) + '» — جرّبنا أهم الكلمات: «' + mlEsc(rn.to) + '» ولم نجد نتائج أيضًا.</p>' : '';
       if (box) box.innerHTML = '<div class="mlist-zero"><strong>لا توجد نتائج مطابقة</strong>'
+        + rnNote
         + '<p>لا يوجد سجل يحتوي كل كلمات «' + mlEsc(query) + '». جرّب كلمة واحدة، أو تصفّح <a href="isced.html">التخصصات</a>.</p></div>';
     } else if (ml0) ml0.remove();
     return;
@@ -1181,7 +1189,8 @@ async function mlLoadChunk(k, want, gen) {
       if (src.pos >= got.total) {
         // سجلات ناقصة التحميل ما تعلنش القسم منتهيًا: نعيد من الأول لاحقًا.
         // أما مصدر كامل بلا مطابقة حقيقية فقسمه يختفي تمامًا بقانون أسامة.
-        if (src.thesMissing) src.pos = 0;
+        if (src.thesMissing && (src.missingRounds = (src.missingRounds || 0) + 1) <= 2) src.pos = 0;
+        else if (src.thesMissing) mlProve(k);
         else {
           if (!ML.items[k].length) { ML.rows[k] = 0; mlSetLayerCounts(k, [0, 0, 0, 0]); }
           else if (ML.items[k].length < got.total) mlMarkUnknown(k);
@@ -1214,7 +1223,10 @@ async function mlLoadChunk(k, want, gen) {
       const cut = ref.lastIndexOf(':');
       const sh = ref.slice(0, cut), idx = parseInt(ref.slice(cut + 1), 10);
       try {
-        const rows = await loadJSON(src.f.meta + sh + '.json');
+        const rows = await Promise.race([
+          loadJSON(src.f.meta + sh + '.json'),
+          new Promise(res => setTimeout(() => res(null), 8000))
+        ]);
         return { rec: (rows && rows[idx]) || null, rows: Array.isArray(rows) ? rows : null, sh: sh };
       } catch (e) { return { rec: null, rows: null, sh: sh }; }
     };
@@ -1421,7 +1433,7 @@ function mlPaint() {
     return '';
   };
   const shownHtml = shown.map(cardOf).filter(Boolean);
-  ML.waiting = mlWaitingNote(display.builtWaiting, shownHtml.length, ML.shown);
+  ML.waiting = shownHtml.length >= ML.shown && !display.waiting ? null : display.waiting;
   if (!ML.waiting) ML.waitingLayer = null;
   // فيه نتائج في السرد الموحّد → نشيل رسالة «لا توجد نتائج» اللي ممكن تكون جاية من مسار الرسائل
   const rc = document.getElementById('res-count');
@@ -1464,7 +1476,8 @@ function mlPaint() {
     const countsReady = ML_ORDER.every(k => ML.rows && ML.rows[k] !== null && ML.rows[k] !== undefined);
     const target = total === null ? 0 : Math.min(25, total);
     const moreReady = total !== null && (total <= shownHtml.length || hasMore);
-    if (countsReady && total !== null && !ML.waiting && shownHtml.length >= target && moreReady) {
+    const gateExpired = ML.gateStart && Date.now() - ML.gateStart > 20000;
+    if (gateExpired || (countsReady && total !== null && !ML.waiting && shownHtml.length >= target && moreReady)) {
       if (window.FHLOAD && window.FHLOAD.release) window.FHLOAD.release();
       else document.body.classList.remove('fh-gating');
     }
@@ -1522,7 +1535,7 @@ export async function loadMergedHome(q, rows) {
     return;
   }
   if (window.__relaxNotice && window.__relaxNotice.to !== query) window.__relaxNotice = null;
-  ML.loading = Date.now(); ML.q = query; ML.filter = 'all'; ML.shown = 25; ML.rows = {};
+  ML.loading = Date.now(); ML.gateStart = Date.now(); ML.q = query; ML.filter = 'all'; ML.shown = 25; ML.rows = {};
   const stale = document.getElementById('mlist-wrap'); if (stale) stale.innerHTML = '';
   const tb0 = document.getElementById('typebar'); if (tb0) tb0.innerHTML = '';
   ML.gen++; const gen = ML.gen;
@@ -1658,6 +1671,16 @@ export async function loadMergedHome(q, rows) {
   };
   if (ML_ORDER.some(k => ML.rows[k] === null)) setTimeout(() => recountUnknown(0), 1000);
   ML.busy = true;
+  // مهلة قصوى لبوابة الهيكل: بعد ٢٠ ثانية يظهر ما اكتمل (والإعادة
+  // الخلفية تكمل الباقي) — الهيكل ممنوع يعلّق فوق الدقيقة أبدًا.
+  setTimeout(() => {
+    if (gen !== ML.gen || ML.q !== query) return;
+    if (document.body.classList.contains('fh-gating')) {
+      if (window.FHLOAD && window.FHLOAD.release) window.FHLOAD.release();
+      else document.body.classList.remove('fh-gating');
+      paintProgress(); mlEnsure();
+    }
+  }, 20000);
   paintProgress();
   await Promise.all(
     GROUPS.map(f => loadGroup(f).then(paintProgress))
