@@ -1,6 +1,6 @@
 // عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
 import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=9c589e3f8a';
-import { loadJSON } from './gz.js?v=20261228priority2';
+import { loadJSON, cancelLowQueue } from './gz.js?v=20261228priority3';
 import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=9c589e3f8a';
 import { abstractOf } from './artdata.js';
 
@@ -52,7 +52,9 @@ async function postingsUnion(f, split, tok, relax) {
   for (const v of vars) {
     const k = keyFor(v, split);
     const d = await loadJSON(f.base + shardFile(k) + '.json');
-    if (!d) continue;
+    // شظية فشلت ≠ صفر نتائج: الصفر الكاذب كان يتكاش ويخفي القسم كله
+    // في البحث التالي. الفشل مجهول يُعاد، لا عدد.
+    if (!d) throw new Error('index shard failed: ' + f.base + shardFile(k));
     let post = d[v];
     if (!post && relax) {
       const parts = [];
@@ -356,6 +358,10 @@ function refineBooksWorks(refs, q) {
   const key = String(q || '');
   if (!key || worksRefineInFlight.has(key)) return;
   const job = (async () => {
+    // تنقيح الأعمال أخيرًا فعلًا: ينتظر ظهور الكروت، ويموت لو البحث اتغير
+    await new Promise(r => setTimeout(r, 15000));
+    const inp = document.getElementById('q');
+    if (inp && inp.value.trim() !== key) return;
     const wr = await worksFromRefs(refs);
     if (wr.complete && wr.works) {
       document.dispatchEvent(new CustomEvent('books-works', { detail: { q: key, works: wr.works } }));
@@ -1561,7 +1567,9 @@ export async function loadMergedHome(q, rows) {
   const tb0 = document.getElementById('typebar'); if (tb0) tb0.innerHTML = '';
   ML.gen++; const gen = ML.gen;
   if (ML.retryTimer) { clearTimeout(ML.retryTimer); ML.retryTimer = null; }
-  ML.items = { books: [], theses: [], articles: [], magazines: [], patents: [] }; ML.src = {}; ML.seen = new Map(); // Map لا Set: mlAppend يستخدم get/set، وSet كانت ترمي TypeError فلا كارت يدخل السرد أبدًا ML.done = {}; ML.proven = {}; ML.layerCounts = {}; ML.provenLayer = {}; ML.reloaders = {}; ML.busy = false; ML.thesQ = ''; ML.waiting = null; ML.waitingLayer = null; ML.ensureQueued = false;
+  // Map لا Set: mlAppend يستخدم get/set، وSet كانت ترمي TypeError فلا كارت يدخل السرد أبدًا
+  cancelLowQueue();
+  ML.items = { books: [], theses: [], articles: [], magazines: [], patents: [] }; ML.src = {}; ML.seen = new Map(); ML.done = {}; ML.proven = {}; ML.layerCounts = {}; ML.provenLayer = {}; ML.reloaders = {}; ML.busy = false; ML.thesQ = ''; ML.waiting = null; ML.waitingLayer = null; ML.ensureQueued = false;
   const cnt = {}; rows.forEach(r => { cnt[r.key] = r.n; });
   const cntOrNull = k => cnt[k] === null ? null : (cnt[k] || 0);
   ML.rows = { books: cntOrNull('books'), theses: cntOrNull('theses'), articles: cntOrNull('articles'), magazines: cntOrNull('magazines'), patents: cntOrNull('patents') };

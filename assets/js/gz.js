@@ -31,9 +31,15 @@ function queued(prio, fn) {
         pumpQueue();
       });
     };
+    run.resolve = resolve;
     if (prio === 'low') loQueue.push(run); else hiQueue.push(run);
     pumpQueue();
   });
+}
+// بحث جديد يلغي خرائط أعمال البحث السابق المنتظرة: ٢٥٦ طلبًا خلفيًا
+// كانت تفضل تشبع المضيف وتسمّم عدّ/كروت البحث التالي فيرجع صفرًا كاذبًا.
+export function cancelLowQueue() {
+  while (loQueue.length) loQueue.shift().resolve(null);
 }
 
 // طلب واحد بمهلة تشمل الترويسات والجسم والفك، وإجهاض حقيقي عند المهلة:
