@@ -1,6 +1,6 @@
 import { tokenize, variants, shardFile, norm, keyFor } from './text.js?v=9c589e3f8a';
-import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=20261228parallel';
-import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar, loadMergedHome } from './xfam.js?v=20261228parallel';
+import { loadJSON, loadJSONQuick, loadJSONPlain } from './gz.js?v=20261228thesfix';
+import { showZeroHint, clearHint, renderGroups, renderFamCards, renderTypeBar, loadMergedHome } from './xfam.js?v=20261228thesfix';
 import { thesisCard } from './rcard.js?v=9c589e3f8a';
 
 window.__SEARCH_BUILD = 'ov-progress-8-mergeq';
@@ -358,6 +358,7 @@ async function runSearch(q) {
     if (document.body.classList.contains('home')) {
       // صفر في الرسائل مش صفر في الفهرست: السرد الموحّد لازم يفضل يدوّر في باقي العائلات
       window.__thesList = { q: state.q.trim(), total: 0, rows: [], layerCounts: [0, 0, 0, 0] };
+      window.__thesFetch = async () => ({ total: 0, layerCounts: [0, 0, 0, 0], next: 0, rows: [] });
       window.__thesCounts = { q: state.q, total: 0, ma: 0, phd: 0 };
       document.dispatchEvent(new CustomEvent('thes-list'));
       document.dispatchEvent(new CustomEvent('thes-counts'));

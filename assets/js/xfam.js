@@ -1,6 +1,6 @@
 // عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
 import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=9c589e3f8a';
-import { loadJSON, cancelLowQueue } from './gz.js?v=20261228parallel';
+import { loadJSON, cancelLowQueue } from './gz.js?v=20261228thesfix';
 import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=9c589e3f8a';
 import { abstractOf } from './artdata.js';
 
@@ -63,7 +63,10 @@ async function postingsUnion(f, split, tok, relax) {
     }
     if (!post) continue;
     if (Array.isArray(post)) { for (const p of post) { const ref = p[0] + ':' + p[1]; const w = (p[2] || 0) & 15; if (w > (set.get(ref) || 0)) set.set(ref, w); if (p.length > 3 && p[3] >= 0) WORKID.set(ref, p[3]); } }
-    else { for (const kk of Object.keys(post)) { const m = post[kk] || 0; const w = (m & 1) ? 8 : ((m & 2) ? 3 : 1); if (w > (set.get(kk) || 0)) set.set(kk, w); } }
+    else { for (const kk of Object.keys(post)) { if (!/^\d+$/.test(kk)) continue; const m = post[kk] || 0; const w = (m & 1) ? 8 : ((m & 2) ? 3 : 1); if (w > (set.get(kk) || 0)) set.set(kk, w); } }
+    // مفاتيح '#' (العدد) و'p' (شظايا _ov) في قاموس الرسائل مش سجلات:
+    // حسابها كان بيصنع رسالتين وهميتين في أي عبارة مخففة بلا رسائل حقيقية،
+    // فيفضل «جارٍ تحميل الرسائل» معلّقًا على كروت لن تأتي أبدًا.
   }
   return set;
 }
@@ -1176,7 +1179,12 @@ async function mlLoadChunk(k, want, gen) {
     return mlAppend(k, part.map(x => ({ k: 'magazines', r: x, layer: 0 })));
   }
   if (k === 'theses') {
-    if (!window.__thesFetch) return 0; // لسه ما وصلش: انتظار وإعادة، مش انتهاء
+    if (!window.__thesFetch) {
+      // صفر مثبت من قائمة الرسائل بلا مصدر جلب: استنفاد، لا إعادة للأبد
+      const t0 = window.__thesList;
+      if (t0 && t0.q === ML.q && !(t0.total > 0)) { ML.rows.theses = ML.items.theses.length; mlProve(k); }
+      return 0;
+    }
     let added = 0;
     for (let round = 0; round < 8 && added < need && !ML.proven[k]; round++) {
       if (gen !== undefined && gen !== ML.gen) return added;
@@ -1537,17 +1545,20 @@ document.addEventListener('books-works', e => {
   try { mlPaint(); } catch (err) {}
 });
 
-document.addEventListener('thes-list', async () => {
-  const t = window.__thesList;
-  if (!t || t.q !== ML.q) return;
+// قائمة الرسائل من search.js هي الحكم النهائي على عددها، نزولًا وصعودًا:
+// عدّ الفهرس المبكر قد يكون وهميًا أو ناقصًا، و«الأكبر دائمًا» كان يثبّت
+// عددًا وهميًا فينتظر البلوك كروتًا لن تأتي. وصول القائمة بلا كروت (أو
+// بكل مرشحيها مرفوضين) إثبات استنفاد، لا انتظار مفتوح.
+async function mlThesesArrived(t) {
   ML.found = Object.assign(ML.found || {}, { theses: t.total });
   ML.rows = ML.rows || {};
-  ML.rows.theses = Math.max(ML.rows.theses || 0, t.total || 0, ML.items.theses.length);
   if (t.layerCounts) mlSetLayerCounts('theses', t.layerCounts);
-  if (ML.thesQ === ML.q && ML.items.theses.length) { mlPaint(); mlEnsure(); return; }
-  ML.thesQ = ML.q;
-  const toks = [...new Set(tokenize(ML.q))].filter(Boolean);
-  mlAppend('theses', await enrichTheses(t.rows, toks, 1000));
+  if ((t.total || 0) > 0) { ML.proven.theses = false; ML.done.theses = false; }
+  if (ML.thesQ !== ML.q || !ML.items.theses.length) {
+    ML.thesQ = ML.q;
+    const toks = [...new Set(tokenize(ML.q))].filter(Boolean);
+    mlAppend('theses', await enrichTheses(t.rows, toks, 1000));
+  }
   ML.src.theses = ML.src.theses || { pos: (t.rows || []).length };
   if (ML.layerCounts.theses) {
     const bounds = mlLayerBounds(ML.layerCounts.theses);
@@ -1556,10 +1567,16 @@ document.addEventListener('thes-list', async () => {
       if (ML.src.theses.pos >= bound) ML.provenLayer.theses[layer] = true;
     });
   }
-  ML.rows = ML.rows || {};
-  ML.rows.theses = Math.max(ML.rows.theses || 0, t.total || 0, ML.items.theses.length);
-  if (ML.items.theses.length >= ML.rows.theses) mlProve('theses');
+  const deliveredAll = (t.total || 0) <= (t.rows || []).length;
+  ML.rows.theses = deliveredAll ? ML.items.theses.length : Math.max(t.total || 0, ML.items.theses.length);
+  if (deliveredAll || ML.items.theses.length >= ML.rows.theses) mlProve('theses');
   ML.failed = (ML.failed || []).filter(x => x !== 'theses');
+}
+
+document.addEventListener('thes-list', async () => {
+  const t = window.__thesList;
+  if (!t || t.q !== ML.q) return;
+  await mlThesesArrived(t);
   mlPaint();
   mlEnsure();
 });
@@ -1670,25 +1687,16 @@ export async function loadMergedHome(q, rows) {
   // الانتظار القديم ١٢ ثانية كان بيعلنها فاشلة ومنتهية وهي آلاف،
   // فيتحرر بلوكها وتفيض الكتب. الانتظار ينتهي بوصولها أو بتغيّر البحث.
   const loadTheses = async () => {
+    const started = Date.now();
     while (gen === ML.gen && ML.q === query) {
       const t = window.__thesList;
-      if (t && t.q === query) {
-        if (ML.thesQ !== query || !ML.items.theses.length) {
-          ML.thesQ = query;
-          mlAppend('theses', await enrichTheses(t.rows, toks, 1000));
-        }
-        ML.src.theses = ML.src.theses || { pos: (t.rows || []).length };
-        if (t.layerCounts) mlSetLayerCounts('theses', t.layerCounts);
-        ML.rows.theses = Math.max(ML.rows.theses || 0, t.total || 0, ML.items.theses.length);
-        if (ML.layerCounts.theses) {
-          const bounds = mlLayerBounds(ML.layerCounts.theses);
-          ML.provenLayer.theses = ML.provenLayer.theses || [false, false, false, false];
-          bounds.forEach((bound, layer) => {
-            if (ML.src.theses.pos >= bound) ML.provenLayer.theses[layer] = true;
-          });
-        }
-        if (ML.items.theses.length >= ML.rows.theses) mlProve('theses');
-        ML.failed = ML.failed.filter(x => x !== 'theses');
+      if (t && t.q === query) { await mlThesesArrived(t); return; }
+      // مهلة قصوى: قائمة لم تصل في ٣٠ ثانية لا تحجز البلوك للأبد؛
+      // يظهر ما اكتمل، ولو وصلت القائمة بعدها حدث thes-list يحيي القسم.
+      if (Date.now() - started > 30000) {
+        ML.rows.theses = ML.items.theses.length;
+        mlProve('theses');
+        paintProgress();
         return;
       }
       await mlSleep(200);
