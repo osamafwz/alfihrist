@@ -1,6 +1,6 @@
 // عدّ نتائج كلمة بحث في العائلات التانية — بيشتغل وقت الصفر بس.
 import { tokenize, norm, shardFile, variants, keyFor, bookGroupKey } from './text.js?v=9c589e3f8a';
-import { loadJSON } from './gz.js?v=20261228priority';
+import { loadJSON } from './gz.js?v=20261228priority2';
 import { thesisCard, bookCard, articleCard, patentCard, magCard, abstractNote, highlight } from './rcard.js?v=9c589e3f8a';
 import { abstractOf } from './artdata.js';
 
@@ -310,39 +310,41 @@ async function enrich(fam, recs, toks, limit) {
 
 // الرسائل: الفهرس بتاعها هو المرجع (كل الكلمات في السجل)، والمقتطف بيتضاف لو النص متاح
 async function enrichTheses(rows, toks, limit) {
-  const out = [];
-  for (const x of rows) {
+  // بالتوازي لا سجلًا سجلًا: التحقق المتسلسل من الملخص/السجل الكامل
+  // (شظايا ~١٫٣ ميجا) كان ياخد ثواني لكل رسالة ويحجز طابور الطلبات
+  // عن كروت الكتب/المقالات. الترتيب والحد كما هما.
+  const cap3 = p => Promise.race([p, new Promise(res => setTimeout(() => res(null), 3000))]);
+  const checked = await Promise.all((rows || []).map(async x => {
     const r = x && x.r;
-    if (!r) continue;
-    if (out.length >= (limit || 24)) break;
+    if (!r) return null;
     let layer = verifiedLayer('theses', r, toks);
     if (layer < 0) {
       // حقول مفهرسة مش على الكارت (مشرف/عنوان إنجليزي/ملخص): نتحقق منها
       // قبل الرفض، ولا نعرض نتيجة بلا مطابقة في أي حقل مفهرس.
+      const [abs, full] = await Promise.all([
+        cap3(thesisAbs(r)).catch(() => null),
+        cap3(thesisFull(r)).catch(() => null)
+      ]);
       const extra = [];
-      const cap3 = p => Promise.race([p, new Promise(res => setTimeout(() => res(null), 3000))]);
-      try { const abs = await cap3(thesisAbs(r)); if (abs) extra.push(abs); } catch (e) {}
-      try {
-        const full = await cap3(thesisFull(r));
-        if (full && typeof full === 'object') {
-          for (const v of Object.values(full)) {
-            if (typeof v === 'string') extra.push(v);
-            else if (Array.isArray(v)) extra.push(v.filter(y => typeof y === 'string').join(' '));
-          }
+      if (abs) extra.push(abs);
+      if (full && typeof full === 'object') {
+        for (const v of Object.values(full)) {
+          if (typeof v === 'string') extra.push(v);
+          else if (Array.isArray(v)) extra.push(v.filter(y => typeof y === 'string').join(' '));
         }
-      } catch (e) {}
+      }
       const set = fieldTokenSet(extra);
       if (toks.every(t => tokenInSet(t, set))) layer = 3; // ملخص/سجل كامل: طبقة أخيرة
-      else continue;
+      else return null;
     }
     let note = '';
     if (!visibleHit('theses', r, toks)) {
       const res = await noteFor('theses', r, toks);
       note = res.note || '';
     }
-    out.push({ k: 'theses', r: r, note: note, layer: layer, phrase: phraseScore('theses', r, toks) });
-  }
-  return out;
+    return { k: 'theses', r: r, note: note, layer: layer, phrase: phraseScore('theses', r, toks) };
+  }));
+  return checked.filter(Boolean).slice(0, limit || 24);
 }
 
 // كتب: العدد الفوري = النسخ من الـpostings نفسها بلا أي طلب زيادة،
@@ -916,7 +918,11 @@ export async function renderTypeBar(q, cur) {
     : '<a class="tchip" href="' + href + '">' + label + ' (' + (n === null ? '…' : nf(n)) + ')</a>');
   const html = chip('index.html?q=' + encodeURIComponent(query), 'الكل', total, cur === 'all')
     + have.map(r => chip(r.url + '?q=' + encodeURIComponent(query), t['family.' + r.key] || r.title || r.key, r.n, r.key === cur)).join('');
-  let bar = old;
+  // old اتقرا قبل إنشاء الشريط المبكر bar0، فإعادة استخدامه هنا كانت
+  // تنشئ شريطًا ثانيًا: صف أعداد كاملة وصف «…» مكرر فوقه. الشريط واحد
+  // دائمًا، وأي مكرر قديم يتشال.
+  document.querySelectorAll('#typebar').forEach((b, i) => { if (i > 0) b.remove(); });
+  let bar = document.getElementById('typebar') || old;
   if (!bar) { bar = document.createElement('div'); bar.id = 'typebar'; bar.className = 'tbar'; bar.setAttribute('role', 'navigation'); bar.setAttribute('aria-label', 'أقسام نتائج البحث'); }
   bar.innerHTML = html;
   if (cur === 'all') { bar.setAttribute('data-merged', '1'); }
@@ -1381,6 +1387,13 @@ async function mlEnsure() {
 
 function mlPaint() {
   const nf = n => Number(n).toLocaleString('en-US');
+  // شريط/سرد واحد فقط مهما تعددت مسارات الرسم، وبقايا بحث سابق
+  // (فلاتر/قائمة رسائل/مزيد) لا تفضل ظاهرة جنب السرد الموحّد.
+  document.querySelectorAll('#typebar').forEach((b, i) => { if (i > 0) b.remove(); });
+  document.querySelectorAll('#mlist-wrap').forEach((b, i) => { if (i > 0) b.remove(); });
+  ['res-list', 'filters', 'res-pager', 'res-more'].forEach(id => {
+    const e = document.getElementById(id); if (e) e.style.display = 'none';
+  });
   const host = document.getElementById('typebar');
   if (!host || !ML.q) return;
   // حارس أخير قبل الرسم نفسه: أي كارت غير رسالة بلا مطابقة حقيقية
@@ -1548,7 +1561,7 @@ export async function loadMergedHome(q, rows) {
   const tb0 = document.getElementById('typebar'); if (tb0) tb0.innerHTML = '';
   ML.gen++; const gen = ML.gen;
   if (ML.retryTimer) { clearTimeout(ML.retryTimer); ML.retryTimer = null; }
-  ML.items = { books: [], theses: [], articles: [], magazines: [], patents: [] }; ML.src = {}; ML.seen = new Set(); ML.done = {}; ML.proven = {}; ML.layerCounts = {}; ML.provenLayer = {}; ML.reloaders = {}; ML.busy = false; ML.thesQ = ''; ML.waiting = null; ML.waitingLayer = null; ML.ensureQueued = false;
+  ML.items = { books: [], theses: [], articles: [], magazines: [], patents: [] }; ML.src = {}; ML.seen = new Map(); // Map لا Set: mlAppend يستخدم get/set، وSet كانت ترمي TypeError فلا كارت يدخل السرد أبدًا ML.done = {}; ML.proven = {}; ML.layerCounts = {}; ML.provenLayer = {}; ML.reloaders = {}; ML.busy = false; ML.thesQ = ''; ML.waiting = null; ML.waitingLayer = null; ML.ensureQueued = false;
   const cnt = {}; rows.forEach(r => { cnt[r.key] = r.n; });
   const cntOrNull = k => cnt[k] === null ? null : (cnt[k] || 0);
   ML.rows = { books: cntOrNull('books'), theses: cntOrNull('theses'), articles: cntOrNull('articles'), magazines: cntOrNull('magazines'), patents: cntOrNull('patents') };

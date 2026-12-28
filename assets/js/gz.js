@@ -18,7 +18,10 @@ let hiActive = 0, loActive = 0;
 const hiQueue = [], loQueue = [];
 function pumpQueue() {
   while (hiActive < 6 && hiQueue.length) { hiActive++; hiQueue.shift()(); }
-  while (loActive < 2 && !hiQueue.length && loQueue.length) { loActive++; loQueue.shift()(); }
+  // المنخفض لا يبدأ وعالٍ واحد شغال، لا منتظر فقط: خرائط الأعمال كانت
+  // تبدأ لحظة فراغ طابور الانتظار وكروت الكتب لسه بتتحمّل، فتزاحمها
+  // على اتصالات المضيف وتطوّل أول بلوك.
+  while (loActive < 2 && !hiActive && !hiQueue.length && loQueue.length) { loActive++; loQueue.shift()(); }
 }
 function queued(prio, fn) {
   return new Promise((resolve, reject) => {
@@ -64,7 +67,10 @@ function candidates(url) {
   return [url];
 }
 
-const PLAIN_ONLY = /(^|\/)data\/books\/ix\/manifest\.json$|(^|\/)data\/isced\.json$|(^|\/)data\/stats\.json$/;
+// مسارات منشورة بلا .gz أصلًا: طلب المضغوط أولًا كان 404 بصفحة كاملة
+// (~٩ كيلو و~ثانية على هذا المضيف) قبل كل شظية رسائل/سجل، فيتضاعف
+// عدد الطلبات وزمن أول نتيجة. العادي مباشرة لهذه المسارات فقط.
+const PLAIN_ONLY = /(^|\/)data\/books\/ix\/manifest\.json$|(^|\/)data\/isced\.json$|(^|\/)data\/stats\.json$|(^|\/)search\/idx\/|(^|\/)data\/rec\//;
 const NO_GZ = new Set();
 
 async function attemptOnce(url, bust) {
