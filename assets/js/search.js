@@ -11,7 +11,8 @@ const cache = new Map();
 // وسيط من مسار الرسائل ممنوع يكشف النتائج أو يقفل الهيكل بدري.
 function endLoad() {
   if (document.body.classList.contains('home') && document.body.classList.contains('fh-gating')) return;
-  endLoad();
+  if (window.FHLOAD) window.FHLOAD.end();
+  else { const lb = $('#loadbar'); if (lb) lb.classList.remove('on'); }
 }
 function releaseLoad() {
   document.body.classList.remove('fh-gating');
