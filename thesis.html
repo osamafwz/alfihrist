@@ -4,9 +4,6 @@
 <meta charset="utf-8"><meta name="theme-color" content="#F7F3EA">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google-site-verification" content="1swqpMjNG2n2olaf3LB7yR4zHtHNVXCDbIQmTpEt3Ng" />
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta http-equiv="Pragma" content="no-cache">
-<meta http-equiv="Expires" content="0">
 <title>صفحة الرسالة · الفهرست</title>
 <meta name="description" content="صفحة رسالة جامعية في الفهرست: العنوان والباحث والمشرف والجامعة وزر تحميل ملف PDF المباشر من المستودع.">
 <link rel="canonical" href="https://osamafwz.github.io/alfihrist/thesis.html">
@@ -58,7 +55,7 @@
   <div class="ftop">
     <div class="fbrand">
       <a class="brand" href="index.html"><span class="mark"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5v-12Z"/><path d="M8 7h8M8 11h6M8 15h4"/></svg></span><span class="bt"><strong>الفهرست</strong><small>ALFIHRIST</small></span></a>
-      <p>فهرس 2,017,351 سجل من مستودعات مفتوحة، بحث عربي في العنوان والمؤلف والجهة.</p>
+      <p>فهرس 2,021,259 سجل من مستودعات مفتوحة، بحث عربي في العنوان والمؤلف والجهة.</p>
     </div>
     <div class="fcol"><h4>المحتوى</h4><ul>
       <li><a href="theses.html">الرسائل العلمية</a></li>
@@ -169,7 +166,9 @@
     h+='<section class="panel" id="cite-sec"><h3>الاقتباس الجاهز</h3><div class="quote"><span id="cite-text">'+esc(citation)+'</span></div><button class="btn bg bsm" type="button" data-copy="cite-text">نسخ الاقتباس</button></section>';
     h+='<section class="panel" id="simsec" style="display:none"><h3>رسائل قريبة في الموضوع</h3><div class="rel-list" id="sim"></div></section>';
     box.innerHTML=h;
-    document.title=trim(title,70)+' · الفهرست';
+    document.title=trim(title,60)+(author?' — '+trim(author,40):'')+' — تحميل PDF · الفهرست';
+    var md=document.querySelector('meta[name="description"]'); if(md) md.setAttribute('content','تحميل رسالة «'+trim(title,90)+'»'+(author?' لـ'+author:'')+(uni?' — '+uni:'')+' PDF من مستودعها الجامعي عبر الفهرست، بدون تسجيل.');
+    var cl=document.querySelector('link[rel="canonical"]'); if(cl) cl.href=canon;
     var ld={'@context':'https://schema.org','@type':'Thesis',name:title,url:canon,inLanguage:(isEn?'en':'ar'),identifier:(handle||id)};
     if(author) ld.author={'@type':'Person',name:author};
     if(uni) ld.publisher={'@type':'Organization',name:uni};

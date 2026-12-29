@@ -37,7 +37,7 @@ async function main() {
       const el = $('title');
       if (el && (el.textContent || '').trim() === '…') {
         el.innerHTML = '<bdi>' + esc(t) + '</bdi>';
-        document.title = t + ' · الفهرست';
+        document.title = t + ' — تحميل PDF · الفهرست';
         const cr = $('crumb'); if (cr) cr.textContent = t.slice(0, 40);
       }
     } catch (e) { /* نسيب «…» زي ما هي */ }
@@ -67,7 +67,9 @@ async function main() {
     $('rows').innerHTML = '<div class="bk-row"><dt>ملاحظة</dt><dd>لا يوجد سجل بهذا المعرّف. عُد إلى صفحة الكتب وافتح الكتاب من نتائج البحث.</dd></div>';
     return;
   }
-  document.title = book.title + ' · الفهرست';
+  document.title = cleanTitle(book.title) + (book.author ? ' — ' + book.author : '') + ' — تحميل PDF · الفهرست';
+  var md=document.querySelector('meta[name="description"]'); if(md) md.setAttribute('content','تحميل كتاب «'+cleanTitle(book.title)+'»'+(book.author?' لـ'+book.author:'')+' PDF من مصدره عبر الفهرست، بدون تسجيل.');
+  var cl=document.querySelector('link[rel="canonical"]'); if(!cl){cl=document.createElement('link');cl.rel='canonical';document.head.appendChild(cl);} cl.href='https://osamafwz.github.io/alfihrist/book.html?id='+encodeURIComponent(book.id);
   $('crumb').textContent = book.title.slice(0, 40);
   $('title').innerHTML = '<bdi>' + esc(cleanTitle(book.title)) + '</bdi>';
   $('who').innerHTML = book.author ? '<bdi>' + esc(book.author) + '</bdi>' : '';

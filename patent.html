@@ -3,9 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta http-equiv="Pragma" content="no-cache">
-<meta http-equiv="Expires" content="0">
 <title>بيانات البراءة · الفهرست</title>
 <meta name="description" content="بيانات براءة اختراع مصرية: العنوان والمخترعون والجهة المالكة وتواريخ النشر والإيداع، مع رابط البراءة عند المصدر وتحميل ملف بياناتها.">
 <link rel="stylesheet" href="assets/css/theme.css?v=20261228b4">
@@ -40,7 +37,7 @@
   <div class="ftop">
     <div class="fbrand">
       <a class="brand" href="index.html"><span class="mark"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5v-12Z"/><path d="M8 7h8M8 11h6M8 15h4"/></svg></span><span class="bt"><strong>الفهرست</strong><small>ALFIHRIST</small></span></a>
-      <p>فهرس 2,017,351 سجل من مستودعات مفتوحة، بحث عربي في العنوان والمؤلف والجهة.</p>
+      <p>فهرس 2,021,259 سجل من مستودعات مفتوحة، بحث عربي في العنوان والمؤلف والجهة.</p>
     </div>
     <div class="fcol"><h4>المحتوى</h4><ul>
       <li><a href="theses.html">الرسائل العلمية</a></li>
@@ -86,7 +83,7 @@ const espacenetOf = id => {
 
 if (!rec) { $('title').textContent = 'البراءة مش موجودة'; }
 else {
-  document.title = rec.title + ' · الفهرست';
+  document.title = rec.title + (rec.inventors ? ' — ' + rec.inventors : '') + ' — تحميل PDF · الفهرست';
   $('crumb').textContent = rec.id;
   $('title').innerHTML = '<bdi>' + esc(rec.title || rec.id) + '</bdi>';
   $('who').innerHTML = rec.inventors ? '<bdi>' + esc(rec.inventors) + '</bdi>' : '';

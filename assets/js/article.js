@@ -68,13 +68,13 @@ async function init() {
     $('auth').textContent = 'الـDOI: ' + doi;
     return;
   }
-  const head = a.title + (a.journal ? ' — ' + a.journal : '') + ' | الفهرست';
+  const head = a.title + (a.authors ? ' — ' + a.authors : '') + (a.pdf ? ' — تحميل PDF' : '') + ' | الفهرست';
   if (window.FHREC) window.FHREC.badges(document.getElementById('badges'), [
     { t: 'topic', v: a.topic || a.journal }, { t: 'year', v: a.year }, { t: 'lang', v: a.language }
   ]);
   var rid = document.getElementById('rid'); if (rid) rid.textContent = String(a.doi || doi || '');
   var srcEl = document.getElementById('src'); if (srcEl && a.journal) srcEl.innerHTML = 'مصدر الملف: <b>' + String(a.journal).replace(/[&<>]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]; }) + '</b>';
-  setMeta(head, [a.title, a.authors, a.journal, a.year].filter(Boolean).join(' — '));
+  setMeta(head, ('تحميل مقالة «' + a.title + '»' + (a.authors ? ' لـ' + a.authors : '') + (a.pdf ? ' PDF' : '') + ' من مصدرها عبر الفهرست' + (a.journal ? ' — ' + a.journal : '') + (a.year ? ' ' + a.year : '') + '.'));
   const canon = 'https://osamafwz.github.io/alfihrist/article.html?doi=' + encodeURIComponent(a.doi);
   document.querySelector('link[rel="canonical"]')?.setAttribute('href', canon);
   const ld = {
