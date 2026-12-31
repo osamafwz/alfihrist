@@ -14,11 +14,11 @@ SNIPPET = ("<!-- Cloudflare Web Analytics --><script type='module' "
 def targets():
     out = []
     # admin.html ملك المثبّت — ممنوع نضيف فيه أي حاجة
-    SKIP = {'admin.html'}
+    SKIP = {'admin.html', '_live_q.html', 'topics.html'}
     for f in sorted(os.listdir(ROOT)):
-        if f.endswith('.html') and f not in SKIP:
+        if f.endswith('.html') and f not in SKIP and not f.startswith(('google', 'preview')):
             out.append(os.path.join(ROOT, f))
-    for d in ('topic', 'uni', 'isced'):
+    for d in ('rec', 'uni', 'isced'):
         p = os.path.join(ROOT, d)
         if os.path.isdir(p):
             for f in sorted(os.listdir(p)):
