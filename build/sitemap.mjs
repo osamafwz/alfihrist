@@ -55,7 +55,7 @@ const bookMf = readJSON(path.join(ROOT, 'data', 'books', 'manifest.json')) || {}
 // صفحات ثابتة + أقسام
 const staticPages = [
   ['', '1.0'], ['theses.html', '0.9'], ['articles.html', '0.9'], ['books.html', '0.9'],
-  ['magazines.html', '0.9'], ['patents.html', '0.8'], ['topics.html', '0.9'],
+  ['magazines.html', '0.9'], ['patents.html', '0.8'], ['isced.html', '0.9'],
   ['universities.html', '0.9'], ['topics-articles.html', '0.7'], ['about.html', '0.5'],
   ['contact.html', '0.5'],
 ].filter(([p]) => !p || fs.existsSync(path.join(ROOT, p)));

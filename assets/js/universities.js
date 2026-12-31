@@ -13,7 +13,7 @@
   };
   var card = function (u) {
     var a = document.createElement('a');
-    a.className = 'uni-card'; a.href = u[0];
+    a.className = 'uni-card'; var m=/^uni\/(.+)\.html$/.exec(u[0]||''); a.href = m ? 'uni/?b='+encodeURIComponent(m[1])+'&n='+encodeURIComponent(u[1]||'')+'&c='+(Number(u[2])||0) : u[0];
     var n = document.createElement('span'); n.className = 'uni-name';
     n.textContent = u[1];
     if (!/[\u0600-\u06FF]/.test(u[1]) && /[A-Za-z]{3}/.test(u[1])) n.lang = 'en';
